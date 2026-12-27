@@ -1,4 +1,4 @@
-# <img src="src/client/assets/logo.svg" alt="reins" height="88" />
+# <img src="public/favicon.svg" alt="" height="40" align="center" /> reins
 
 A local review tool to stay in control while creating software with a coding agent(s).
 
