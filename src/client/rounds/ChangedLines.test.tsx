@@ -1,12 +1,12 @@
-import type { RoundContent } from './rounds';
+import type { RoundContent } from '@/client/rounds/rounds';
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { render } from '../api/testing';
-import { WordHighlightProvider } from '../syntax/WordHighlightContext';
-import type { Addressed } from './askReview';
+import { render } from '@/client/api/testing';
+import { WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
+import type { Addressed } from '@/client/rounds/askReview';
 
-import { ChangedLines } from './ChangedLines';
+import { ChangedLines } from '@/client/rounds/ChangedLines';
 
 const chunk = {
   header: '@@ -1,2 +1,2 @@',

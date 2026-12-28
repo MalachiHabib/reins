@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 
-import type { DiffFile } from '../../types/diff';
-import { getFileElementId } from '../shared/domUtils';
+import type { DiffFile } from '@/types/diff';
+import { getFileElementId } from '@/client/shared/domUtils';
 
 export function WholeChange({
   files,

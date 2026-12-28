@@ -9,7 +9,7 @@ import React, {
   type ReactNode,
 } from 'react';
 
-import { normalizeWord } from './wordDetection';
+import { normalizeWord } from '@/client/syntax/wordDetection';
 
 const HOVER_DELAY_MS = 200;
 

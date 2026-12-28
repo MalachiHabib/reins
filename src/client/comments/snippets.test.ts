@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { splitSnippets } from './snippets';
+import { splitSnippets } from '@/client/comments/snippets';
 
 describe('splitSnippets', () => {
   it('draws a line that is only a place in the code', () => {

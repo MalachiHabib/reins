@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fileService } from './fileService';
+import { fileService } from '@/client/api/fileService';
 
 describe('fileService', () => {
   it('keeps characters that mean something in a URL inside the file name and ref', () => {

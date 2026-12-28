@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 
-import { type AppearanceSettings, DEFAULT_APPEARANCE_SETTINGS } from './appearanceSettings';
+import {
+  type AppearanceSettings,
+  DEFAULT_APPEARANCE_SETTINGS,
+} from '@/client/settings/appearanceSettings';
 import {
   hasUnsavedClientSetting,
   saveClientSettings,
   useFirstClientSettings,
-} from './userSettings';
-import { normalizeAutoViewedPatterns } from '../diff/autoViewedPatterns';
+} from '@/client/settings/userSettings';
+import { normalizeAutoViewedPatterns } from '@/client/diff/autoViewedPatterns';
 import {
   APPEARANCE_STORAGE_KEY,
   applyResolvedTheme,
@@ -14,8 +17,8 @@ import {
   type ColorVisionMode,
   type Palette,
   type ResolvedTheme,
-} from './appearanceTheme';
-import { getDefaultSyntaxTheme, isSyntaxThemeForResolvedTheme } from '../syntax/themeLoader';
+} from '@/client/settings/appearanceTheme';
+import { getDefaultSyntaxTheme, isSyntaxThemeForResolvedTheme } from '@/client/syntax/themeLoader';
 
 const APPEARANCE_SETTINGS_KEY = 'appearance';
 

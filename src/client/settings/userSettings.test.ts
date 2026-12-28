@@ -1,9 +1,13 @@
 import { waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { renderHook } from '../api/testing';
+import { renderHook } from '@/client/api/testing';
 
-import { useClientSettings, saveClientSettings, resetClientSettingsForTests } from './userSettings';
+import {
+  useClientSettings,
+  saveClientSettings,
+  resetClientSettingsForTests,
+} from '@/client/settings/userSettings';
 
 describe('userSettings service', () => {
   let mockFetch: ReturnType<typeof vi.fn<typeof fetch>>;

@@ -1,5 +1,5 @@
-import { type DiffFile } from '../../types/diff';
-import { type MergedChunk } from './useExpandedLines';
+import { type DiffFile } from '@/types/diff';
+import { type MergedChunk } from '@/client/diff/useExpandedLines';
 
 interface MergedChunksState {
   diffVersion: number | null;

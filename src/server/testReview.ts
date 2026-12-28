@@ -3,9 +3,9 @@ import type { AddressInfo } from 'node:net';
 
 import express from 'express';
 
-import type { ReviewOptions } from '../types/reviews';
+import type { ReviewOptions } from '@/types/reviews';
 
-import { openReview } from './openReview';
+import { openReview } from '@/server/openReview';
 
 export async function serveReview(options: ReviewOptions): Promise<{
   port: number;

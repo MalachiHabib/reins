@@ -1,7 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "import"],
-  "jsPlugins": [{ "name": "react-hooks-js", "specifier": "eslint-plugin-react-hooks" }],
+  "jsPlugins": [
+    {
+      "name": "react-hooks-js",
+      "specifier": "eslint-plugin-react-hooks"
+    }
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "off",
@@ -37,13 +42,22 @@
       {
         "patterns": [
           {
-            "group": ["./**/*.{js,jsx,ts,tsx}", "../**/*.{js,jsx,ts,tsx}"],
+            "regex": "^\\.\\.?(/|$)",
+            "message": "Import through an alias: @/ for src, @dev/ for dev."
+          },
+          {
+            "regex": "^@(dev)?/.*\\.(js|jsx|ts|tsx)$",
             "message": "Leave the file extension off."
           }
         ]
       }
     ],
-    "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_"
+      }
+    ],
     "react/react-in-jsx-scope": "off",
     "react/no-array-index-key": "off",
     "react/rules-of-hooks": "error",
@@ -61,7 +75,12 @@
     "typescript/no-unsafe-return": "error",
     "typescript/no-floating-promises": "error",
     "typescript/require-await": "error",
-    "typescript/no-misused-promises": ["error", { "checksVoidReturn": false }],
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": false
+      }
+    ],
     "typescript/consistent-type-imports": [
       "error",
       {

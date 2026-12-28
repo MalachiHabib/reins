@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CommentForm } from './CommentForm';
+import { CommentForm } from '@/client/comments/CommentForm';
 
 describe('CommentForm', () => {
   it('marks the cancel action independently from other form buttons', () => {

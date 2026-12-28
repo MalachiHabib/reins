@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { resolve } from 'path';
 
-import { GitDiffParser } from './git-diff';
-import { DIFF_OUTPUT_ARGS } from './git';
+import { GitDiffParser } from '@/git/git-diff';
+import { DIFF_OUTPUT_ARGS } from '@/git/git';
 
 const TEST_REPO_PATH = resolve('/test/repo');
 

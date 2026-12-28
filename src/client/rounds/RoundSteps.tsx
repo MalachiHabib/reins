@@ -1,9 +1,9 @@
-import type { Round } from '../../review/model';
+import type { Round } from '@/review/model';
 import { ChevronLeft, ChevronRight, CornerDownLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { hasCommandKey, useAreShortcutsOn } from '../keyboard/shortcutScope';
-import { FloatingWindow } from '../shared/FloatingWindow';
+import { hasCommandKey, useAreShortcutsOn } from '@/client/keyboard/shortcutScope';
+import { FloatingWindow } from '@/client/shared/FloatingWindow';
 
 const SEEN_KEY = 'reins.roundsSeen';
 

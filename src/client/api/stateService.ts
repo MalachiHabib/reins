@@ -1,5 +1,5 @@
-import type { PageState } from '../../types/reviews';
-import { api } from './api';
+import type { PageState } from '@/types/reviews';
+import { api } from '@/client/api/api';
 
 export const stateService = {
   get: (page: string, reviewId?: string) =>

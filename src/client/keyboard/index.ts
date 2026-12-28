@@ -1,3 +1,3 @@
-export * from './types';
-export * from './navigationFilters';
-export * from './scrollUtils';
+export * from '@/client/keyboard/types';
+export * from '@/client/keyboard/navigationFilters';
+export * from '@/client/keyboard/scrollUtils';

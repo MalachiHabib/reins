@@ -1,9 +1,9 @@
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 
-import type { Round } from '../../review/model';
-import { roundService } from '../api/roundService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
-import type { AlsoChangedFile, ThreadHistory } from './rounds';
+import type { Round } from '@/review/model';
+import { roundService } from '@/client/api/roundService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
+import type { AlsoChangedFile, ThreadHistory } from '@/client/rounds/rounds';
 
 const NO_HISTORIES: Record<string, ThreadHistory> = {};
 const NO_FILES: AlsoChangedFile[] = [];

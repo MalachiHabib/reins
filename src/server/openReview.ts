@@ -3,23 +3,23 @@ import { basename, resolve } from 'node:path';
 
 import express, { type Router } from 'express';
 
-import { FileWatcherService } from '../git/file-watcher';
-import { tryGit } from '../git/git';
-import { isWorkingTreeTarget, ReviewedDiff } from '../git/reviewedDiff';
-import { getAgentState } from '../review/agentStatus';
-import { parseComments } from '../review/commentInput';
-import { Review } from '../review/review';
-import { ReviewStore } from '../review/reviewStore';
-import { RoundChanges } from '../review/roundChanges';
-import { WidgetFiles } from '../review/widgetFiles';
-import type { ReviewOptions, ReviewState, ReviewSummary } from '../types/reviews';
-import { getDiffSelectionKey } from '../utils/diffSelection';
-import { CLI_HEADER } from '../utils/reviewProtocol';
+import { FileWatcherService } from '@/git/file-watcher';
+import { tryGit } from '@/git/git';
+import { isWorkingTreeTarget, ReviewedDiff } from '@/git/reviewedDiff';
+import { getAgentState } from '@/review/agentStatus';
+import { parseComments } from '@/review/commentInput';
+import { Review } from '@/review/review';
+import { ReviewStore } from '@/review/reviewStore';
+import { RoundChanges } from '@/review/roundChanges';
+import { WidgetFiles } from '@/review/widgetFiles';
+import type { ReviewOptions, ReviewState, ReviewSummary } from '@/types/reviews';
+import { getDiffSelectionKey } from '@/utils/diffSelection';
+import { CLI_HEADER } from '@/utils/reviewProtocol';
 
-import { diffRoutes } from './routes/diff';
-import { fileRoutes } from './routes/files';
-import { reviewRoutes } from './routes/review';
-import { widgetRoutes } from './routes/widgets';
+import { diffRoutes } from '@/server/routes/diff';
+import { fileRoutes } from '@/server/routes/files';
+import { reviewRoutes } from '@/server/routes/review';
+import { widgetRoutes } from '@/server/routes/widgets';
 
 export type ServedReview = {
   router: Router;

@@ -8,9 +8,10 @@ import {
 import { AxiosError } from 'axios';
 import { type ReactNode, useState } from 'react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
+import { vi } from 'vitest';
 
-import { http } from './api';
-import { createQueryClient } from './queryClient';
+import { http } from '@/client/api/api';
+import { createQueryClient } from '@/client/api/queryClient';
 
 notifyManager.setScheduler(queueMicrotask);
 
@@ -50,3 +51,7 @@ export const renderHook = <Result, Props>(
   hook: (props: Props) => Result,
   options?: Omit<RenderHookOptions<Props>, 'wrapper' | 'queries'>,
 ) => renderHookPlain(hook, { wrapper: ServerCache, ...options });
+
+export const mockFetch = (response: unknown) => {
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(Response.json(response)));
+};

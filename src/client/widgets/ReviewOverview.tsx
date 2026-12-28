@@ -1,15 +1,15 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import { Code, Workflow } from 'lucide-react';
 import { Fragment, type MouseEvent, useEffect, useRef, useState } from 'react';
 
-import type { DiffFile, DiffSide, LineNumber, ReviewWidget } from '../../types/diff';
-import { CommentButton } from '../comments/CommentButton';
-import { CommentForm } from '../comments/CommentForm';
-import { CommentThreadCard } from '../comments/CommentThreadCard';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import type { DiffFile, DiffSide, LineNumber, ReviewWidget } from '@/types/diff';
+import { CommentButton } from '@/client/comments/CommentButton';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-import { getWidgetComponent } from './registry';
-import { SaveImageButton } from './SaveImageButton';
+import { getWidgetComponent } from '@/client/widgets/registry';
+import { SaveImageButton } from '@/client/widgets/SaveImageButton';
 
 export type WidgetComments = {
   threadsByFile: Map<string, CommentThread[]>;

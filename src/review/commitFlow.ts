@@ -1,4 +1,4 @@
-import { headCommit, readRepoState } from '../git/repoState';
+import { headCommit, readRepoState } from '@/git/repoState';
 
 import {
   type CommitAsk,
@@ -6,8 +6,8 @@ import {
   type CommitRequest,
   type CommitState,
   formatCommitRequest,
-} from './commitRequest';
-import { ReviewError } from './model';
+} from '@/review/commitRequest';
+import { ReviewError } from '@/review/model';
 
 type CommitFlowOptions = {
   repoPath: string;

@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
-import type { DiffFile } from '../../types/diff';
-import { copyTextToClipboard } from '../shared/clipboard';
+import type { DiffFile } from '@/types/diff';
+import { copyTextToClipboard } from '@/client/shared/clipboard';
 
 interface DiffViewerHeaderProps {
   file: DiffFile;

@@ -1,4 +1,4 @@
-import { getFileExtension, getFileName } from '../../utils/fileUtils';
+import { getFileExtension, getFileName } from '@/utils/fileUtils';
 
 const PRISM_EXTENSION_LANGUAGE_MAP: Record<string, string> = {
   ts: 'typescript',

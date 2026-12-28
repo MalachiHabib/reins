@@ -1,6 +1,6 @@
-import type { DiffFile } from '../../types/diff';
-import { getElementId } from './domHelpers';
-import { fixSide } from './lineHelpers';
+import type { DiffFile } from '@/types/diff';
+import { getElementId } from '@/client/keyboard/domHelpers';
+import { fixSide } from '@/client/keyboard/lineHelpers';
 
 import type {
   CursorPosition,
@@ -8,7 +8,7 @@ import type {
   NavigationFilter,
   NavigationResult,
   ViewMode,
-} from './types';
+} from '@/client/keyboard/types';
 
 export function getStartPosition(cursor: CursorPosition | null): CursorPosition {
   return cursor || { fileIndex: 0, chunkIndex: 0, lineIndex: -1, side: 'right' };

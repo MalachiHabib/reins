@@ -1,10 +1,10 @@
 import { createElement, lazy, Suspense, type ComponentType } from 'react';
 
-import type { DiffFile } from '../../types/diff';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import type { DiffFile } from '@/types/diff';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-import { MarkdownWidget } from './MarkdownWidget';
-import { MermaidWidget } from './MermaidWidget';
+import { MarkdownWidget } from '@/client/widgets/MarkdownWidget';
+import { MermaidWidget } from '@/client/widgets/MermaidWidget';
 
 export type WidgetProps = {
   source: string;
@@ -14,7 +14,7 @@ export type WidgetProps = {
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
 };
 
-const LikeC4Widget = lazy(() => import('./LikeC4Widget'));
+const LikeC4Widget = lazy(() => import('@/client/widgets/LikeC4Widget'));
 
 function LazyLikeC4Widget(props: WidgetProps) {
   return createElement(

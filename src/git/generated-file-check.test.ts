@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { isGeneratedFile } from './generated-file-check';
+import { isGeneratedFile } from '@/git/generated-file-check';
 
 describe('isGeneratedFile', () => {
   describe('Layer 1: Path Patterns', () => {

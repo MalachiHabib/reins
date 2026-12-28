@@ -1,11 +1,15 @@
 import { LikeC4ModelProvider, ReactLikeC4 } from '@likec4/diagram';
 import { useState } from 'react';
 
-import { CommentForm } from '../comments/CommentForm';
+import { CommentForm } from '@/client/comments/CommentForm';
 
-import { useLikeC4Model, useResolvedTheme } from './likec4';
-import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
-import type { WidgetProps } from './registry';
+import { useLikeC4Model, useResolvedTheme } from '@/client/widgets/likec4';
+import {
+  describeSubject,
+  findSourceLine,
+  type DiagramSubject,
+} from '@/client/widgets/likec4SourceLine';
+import type { WidgetProps } from '@/client/widgets/registry';
 
 export default function LikeC4Widget({ source, onComment }: WidgetProps) {
   const { parsed, isCurrent } = useLikeC4Model(source);

@@ -6,7 +6,7 @@ import {
   matchesAutoViewedPatterns,
   normalizeAutoViewedPatterns,
   parseAutoViewedPatterns,
-} from './autoViewedPatterns';
+} from '@/client/diff/autoViewedPatterns';
 
 describe('autoViewedPatterns', () => {
   it('normalizes stored patterns', () => {

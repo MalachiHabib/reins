@@ -1,6 +1,6 @@
 import { type PrismTheme, themes } from 'prism-react-renderer';
 
-import { zedGruvboxDark, zedGruvboxLight } from '../settings/zedPalette';
+import { zedGruvboxDark, zedGruvboxLight } from '@/client/settings/zedPalette';
 
 function removeBackgrounds(theme: PrismTheme) {
   return {

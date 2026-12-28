@@ -1,11 +1,11 @@
 import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderHook } from '../api/testing';
-import type { CodeView } from '../../types/diff';
-import { resetClientSettingsForTests } from '../settings/userSettings';
+import { renderHook } from '@/client/api/testing';
+import type { CodeView } from '@/types/diff';
+import { resetClientSettingsForTests } from '@/client/settings/userSettings';
 
-import { useCodeView } from './useCodeView';
+import { useCodeView } from '@/client/diff/useCodeView';
 
 const serveClientSettings = (client: Record<string, unknown>) => {
   vi.mocked(fetch).mockImplementation((input) =>

@@ -1,54 +1,59 @@
-import { WHOLE_REVIEW } from '../review/comments';
-import type { CommentThread } from './types';
+import { WHOLE_REVIEW } from '@/review/comments';
+import type { CommentThread } from '@/client/types';
 import { Settings, FileText } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 
-import { type DiffSelection, type DiffSide, type LineNumber, type FileChange } from '../types/diff';
-import { createDiffSelection, getDiffSelectionKey } from '../utils/diffSelection';
+import { type DiffSelection, type DiffSide, type LineNumber, type FileChange } from '@/types/diff';
+import { createDiffSelection, getDiffSelectionKey } from '@/utils/diffSelection';
 
-import { ChangedLines } from './rounds/ChangedLines';
-import { ArrivalCard, RoundSteps, useArrival, useRoundStep } from './rounds/RoundSteps';
-import { CommentThreadCard, ThreadFooterContext } from './comments/CommentThreadCard';
-import { RoundAsks } from './rounds/RoundAsks';
-import { ThreadChangesFooter, viewIdsOf } from './rounds/RoundParts';
-import { DiagramViewsContext } from './comments/CommentBodyRenderer';
-import { LookPane } from './looks/LookPane';
-import { LookContext } from './looks/LookContext';
-import { useAlsoChanged, useLatestChanges, useThreadHistories } from './rounds/useRounds';
-import { WholeChange } from './diff/WholeChange';
-import { CodeViewTabs } from './diff/CodeViewTabs';
-import { MainTabs } from './shared/MainTabs';
-import { ReviewSidebar } from './shared/ReviewSidebar';
-import { DiffViewer } from './diff/DiffViewer';
-import { HelpModal } from './shared/HelpModal';
-import { NoiseFilterButton } from './diff/NoiseFilterButton';
-import { ReviewBanner } from './shared/ReviewBanner';
-import { SendBar } from './rounds/SendBar';
-import { SaveFailed } from './shared/SaveFailed';
-import { SettingsModal } from './settings/SettingsModal';
-import { WordHighlightProvider } from './syntax/WordHighlightContext';
-import { usePageState } from './page/usePageState';
-import { useSharedAppearance } from './settings/useSharedAppearance';
-import { useNoiseFilter } from './diff/useNoiseFilter';
-import { useCollapsedFiles } from './diff/useCollapsedFiles';
-import { useDiffData } from './diff/useDiffData';
-import { useFileChunks, useRevealedThreads } from './diff/useFileChunks';
-import { useLayoutSettings } from './settings/useLayoutSettings';
-import { useLookPane } from './looks/useLookPane';
-import { useReviewThreads } from './comments/useReviewThreads';
-import { useReview } from './useReview';
-import { useKeyboardNavigation } from './keyboard/useKeyboardNavigation';
-import { useTabKeys } from './keyboard/useTabKeys';
-import { useLazyDiffRendering } from './diff/useLazyDiffRendering';
-import { useViewedFiles } from './diff/useViewedFiles';
-import { findCommentPosition } from './comments/commentPosition';
-import { closeEmptyCommentForms, flashThread } from './comments/commentDom';
-import { isPipedDiff, wholeFileUnavailableReason } from './diff/fileView';
-import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widgets/PlanModal';
-import { ReviewOverview, type WidgetComments } from './widgets/ReviewOverview';
-import { NOISE_REQUEST_PREFIX } from '../utils/reviewProtocol';
+import { ChangedLines } from '@/client/rounds/ChangedLines';
+import { ArrivalCard, RoundSteps, useArrival, useRoundStep } from '@/client/rounds/RoundSteps';
+import { CommentThreadCard, ThreadFooterContext } from '@/client/comments/CommentThreadCard';
+import { RoundAsks } from '@/client/rounds/RoundAsks';
+import { ThreadChangesFooter, viewIdsOf } from '@/client/rounds/RoundParts';
+import { DiagramViewsContext } from '@/client/comments/CommentBodyRenderer';
+import { LookPane } from '@/client/looks/LookPane';
+import { LookContext } from '@/client/looks/LookContext';
+import { useAlsoChanged, useLatestChanges, useThreadHistories } from '@/client/rounds/useRounds';
+import { WholeChange } from '@/client/diff/WholeChange';
+import { CodeViewTabs } from '@/client/diff/CodeViewTabs';
+import { MainTabs } from '@/client/shared/MainTabs';
+import { ReviewSidebar } from '@/client/shared/ReviewSidebar';
+import { DiffViewer } from '@/client/diff/DiffViewer';
+import { HelpModal } from '@/client/shared/HelpModal';
+import { NoiseFilterButton } from '@/client/diff/NoiseFilterButton';
+import { ReviewBanner } from '@/client/shared/ReviewBanner';
+import { SendBar } from '@/client/rounds/SendBar';
+import { SaveFailed } from '@/client/shared/SaveFailed';
+import { SettingsModal } from '@/client/settings/SettingsModal';
+import { WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
+import { usePageState } from '@/client/page/usePageState';
+import { useSharedAppearance } from '@/client/settings/useSharedAppearance';
+import { useNoiseFilter } from '@/client/diff/useNoiseFilter';
+import { useCollapsedFiles } from '@/client/diff/useCollapsedFiles';
+import { useDiffData } from '@/client/diff/useDiffData';
+import { useFileChunks, useRevealedThreads } from '@/client/diff/useFileChunks';
+import { useLayoutSettings } from '@/client/settings/useLayoutSettings';
+import { useLookPane } from '@/client/looks/useLookPane';
+import { useReviewThreads } from '@/client/comments/useReviewThreads';
+import { useReview } from '@/client/useReview';
+import { useKeyboardNavigation } from '@/client/keyboard/useKeyboardNavigation';
+import { useTabKeys } from '@/client/keyboard/useTabKeys';
+import { useLazyDiffRendering } from '@/client/diff/useLazyDiffRendering';
+import { useViewedFiles } from '@/client/diff/useViewedFiles';
+import { findCommentPosition } from '@/client/comments/commentPosition';
+import { closeEmptyCommentForms, flashThread } from '@/client/comments/commentDom';
+import { isPipedDiff, wholeFileUnavailableReason } from '@/client/diff/fileView';
+import {
+  isPlanWidget,
+  PlanModal,
+  planThreadPath,
+  type PlanFocus,
+} from '@/client/widgets/PlanModal';
+import { ReviewOverview, type WidgetComments } from '@/client/widgets/ReviewOverview';
+import { NOISE_REQUEST_PREFIX } from '@/utils/reviewProtocol';
 
-const CodeLens = lazy(() => import('./widgets/CodeLens'));
+const CodeLens = lazy(() => import('@/client/widgets/CodeLens'));
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const NO_CHANGES: FileChange[] = [];

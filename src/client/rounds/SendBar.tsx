@@ -1,17 +1,17 @@
-import type { RoundThread } from './rounds';
-import { WHOLE_REVIEW } from '../../review/comments';
-import type { CommentThread } from '../types';
+import type { RoundThread } from '@/client/rounds/rounds';
+import { WHOLE_REVIEW } from '@/review/comments';
+import type { CommentThread } from '@/client/types';
 import { ChevronUp, GitCommitHorizontal, MessageSquare, ScanSearch, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { Look } from '../../review/model';
-import { isWaiting } from '../../review/looks';
-import { useCommit } from './useCommit';
-import { draftSummary } from './askReview';
+import type { Look } from '@/review/model';
+import { isWaiting } from '@/review/looks';
+import { useCommit } from '@/client/rounds/useCommit';
+import { draftSummary } from '@/client/rounds/askReview';
 
-import { useAreShortcutsOn } from '../keyboard/shortcutScope';
-import { CommentForm } from '../comments/CommentForm';
-import { commitHeading, CommitSteps } from './CommitSteps';
+import { useAreShortcutsOn } from '@/client/keyboard/shortcutScope';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { commitHeading, CommitSteps } from '@/client/rounds/CommitSteps';
 
 type Props = {
   drafts: RoundThread[];

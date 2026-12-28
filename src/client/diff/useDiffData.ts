@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { DiffResponse } from '../../types/diff';
-import { diffService } from '../api/diffService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import type { DiffResponse } from '@/types/diff';
+import { diffService } from '@/client/api/diffService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 type LoadedDiff = { diff: DiffResponse; load: number };
 

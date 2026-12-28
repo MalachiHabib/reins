@@ -1,4 +1,4 @@
-import type { ReviewSubmissions } from './agentStatus';
+import type { ReviewSubmissions } from '@/review/agentStatus';
 
 const LISTENING_GRACE_MS = 5000;
 const WORKING_GRACE_MS = 3 * 60_000;

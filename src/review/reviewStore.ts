@@ -2,11 +2,11 @@ import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 
-import { tryGit } from '../git/git';
-import { keepSnapshot, snapshotWorkingTree } from '../git/snapshot';
+import { tryGit } from '@/git/git';
+import { keepSnapshot, snapshotWorkingTree } from '@/git/snapshot';
 
-import type { ReviewContents } from './model';
-import { fromOldFormat, type OldReview } from './oldFormat';
+import type { ReviewContents } from '@/review/model';
+import { fromOldFormat, type OldReview } from '@/review/oldFormat';
 
 export type SavedReview = ReviewContents & {
   sends: number;

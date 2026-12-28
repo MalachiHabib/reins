@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FITTED, wheelFactor, zoomAt } from './zoom';
+import { FITTED, wheelFactor, zoomAt } from '@/client/widgets/zoom';
 
 describe('zoomAt', () => {
   it('keeps what is under the pointer where it is', () => {

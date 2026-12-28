@@ -5,18 +5,18 @@ import { dirname, join } from 'node:path';
 
 import express, { type Response } from 'express';
 
-import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '../types/reviews';
-import { createId } from '../utils/createId';
-import { getDiffSelectionKey } from '../utils/diffSelection';
+import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '@/types/reviews';
+import { createId } from '@/utils/createId';
+import { getDiffSelectionKey } from '@/utils/diffSelection';
 
-import { openReview, type ServedReview } from './openReview';
-import { ownRequestsOnly } from './ownRequestsOnly';
-import { rememberRepo } from '../review/savedReviews';
+import { openReview, type ServedReview } from '@/server/openReview';
+import { ownRequestsOnly } from '@/server/ownRequestsOnly';
+import { rememberRepo } from '@/review/savedReviews';
 import {
   parseUserSettingsPatch,
   readUserConfig,
   updateUserClientSettings,
-} from '../utils/user-config';
+} from '@/utils/user-config';
 
 const CLIENT_DIR = join(dirname(realpathSync(process.execPath)), 'client');
 

@@ -2,17 +2,17 @@ import { MessageSquarePlus, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { DiffChunk, DiffLine } from '../../types/diff';
-import { LookContext } from '../looks/LookContext';
-import { lineNow, wholeFileRows } from './askReview';
+import type { DiffChunk, DiffLine } from '@/types/diff';
+import { LookContext } from '@/client/looks/LookContext';
+import { lineNow, wholeFileRows } from '@/client/rounds/askReview';
 
-import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
-import { CommentForm } from '../comments/CommentForm';
-import { EnhancedPrismSyntaxHighlighter } from '../syntax/EnhancedPrismSyntaxHighlighter';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { fileTextQuery } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
-import { roundDiffQuery } from './useRounds';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { EnhancedPrismSyntaxHighlighter } from '@/client/syntax/EnhancedPrismSyntaxHighlighter';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { fileTextQuery } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
+import { roundDiffQuery } from '@/client/rounds/useRounds';
 
 const CODE =
   'min-w-0 flex-1 whitespace-pre-wrap break-all pr-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';

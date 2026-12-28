@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hubPort } from './hub';
+import { hubPort } from '@/cli/hub';
 
 describe('hubPort', () => {
   it('reads REINS_HUB_PORT, else uses 4960', () => {

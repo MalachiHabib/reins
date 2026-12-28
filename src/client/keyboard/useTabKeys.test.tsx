@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { stepTab, useTabKeys } from './useTabKeys';
+import { stepTab, useTabKeys } from '@/client/keyboard/useTabKeys';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <HotkeysProvider initiallyActiveScopes={['navigation']}>{children}</HotkeysProvider>

@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { normalizeTokens, type Token } from 'prism-react-renderer';
 import { useEffect, useMemo, useState } from 'react';
 
-import { type DiffFile } from '../../types/diff';
-import { getPrismLanguageFromFilename } from './languageDetection';
-import { loadPrismLanguage } from './languageLoader';
-import Prism from './prism';
-import { fileTextQuery } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import { type DiffFile } from '@/types/diff';
+import { getPrismLanguageFromFilename } from '@/client/syntax/languageDetection';
+import { loadPrismLanguage } from '@/client/syntax/languageLoader';
+import Prism from '@/client/syntax/prism';
+import { fileTextQuery } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 type LineTokensGetter = (lineNumber: number) => Token[] | null;
 

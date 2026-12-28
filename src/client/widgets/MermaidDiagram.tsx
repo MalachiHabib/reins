@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { getResolvedTheme, type ResolvedTheme } from '../settings/appearanceTheme';
+import { getResolvedTheme, type ResolvedTheme } from '@/client/settings/appearanceTheme';
 
-import { ZoomPane } from './DiagramZoom';
+import { ZoomPane } from '@/client/widgets/DiagramZoom';
 
 type MermaidDiagramProps = {
   chart: string;

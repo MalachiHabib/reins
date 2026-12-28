@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DiffFile } from '../../types/diff';
+import type { DiffFile } from '@/types/diff';
 
-import { linkDiagramToFiles } from './diagramMarks';
+import { linkDiagramToFiles } from '@/client/widgets/diagramMarks';
 
 const file = (path: string, status: DiffFile['status']) => ({ path, status }) as DiffFile;
 

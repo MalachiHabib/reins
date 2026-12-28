@@ -2,18 +2,24 @@ import { Settings } from 'lucide-react';
 import { useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import type { DiffViewMode } from '../../types/diff';
-import { usePauseShortcuts } from '../keyboard/shortcutScope';
-import { type AppearanceSettings, DEFAULT_APPEARANCE_SETTINGS } from './appearanceSettings';
-import type { Palette } from './appearanceTheme';
-import { formatAutoViewedPatterns, parseAutoViewedPatterns } from '../diff/autoViewedPatterns';
+import type { DiffViewMode } from '@/types/diff';
+import { usePauseShortcuts } from '@/client/keyboard/shortcutScope';
+import {
+  type AppearanceSettings,
+  DEFAULT_APPEARANCE_SETTINGS,
+} from '@/client/settings/appearanceSettings';
+import type { Palette } from '@/client/settings/appearanceTheme';
+import {
+  formatAutoViewedPatterns,
+  parseAutoViewedPatterns,
+} from '@/client/diff/autoViewedPatterns';
 import {
   getDefaultSyntaxTheme,
   getThemesForResolvedTheme,
   isSyntaxThemeForResolvedTheme,
-} from '../syntax/themeLoader';
-import { centered, FloatingWindow } from '../shared/FloatingWindow';
-import { Tooltip } from '../shared/Tooltip';
+} from '@/client/syntax/themeLoader';
+import { centered, FloatingWindow } from '@/client/shared/FloatingWindow';
+import { Tooltip } from '@/client/shared/Tooltip';
 
 interface SettingsModalProps {
   isOpen: boolean;

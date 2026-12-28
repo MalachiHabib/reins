@@ -1,10 +1,10 @@
-import { type DiffLine, type ExpandedLine } from '../../types/diff';
-import { useFileLevelTokensLookup } from '../syntax/FileLevelTokensContext';
-import { type DiffSegment } from './wordLevelDiff';
+import { type DiffLine, type ExpandedLine } from '@/types/diff';
+import { useFileLevelTokensLookup } from '@/client/syntax/FileLevelTokensContext';
+import { type DiffSegment } from '@/client/diff/wordLevelDiff';
 
-import { EnhancedPrismSyntaxHighlighter } from '../syntax/EnhancedPrismSyntaxHighlighter';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { WordLevelDiffHighlighter } from './WordLevelDiffHighlighter';
+import { EnhancedPrismSyntaxHighlighter } from '@/client/syntax/EnhancedPrismSyntaxHighlighter';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { WordLevelDiffHighlighter } from '@/client/diff/WordLevelDiffHighlighter';
 
 interface DiffCodeLineProps {
   line: Pick<DiffLine | ExpandedLine, 'type' | 'content' | 'oldLineNumber' | 'newLineNumber'>;

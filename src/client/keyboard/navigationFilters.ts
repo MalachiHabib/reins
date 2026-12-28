@@ -1,8 +1,8 @@
-import type { DiffFile } from '../../types/diff';
-import { getCommentKey } from './domHelpers';
-import { hasContentOnSide } from './lineHelpers';
+import type { DiffFile } from '@/types/diff';
+import { getCommentKey } from '@/client/keyboard/domHelpers';
+import { hasContentOnSide } from '@/client/keyboard/lineHelpers';
 
-import type { CommentNavigationItem, CursorPosition, ViewMode } from './types';
+import type { CommentNavigationItem, CursorPosition, ViewMode } from '@/client/keyboard/types';
 
 function hasCommentAtPosition(
   filePath: string,

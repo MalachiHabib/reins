@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
-import { type ClientSettings, settingsService } from '../api/settingsService';
+import { type ClientSettings, settingsService } from '@/client/api/settingsService';
 
 function isPlainObject(value: unknown): value is ClientSettings {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -1,5 +1,5 @@
-import { WHOLE_REVIEW } from './comments';
-import { type Comment, ReviewError } from './model';
+import { WHOLE_REVIEW } from '@/review/comments';
+import { type Comment, ReviewError } from '@/review/model';
 
 export type NewComment = {
   isReply: boolean;

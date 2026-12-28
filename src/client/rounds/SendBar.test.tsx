@@ -1,12 +1,12 @@
-import type { RoundThread } from './rounds';
-import { WHOLE_REVIEW } from '../../review/comments';
-import type { CommentThread } from '../types';
+import type { RoundThread } from '@/client/rounds/rounds';
+import { WHOLE_REVIEW } from '@/review/comments';
+import type { CommentThread } from '@/client/types';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { render } from '../api/testing';
-import { SendBar } from './SendBar';
+import { render } from '@/client/api/testing';
+import { SendBar } from '@/client/rounds/SendBar';
 
 type Props = ComponentProps<typeof SendBar>;
 

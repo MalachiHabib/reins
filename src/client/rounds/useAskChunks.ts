@@ -1,11 +1,11 @@
-import type { RoundContent, ThreadHistory } from './rounds';
-import { WHOLE_REVIEW } from '../../review/comments';
+import type { RoundContent, ThreadHistory } from '@/client/rounds/rounds';
+import { WHOLE_REVIEW } from '@/review/comments';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { fileTextQuery } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
-import { askPlace, contextChunk, focusChunks, type Ask } from './askReview';
+import { fileTextQuery } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
+import { askPlace, contextChunk, focusChunks, type Ask } from '@/client/rounds/askReview';
 
 export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | undefined) {
   const review = useReviewAddress();

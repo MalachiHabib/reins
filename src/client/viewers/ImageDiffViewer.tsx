@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { DEFAULT_DIFF_VIEW_MODE } from '../diff/diffMode';
+import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
 
-import type { DiffViewerBodyProps } from './types';
-import { fileService } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import type { DiffViewerBodyProps } from '@/client/viewers/types';
+import { fileService } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 type ImageInfo = { width: number; height: number; size: number };
 

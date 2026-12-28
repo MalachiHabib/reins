@@ -1,18 +1,18 @@
-import type { Round } from '../../review/model';
-import type { AlsoChangedFile, RoundContent } from './rounds';
+import type { Round } from '@/review/model';
+import type { AlsoChangedFile, RoundContent } from '@/client/rounds/rounds';
 import { ArrowRight, Check, CircleDashed, Shapes, Sparkles } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 
-import { useCommit } from './useCommit';
-import { focusChunks, type Ask } from './askReview';
+import { useCommit } from '@/client/rounds/useCommit';
+import { focusChunks, type Ask } from '@/client/rounds/askReview';
 
-import { AskCode } from './AskCode';
-import { Peekable } from './AskPane';
-import { commitHeading, CommitSteps } from './CommitSteps';
-import { firstLine, Kbd, plural, PURPLE } from './RoundParts';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { AskCode } from '@/client/rounds/AskCode';
+import { Peekable } from '@/client/rounds/AskPane';
+import { commitHeading, CommitSteps } from '@/client/rounds/CommitSteps';
+import { firstLine, Kbd, plural, PURPLE } from '@/client/rounds/RoundParts';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
+const InlineDiagram = lazy(() => import('@/client/widgets/InlineDiagram'));
 
 export type OpenAsk = { n: number; ask: Ask };
 

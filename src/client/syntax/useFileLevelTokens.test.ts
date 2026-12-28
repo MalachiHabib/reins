@@ -1,10 +1,10 @@
 import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DiffFile } from '../../types/diff';
+import type { DiffFile } from '@/types/diff';
 
-import { renderHook } from '../api/testing';
-import { useFileLevelTokens } from './useFileLevelTokens';
+import { renderHook } from '@/client/api/testing';
+import { useFileLevelTokens } from '@/client/syntax/useFileLevelTokens';
 
 const VUE_FILE_V1 = `<template>
   <div class="greeting">{{ message }}</div>

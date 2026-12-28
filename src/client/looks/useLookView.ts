@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { lookService } from '../api/lookService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import { lookService } from '@/client/api/lookService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 export function useLookView(file: string, line: number, name: string | undefined, version: number) {
   const review = useReviewAddress();

@@ -1,10 +1,10 @@
 import { act, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import type { Comment } from '../review/model';
+import type { Comment } from '@/review/model';
 
-import { renderHook } from './api/testing';
-import { useReview } from './useReview';
+import { renderHook } from '@/client/api/testing';
+import { useReview } from '@/client/useReview';
 
 const comment = (id: string): Comment => ({ id, on: 'review', messages: [] });
 const answer = (version: number, ...ids: string[]) =>

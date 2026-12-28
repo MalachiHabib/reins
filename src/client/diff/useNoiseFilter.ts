@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { DiffResponse } from '../../types/diff';
-import { saveClientSettings, useClientSettings } from '../settings/userSettings';
-import { filterNoise, type NoiseFilterResult } from './noiseFilter';
+import type { DiffResponse } from '@/types/diff';
+import { saveClientSettings, useClientSettings } from '@/client/settings/userSettings';
+import { filterNoise, type NoiseFilterResult } from '@/client/diff/noiseFilter';
 
 export type NoiseFilter = NoiseFilterResult & {
   hideImports: boolean;

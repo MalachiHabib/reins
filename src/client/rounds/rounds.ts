@@ -1,9 +1,9 @@
-import { WHOLE_REVIEW } from '../../review/comments';
-import type { Message, Round } from '../../review/model';
-import type { DiffChunk } from '../../types/diff';
-import { isReviewer } from '../../utils/reviewProtocol';
-import type { CommentThread } from '../types';
-import { isAgentStarted } from '../comments/threadTurn';
+import { WHOLE_REVIEW } from '@/review/comments';
+import type { Message, Round } from '@/review/model';
+import type { DiffChunk } from '@/types/diff';
+import { isReviewer } from '@/utils/reviewProtocol';
+import type { CommentThread } from '@/client/types';
+import { isAgentStarted } from '@/client/comments/threadTurn';
 
 export type ThreadSegment = {
   round: number;

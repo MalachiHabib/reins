@@ -1,9 +1,14 @@
-import type { RoundContent, RoundThread, ThreadHistory, ThreadSegment } from './rounds';
-import { WHOLE_REVIEW } from '../../review/comments';
+import type {
+  RoundContent,
+  RoundThread,
+  ThreadHistory,
+  ThreadSegment,
+} from '@/client/rounds/rounds';
+import { WHOLE_REVIEW } from '@/review/comments';
 import { diffLines } from 'diff';
 
-import type { DiffChunk, DiffLine } from '../../types/diff';
-import { optionAnswer } from '../comments/threadState';
+import type { DiffChunk, DiffLine } from '@/types/diff';
+import { optionAnswer } from '@/client/comments/threadState';
 
 export type AskOutcome = 'changed' | 'unchanged' | 'removed' | 'silent' | 'answered';
 

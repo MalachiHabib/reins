@@ -1,10 +1,13 @@
 import { type Token } from 'prism-react-renderer';
 import React, { useCallback } from 'react';
 
-import { useWordHighlight } from './WordHighlightContext';
-import { isWordToken } from './wordDetection';
+import { useWordHighlight } from '@/client/syntax/WordHighlightContext';
+import { isWordToken } from '@/client/syntax/wordDetection';
 
-import { PrismSyntaxHighlighter, type PrismSyntaxHighlighterProps } from './PrismSyntaxHighlighter';
+import {
+  PrismSyntaxHighlighter,
+  type PrismSyntaxHighlighterProps,
+} from '@/client/syntax/PrismSyntaxHighlighter';
 
 type EnhancedPrismSyntaxHighlighterProps = Omit<
   PrismSyntaxHighlighterProps,

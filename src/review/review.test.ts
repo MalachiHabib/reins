@@ -5,9 +5,9 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { parseComments } from './commentInput';
-import { Review } from './review';
-import { ReviewStore } from './reviewStore';
+import { parseComments } from '@/review/commentInput';
+import { Review } from '@/review/review';
+import { ReviewStore } from '@/review/reviewStore';
 
 describe('Review', () => {
   let repoPath: string;

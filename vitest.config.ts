@@ -36,6 +36,7 @@ const projects = (name: string, isPage: boolean) => {
 };
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   test: {
     globals: true,
     projects: [...projects('page', true), ...projects('node', false)],

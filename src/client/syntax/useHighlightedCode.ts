@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { loadPrismLanguage } from './languageLoader';
-import Prism from './prism';
+import { loadPrismLanguage } from '@/client/syntax/languageLoader';
+import Prism from '@/client/syntax/prism';
 
 const DEFAULT_LANGUAGES = [
   'markup',

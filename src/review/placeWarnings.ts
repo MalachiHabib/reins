@@ -1,9 +1,9 @@
-import type { DiffFile, DiffSide } from '../types/diff';
+import type { DiffFile, DiffSide } from '@/types/diff';
 
-import type { NewComment } from './commentInput';
-import { placeOf } from './comments';
-import { isPlanPath } from './commentText';
-import type { CommentPlace } from './model';
+import type { NewComment } from '@/review/commentInput';
+import { placeOf } from '@/review/comments';
+import { isPlanPath } from '@/review/commentText';
+import type { CommentPlace } from '@/review/model';
 
 export type ReviewedFiles = {
   isAttached: (path: string) => boolean;

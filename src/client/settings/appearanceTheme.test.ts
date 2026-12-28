@@ -5,7 +5,7 @@ import {
   bootstrapAppearanceTheme,
   getResolvedTheme,
   resolveThemePreference,
-} from './appearanceTheme';
+} from '@/client/settings/appearanceTheme';
 
 const setMatchMedia = (matches: boolean) => {
   Object.defineProperty(window, 'matchMedia', {

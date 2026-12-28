@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { DiffFile } from '../../types/diff';
-import { type WholeFile, wholeFileFromText } from './fileView';
-import { fileTextQuery } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import type { DiffFile } from '@/types/diff';
+import { type WholeFile, wholeFileFromText } from '@/client/diff/fileView';
+import { fileTextQuery } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 interface UseWholeFilesOptions {
   targetCommitish?: string;

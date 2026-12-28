@@ -1,6 +1,6 @@
-import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
 
-import type { WidgetProps } from './registry';
+import type { WidgetProps } from '@/client/widgets/registry';
 
 export function MarkdownWidget({ source, syntaxTheme }: WidgetProps) {
   return (

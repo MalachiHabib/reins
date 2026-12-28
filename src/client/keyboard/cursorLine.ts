@@ -1,5 +1,5 @@
-import type { DiffFile } from '../../types/diff';
-import type { CursorPosition } from './types';
+import type { DiffFile } from '@/types/diff';
+import type { CursorPosition } from '@/client/keyboard/types';
 
 export interface CursorLine {
   path: string;

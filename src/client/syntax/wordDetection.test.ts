@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { isValidWord, isWordToken } from './wordDetection';
+import { isValidWord, isWordToken } from '@/client/syntax/wordDetection';
 
 describe('wordDetection', () => {
   describe('isValidWord', () => {

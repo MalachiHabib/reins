@@ -2,12 +2,16 @@ import { LikeC4ModelProvider, ReactLikeC4 } from '@likec4/diagram';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
-import { CommentForm } from '../comments/CommentForm';
-import { FloatingWindow } from '../shared/FloatingWindow';
-import { onOpenDiagram, type OpenDiagramRequest } from './diagramEvents';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { FloatingWindow } from '@/client/shared/FloatingWindow';
+import { onOpenDiagram, type OpenDiagramRequest } from '@/client/widgets/diagramEvents';
 
-import { useLikeC4Model, useResolvedTheme, type Parsed } from './likec4';
-import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
+import { useLikeC4Model, useResolvedTheme, type Parsed } from '@/client/widgets/likec4';
+import {
+  describeSubject,
+  findSourceLine,
+  type DiagramSubject,
+} from '@/client/widgets/likec4SourceLine';
 
 type Target = { viewId: string; file: string; from: number; to: number };
 type Link = { source: string; target: string; file: string; lines: number[] };

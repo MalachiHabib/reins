@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createCommentCommand } from './comment';
+import { createCommentCommand } from '@/cli/comment';
 
 type Call = { method: string; path: string; body: unknown; cli: string | null };
 type Answer = object | string | Error;

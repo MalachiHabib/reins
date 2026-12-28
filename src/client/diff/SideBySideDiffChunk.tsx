@@ -1,4 +1,4 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import React, { useState, useCallback, useMemo } from 'react';
 
 import {
@@ -7,22 +7,22 @@ import {
   type DiffSide,
   type LineNumber,
   type LineSelection,
-} from '../../types/diff';
-import { type CursorPosition } from '../keyboard/index';
+} from '@/types/diff';
+import { type CursorPosition } from '@/client/keyboard/index';
 import {
   threadsOnLine,
   useLineCommenting,
   type CommentTrigger,
-} from '../comments/useLineCommenting';
-import { toSideBySideLines, type SideBySideLine } from './sideBySideLines';
-import { useFileLevelTokensLookup } from '../syntax/FileLevelTokensContext';
+} from '@/client/comments/useLineCommenting';
+import { toSideBySideLines, type SideBySideLine } from '@/client/diff/sideBySideLines';
+import { useFileLevelTokensLookup } from '@/client/syntax/FileLevelTokensContext';
 
-import { CommentButton } from '../comments/CommentButton';
-import { CommentForm } from '../comments/CommentForm';
-import { CommentThreadCard } from '../comments/CommentThreadCard';
-import { EnhancedPrismSyntaxHighlighter } from '../syntax/EnhancedPrismSyntaxHighlighter';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { WordLevelDiffHighlighter } from './WordLevelDiffHighlighter';
+import { CommentButton } from '@/client/comments/CommentButton';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
+import { EnhancedPrismSyntaxHighlighter } from '@/client/syntax/EnhancedPrismSyntaxHighlighter';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { WordLevelDiffHighlighter } from '@/client/diff/WordLevelDiffHighlighter';
 
 interface SideBySideDiffChunkProps {
   chunk: DiffChunkType;

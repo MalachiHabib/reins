@@ -1,8 +1,8 @@
-import { createId } from '../utils/createId';
-import { isReviewer } from '../utils/reviewProtocol';
+import { createId } from '@/utils/createId';
+import { isReviewer } from '@/utils/reviewProtocol';
 
-import type { NewComment } from './commentInput';
-import type { Comment, Message } from './model';
+import type { NewComment } from '@/review/commentInput';
+import type { Comment, Message } from '@/review/model';
 
 export const WHOLE_REVIEW = 'general';
 

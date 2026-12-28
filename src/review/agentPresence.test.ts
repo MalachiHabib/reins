@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { AgentPresence } from './agentPresence';
-import { getAgentState } from './agentStatus';
+import { AgentPresence } from '@/review/agentPresence';
+import { getAgentState } from '@/review/agentStatus';
 
 let agent: AgentPresence;
 const state = () => getAgentState(agent.state(0));

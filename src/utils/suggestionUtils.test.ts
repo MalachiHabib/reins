@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { hasSuggestionBlock, parseSuggestionBlocks } from './suggestionUtils';
+import { hasSuggestionBlock, parseSuggestionBlocks } from '@/utils/suggestionUtils';
 
 describe('suggestionUtils', () => {
   describe('hasSuggestionBlock', () => {

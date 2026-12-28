@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { DiffChunk, DiffLine } from '../../types/diff';
-import { sideBySide } from './askReview';
+import type { DiffChunk, DiffLine } from '@/types/diff';
+import { sideBySide } from '@/client/rounds/askReview';
 
-import { EnhancedPrismSyntaxHighlighter } from '../syntax/EnhancedPrismSyntaxHighlighter';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { EnhancedPrismSyntaxHighlighter } from '@/client/syntax/EnhancedPrismSyntaxHighlighter';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 const CODE =
   'min-w-0 flex-1 whitespace-pre-wrap break-all px-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';

@@ -4,8 +4,8 @@ import {
   type DiffContextStorage,
   type ViewedHashIndex,
   type ViewedHashIndexEntry,
-} from '../../types/diff';
-import { normalizeBaseMode } from '../../utils/diffSelection';
+} from '@/types/diff';
+import { normalizeBaseMode } from '@/utils/diffSelection';
 
 const STORAGE_KEY_PREFIX = 'reins-storage-v1';
 const VIEWED_INDEX_PREFIX = 'reins-viewed-index-v1';

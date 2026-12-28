@@ -1,9 +1,9 @@
-import type { RoundThread, ThreadHistory } from './rounds';
-import { WHOLE_REVIEW } from '../../review/comments';
-import type { CommentThread } from '../types';
+import type { RoundThread, ThreadHistory } from '@/client/rounds/rounds';
+import { WHOLE_REVIEW } from '@/review/comments';
+import type { CommentThread } from '@/client/types';
 import { describe, expect, it } from 'vitest';
 
-import type { DiffChunk, DiffLine } from '../../types/diff';
+import type { DiffChunk, DiffLine } from '@/types/diff';
 
 import {
   addressedComments,
@@ -21,7 +21,7 @@ import {
   sourcesOf,
   viewsNamed,
   wholeFileRows,
-} from './askReview';
+} from '@/client/rounds/askReview';
 
 const thread = (file: string): CommentThread =>
   ({ id: 't', file, line: 6, side: 'new', messages: [] }) as unknown as CommentThread;

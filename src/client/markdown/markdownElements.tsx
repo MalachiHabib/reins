@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 
-import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from './markdownUtils';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import {
+  extractMarkdownText,
+  isElementWithCodeProps,
+  isSafeUrl,
+} from '@/client/markdown/markdownUtils';
 
-import { PrismSyntaxHighlighter } from '../syntax/PrismSyntaxHighlighter';
+import { PrismSyntaxHighlighter } from '@/client/syntax/PrismSyntaxHighlighter';
 
 export const sharedMarkdownElements = {
   a: ({ href, children }: { href?: string; children?: ReactNode }) => {

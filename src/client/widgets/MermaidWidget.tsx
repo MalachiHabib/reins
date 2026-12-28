@@ -1,10 +1,14 @@
 import { MousePointerClick } from 'lucide-react';
 import { useState } from 'react';
 
-import { MermaidDiagram } from './MermaidDiagram';
+import { MermaidDiagram } from '@/client/widgets/MermaidDiagram';
 
-import { linkDiagramToFiles, type DiagramMark, type DiagramSummary } from './diagramMarks';
-import type { WidgetProps } from './registry';
+import {
+  linkDiagramToFiles,
+  type DiagramMark,
+  type DiagramSummary,
+} from '@/client/widgets/diagramMarks';
+import type { WidgetProps } from '@/client/widgets/registry';
 
 const MARK_LABELS: Record<DiagramMark, string> = {
   added: 'Added',

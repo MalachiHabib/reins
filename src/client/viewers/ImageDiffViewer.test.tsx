@@ -1,11 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import type { DiffFile } from '../../types/diff';
+import type { DiffFile } from '@/types/diff';
 
-import { render } from '../api/testing';
-import { ImageDiffViewer } from './ImageDiffViewer';
-import type { DiffViewerBodyProps } from './types';
+import { render } from '@/client/api/testing';
+import { ImageDiffViewer } from '@/client/viewers/ImageDiffViewer';
+import type { DiffViewerBodyProps } from '@/client/viewers/types';
 
 describe('ImageDiffViewer', () => {
   const baseProps: Omit<DiffViewerBodyProps, 'file'> = {

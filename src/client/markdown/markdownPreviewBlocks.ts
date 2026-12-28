@@ -1,4 +1,4 @@
-import type { MergedChunk } from '../diff/useExpandedLines';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
 
 export type PreviewBlockType = 'add' | 'delete' | 'change' | 'context';
 

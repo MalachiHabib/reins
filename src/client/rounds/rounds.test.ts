@@ -1,5 +1,5 @@
-import { splitRounds } from './rounds';
-import type { CommentThread } from '../types';
+import { splitRounds } from '@/client/rounds/rounds';
+import type { CommentThread } from '@/client/types';
 import { describe, expect, it } from 'vitest';
 
 const thread = (id: string, file: string, ...messages: [string, number?][]): CommentThread => ({

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { FrontmatterTable } from './FrontmatterTable';
+import { FrontmatterTable } from '@/client/markdown/FrontmatterTable';
 
 describe('FrontmatterTable', () => {
   it('renders nothing when data is null', () => {

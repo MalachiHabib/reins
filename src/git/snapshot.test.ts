@@ -5,8 +5,8 @@ import { join } from 'path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { GitDiffParser } from './git-diff';
-import { changedLines, patchBetween, snapshotWorkingTree } from './snapshot';
+import { GitDiffParser } from '@/git/git-diff';
+import { changedLines, patchBetween, snapshotWorkingTree } from '@/git/snapshot';
 
 const changesIn = (patch: string) => changedLines(new GitDiffParser().parseStdinDiff(patch).files);
 

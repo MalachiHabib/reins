@@ -7,7 +7,7 @@ import {
   type JsonOption,
   printResult,
   reviewOption,
-} from './reviewClient';
+} from '@/cli/reviewClient';
 
 export function createStopCommand(): Command {
   return new Command('stop')
