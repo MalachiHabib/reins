@@ -1,4 +1,4 @@
-import type { BaseMode, DiffSelection } from '../types/diff.js';
+import type { BaseMode, DiffSelection } from '../types/diff';
 
 export function normalizeBaseMode(baseMode?: BaseMode): BaseMode {
   return baseMode ?? 'direct';

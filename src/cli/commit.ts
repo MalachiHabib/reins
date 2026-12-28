@@ -7,7 +7,7 @@ import {
   type JsonOption,
   printResult,
   reviewOption,
-} from './reviewClient.js';
+} from './reviewClient';
 
 export function createCommitCommand(): Command {
   const commit = new Command('commit').description(

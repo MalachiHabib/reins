@@ -6,10 +6,10 @@ import { join } from 'path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { CommitState } from '../review/commitRequest.js';
-import { createDiffSelection } from '../utils/diffSelection.js';
+import type { CommitState } from '../review/commitRequest';
+import { createDiffSelection } from '../utils/diffSelection';
 
-import { serveReview } from './testReview.js';
+import { serveReview } from './testReview';
 
 describe('finishing a review', () => {
   let dir: string;

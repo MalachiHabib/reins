@@ -2,7 +2,7 @@ import { isAbsolute } from 'node:path';
 
 import { Router } from 'express';
 
-import type { WidgetFiles } from '../../review/widgetFiles.js';
+import type { WidgetFiles } from '../../review/widgetFiles';
 
 export function widgetRoutes(widgetFiles: WidgetFiles): Router {
   const router = Router();

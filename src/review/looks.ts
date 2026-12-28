@@ -1,4 +1,4 @@
-import type { Look, LookMessage, LookSpot } from './model.js';
+import type { Look, LookMessage, LookSpot } from './model';
 
 const formatSpot = ({ file, start, end }: LookSpot): string =>
   start === end ? `${file}:L${start}` : `${file}:L${start}-L${end}`;

@@ -7,8 +7,8 @@ import {
   type JsonOption,
   printResult,
   reviewOption,
-} from './reviewClient.js';
-import { detectStdinSource, readStdin } from './utils.js';
+} from './reviewClient';
+import { detectStdinSource, readStdin } from './utils';
 
 export function createLookCommand(): Command {
   const look = new Command('look').description(

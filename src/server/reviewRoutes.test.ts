@@ -2,9 +2,9 @@ import type { Server } from 'node:http';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-import type { Comment } from '../review/model.js';
+import type { Comment } from '../review/model';
 
-import { serveReview } from './testReview.js';
+import { serveReview } from './testReview';
 
 let server: Server;
 let url: string;

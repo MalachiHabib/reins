@@ -2,9 +2,9 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 
-import type { DiffChunk, DiffFile, FileChange } from '../types/diff.js';
+import type { DiffChunk, DiffFile, FileChange } from '../types/diff';
 
-import { git, gitDiff, tryGit } from './git.js';
+import { git, gitDiff, tryGit } from './git';
 
 export function snapshotWorkingTree(repoPath: string): string | undefined {
   const dir = mkdtempSync(join(tmpdir(), 'reins-snapshot-'));

@@ -2,10 +2,10 @@ import { createInterface } from 'node:readline/promises';
 
 import { Command } from 'commander';
 
-import { deleteSavedReviews, findSavedReviews } from '../review/savedReviews.js';
+import { deleteSavedReviews, findSavedReviews } from '../review/savedReviews';
 
-import { stopHub } from './hub.js';
-import { failCommand } from './reviewClient.js';
+import { stopHub } from './hub';
+import { failCommand } from './reviewClient';
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 

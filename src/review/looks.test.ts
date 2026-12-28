@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Look } from './model.js';
+import type { Look } from './model';
 
-import { buildComment, formatHeldSpots, formatQuestion, isOpenLook, isWaiting } from './looks.js';
+import { buildComment, formatHeldSpots, formatQuestion, isOpenLook, isWaiting } from './looks';
 
 const look: Look = {
   id: 'k1',

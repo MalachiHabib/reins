@@ -10,7 +10,7 @@ import {
   parseUserSettingsPatch,
   updateUserClientSettings,
   MAX_USER_CONFIG_BYTES,
-} from './user-config.js';
+} from './user-config';
 
 describe('user-config', () => {
   let configDir: string;

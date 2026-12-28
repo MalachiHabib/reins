@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { afterEach, expect, it } from 'vitest';
 
-import { ownRequestsOnly } from './ownRequestsOnly.js';
+import { ownRequestsOnly } from './ownRequestsOnly';
 
 let server: Server;
 

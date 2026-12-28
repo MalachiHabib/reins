@@ -1,14 +1,9 @@
-import { type GitDiffParser, splitGitPatch } from '../git/git-diff.js';
-import { changedLines, patchBetween } from '../git/snapshot.js';
+import { type GitDiffParser, splitGitPatch } from '../git/git-diff';
+import { changedLines, patchBetween } from '../git/snapshot';
 
-import { type ReviewContents, ReviewError, type Round } from './model.js';
-import type { ReviewStore } from './reviewStore.js';
-import {
-  buildThreadHistory,
-  hunksHolding,
-  parseHunks,
-  type ThreadHistory,
-} from './threadHistory.js';
+import { type ReviewContents, ReviewError, type Round } from './model';
+import type { ReviewStore } from './reviewStore';
+import { buildThreadHistory, hunksHolding, parseHunks, type ThreadHistory } from './threadHistory';
 
 type Options = {
   read: () => ReviewContents;

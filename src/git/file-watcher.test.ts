@@ -1,14 +1,14 @@
 import { resolve } from 'node:path';
 
-import { subscribe } from './nativeWatcher.js';
+import { subscribe } from './nativeWatcher';
 import { simpleGit } from 'simple-git';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DiffMode } from '../types/watch.js';
+import { DiffMode } from '../types/watch';
 
-import { FileWatcherService } from './file-watcher.js';
+import { FileWatcherService } from './file-watcher';
 
-vi.mock('./nativeWatcher.js', () => ({ subscribe: vi.fn() }));
+vi.mock('./nativeWatcher', () => ({ subscribe: vi.fn() }));
 vi.mock('simple-git', () => ({ simpleGit: vi.fn() }));
 
 const REPO = resolve('/repo');

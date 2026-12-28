@@ -1,9 +1,9 @@
 import { Command, Option } from 'commander';
 
-import type { Handoff, ReviewSubmissions, TakenQuestions } from '../review/agentStatus.js';
-import { EXAMPLE_COMMENTS } from '../review/commentInput.js';
-import { WHOLE_REVIEW } from '../review/comments.js';
-import type { ReviewContents } from '../review/model.js';
+import type { Handoff, ReviewSubmissions, TakenQuestions } from '../review/agentStatus';
+import { EXAMPLE_COMMENTS } from '../review/commentInput';
+import { WHOLE_REVIEW } from '../review/comments';
+import type { ReviewContents } from '../review/model';
 
 import {
   callReview,
@@ -12,8 +12,8 @@ import {
   type JsonOption,
   readReviewText,
   reviewOption,
-} from './reviewClient.js';
-import { detectStdinSource, parseCommentJson, readStdin } from './utils.js';
+} from './reviewClient';
+import { detectStdinSource, parseCommentJson, readStdin } from './utils';
 
 const howToAnswer = (review: string) =>
   [

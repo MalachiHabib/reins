@@ -1,7 +1,7 @@
-import type { AgentState, ReviewSubmissions } from '../review/agentStatus.js';
+import type { AgentState, ReviewSubmissions } from '../review/agentStatus';
 
-import type { CodeView, DiffSelection, ReviewWidget } from './diff.js';
-import type { DiffMode } from './watch.js';
+import type { CodeView, DiffSelection, ReviewWidget } from './diff';
+import type { DiffMode } from './watch';
 
 export type ReviewOptions = {
   selection?: DiffSelection;
