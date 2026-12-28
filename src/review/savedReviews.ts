@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { git, sharedGitDir } from '../git/git.js';
-import { getUserConfigPath } from '../utils/user-config.js';
+import { git, sharedGitDir } from '../git/git';
+import { getUserConfigPath } from '../utils/user-config';
 
 export type SavedReviews = {
   gitDir: string;

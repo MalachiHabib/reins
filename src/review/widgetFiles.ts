@@ -1,9 +1,9 @@
 import { readFileSync, type Stats, unwatchFile, watchFile } from 'node:fs';
 import { resolve } from 'node:path';
 
-import type { ReviewWidget } from '../types/diff.js';
-import type { ReviewOptions } from '../types/reviews.js';
-import { parseWidgetFile } from '../utils/widgets.js';
+import type { ReviewWidget } from '../types/diff';
+import type { ReviewOptions } from '../types/reviews';
+import { parseWidgetFile } from '../utils/widgets';
 
 export function loadWidgetFiles(paths: string[]): ReviewWidget[] {
   return paths.flatMap((path) => {

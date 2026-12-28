@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { DiffMode } from '../types/watch.js';
+import { DiffMode } from '../types/watch';
 
-import { determineDiffMode, resolveDiffSelection } from './selection.js';
+import { determineDiffMode, resolveDiffSelection } from './selection';
 
 describe('resolveDiffSelection', () => {
   it.each([

@@ -1,4 +1,4 @@
-import { git, tryGit } from './git.js';
+import { git, tryGit } from './git';
 
 export interface RepoState {
   branch: string;

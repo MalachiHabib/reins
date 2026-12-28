@@ -1,16 +1,16 @@
-import { createId } from '../utils/createId.js';
-import { REVIEWER_AUTHOR } from '../utils/reviewProtocol.js';
+import { createId } from '../utils/createId';
+import { REVIEWER_AUTHOR } from '../utils/reviewProtocol';
 
-import { AgentPresence } from './agentPresence.js';
-import type { Handoff, ReviewSubmissions, TakenQuestions } from './agentStatus.js';
-import type { NewComment } from './commentInput.js';
-import { addComments, editMessage, isNamed, removeComment } from './comments.js';
-import { formatCommentsOutput } from './commentText.js';
-import { CommitFlow } from './commitFlow.js';
-import { buildComment, formatHeldSpots, formatQuestion, isOpenLook, isWaiting } from './looks.js';
-import { type Look, type LookSpot, type ReviewContents, ReviewError, type Round } from './model.js';
-import { findPlaceWarnings, type ReviewedFiles } from './placeWarnings.js';
-import type { ReviewStore } from './reviewStore.js';
+import { AgentPresence } from './agentPresence';
+import type { Handoff, ReviewSubmissions, TakenQuestions } from './agentStatus';
+import type { NewComment } from './commentInput';
+import { addComments, editMessage, isNamed, removeComment } from './comments';
+import { formatCommentsOutput } from './commentText';
+import { CommitFlow } from './commitFlow';
+import { buildComment, formatHeldSpots, formatQuestion, isOpenLook, isWaiting } from './looks';
+import { type Look, type LookSpot, type ReviewContents, ReviewError, type Round } from './model';
+import { findPlaceWarnings, type ReviewedFiles } from './placeWarnings';
+import type { ReviewStore } from './reviewStore';
 
 type ReviewParts = {
   store: ReviewStore | undefined;

@@ -6,11 +6,11 @@ import { resolve } from 'node:path';
 
 import open from 'open';
 
-import type { CodeView, ReviewWidget } from '../types/diff.js';
-import type { ReviewOptions } from '../types/reviews.js';
-import { parseCodeView } from '../utils/codeView.js';
-import { validateDiffArguments } from '../utils/commitish.js';
-import { parseWidgetOptions } from '../utils/widgets.js';
+import type { CodeView, ReviewWidget } from '../types/diff';
+import type { ReviewOptions } from '../types/reviews';
+import { parseCodeView } from '../utils/codeView';
+import { validateDiffArguments } from '../utils/commitish';
+import { parseWidgetOptions } from '../utils/widgets';
 
 import {
   shouldReadStdin,
@@ -20,18 +20,18 @@ import {
   parseCommentJson,
   getGitRoot,
   readStdin,
-} from './utils.js';
-import { createCommentCommand } from './comment.js';
-import { createCommitCommand } from './commit.js';
-import { createLookCommand } from './look.js';
-import { loadWidgetFiles } from '../review/widgetFiles.js';
-import { createWidgetCommand } from './widget.js';
-import { createCleanCommand } from './clean.js';
-import { createHubCommand } from './hub.js';
-import { createNoiseCommand } from './noise.js';
-import { attachTerminal, closeReview, openReview, reviewUrl } from './reviewClient.js';
-import { determineDiffMode, isSpecialArg, resolveDiffSelection } from './selection.js';
-import { createStopCommand } from './stop.js';
+} from './utils';
+import { createCommentCommand } from './comment';
+import { createCommitCommand } from './commit';
+import { createLookCommand } from './look';
+import { loadWidgetFiles } from '../review/widgetFiles';
+import { createWidgetCommand } from './widget';
+import { createCleanCommand } from './clean';
+import { createHubCommand } from './hub';
+import { createNoiseCommand } from './noise';
+import { attachTerminal, closeReview, openReview, reviewUrl } from './reviewClient';
+import { determineDiffMode, isSpecialArg, resolveDiffSelection } from './selection';
+import { createStopCommand } from './stop';
 
 interface CliOptions {
   open: boolean;

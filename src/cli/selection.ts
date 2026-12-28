@@ -1,6 +1,6 @@
-import type { DiffSelection } from '../types/diff.js';
-import { DiffMode } from '../types/watch.js';
-import { createDiffSelection } from '../utils/diffSelection.js';
+import type { DiffSelection } from '../types/diff';
+import { DiffMode } from '../types/watch';
+import { createDiffSelection } from '../utils/diffSelection';
 
 export function isSpecialArg(arg: string): boolean {
   return arg === 'working' || arg === 'staged' || arg === '.';

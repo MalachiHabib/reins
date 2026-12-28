@@ -1,8 +1,8 @@
-import { createId } from '../utils/createId.js';
-import { isReviewer } from '../utils/reviewProtocol.js';
+import { createId } from '../utils/createId';
+import { isReviewer } from '../utils/reviewProtocol';
 
-import type { NewComment } from './commentInput.js';
-import type { Comment, Message } from './model.js';
+import type { NewComment } from './commentInput';
+import type { Comment, Message } from './model';
 
 export const WHOLE_REVIEW = 'general';
 

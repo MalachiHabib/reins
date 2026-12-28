@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { Command } from 'commander';
 import open from 'open';
 
-import { startHub } from '../server/hub.js';
+import { startHub } from '../server/hub';
 
 export function hubPort(env: NodeJS.ProcessEnv = process.env): number {
   const port = Number.parseInt(env.REINS_HUB_PORT ?? '', 10);

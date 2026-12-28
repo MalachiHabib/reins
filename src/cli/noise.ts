@@ -1,8 +1,8 @@
 import { Command } from 'commander';
 
-import type { ReviewContents } from '../review/model.js';
+import type { ReviewContents } from '../review/model';
 
-import { failCommand, callReview, reviewOption } from './reviewClient.js';
+import { failCommand, callReview, reviewOption } from './reviewClient';
 
 export function createNoiseCommand(): Command {
   const noise = new Command('noise').description('Change what a running reins review hides');

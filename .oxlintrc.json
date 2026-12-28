@@ -32,6 +32,17 @@
     "no-control-regex": "off",
     "no-await-in-loop": "off",
     "no-undef": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["./**/*.{js,jsx,ts,tsx}", "../**/*.{js,jsx,ts,tsx}"],
+            "message": "Leave the file extension off."
+          }
+        ]
+      }
+    ],
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
     "react/react-in-jsx-scope": "off",
     "react/no-array-index-key": "off",

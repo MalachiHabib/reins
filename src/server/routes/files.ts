@@ -1,9 +1,9 @@
 import { Router } from 'express';
 
-import { getFileExtension } from '../../utils/fileUtils.js';
-import { lookAround } from '../../git/lookAround.js';
-import { repositoryRelativePath } from '../../git/repositoryPath.js';
-import type { ReviewedDiff } from '../../git/reviewedDiff.js';
+import { getFileExtension } from '../../utils/fileUtils';
+import { lookAround } from '../../git/lookAround';
+import { repositoryRelativePath } from '../../git/repositoryPath';
+import type { ReviewedDiff } from '../../git/reviewedDiff';
 
 const CONTENT_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',

@@ -6,7 +6,7 @@ import { dirname, join } from 'path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { enclosing, lookAround } from './lookAround.js';
+import { enclosing, lookAround } from './lookAround';
 
 describe('enclosing', () => {
   const ts = [

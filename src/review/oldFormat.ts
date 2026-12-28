@@ -1,8 +1,8 @@
-import { isReviewer } from '../utils/reviewProtocol.js';
+import { isReviewer } from '../utils/reviewProtocol';
 
-import { WHOLE_REVIEW } from './comments.js';
-import type { Look, Round } from './model.js';
-import type { SavedReview } from './reviewStore.js';
+import { WHOLE_REVIEW } from './comments';
+import type { Look, Round } from './model';
+import type { SavedReview } from './reviewStore';
 
 export type OldReview = {
   threads: {

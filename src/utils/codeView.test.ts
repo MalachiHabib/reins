@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isCodeView, parseCodeView } from './codeView.js';
+import { isCodeView, parseCodeView } from './codeView';
 
 describe('parseCodeView', () => {
   it('reads diff and file, in any case', () => {

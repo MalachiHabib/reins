@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ReviewStore } from './reviewStore.js';
-import { deleteSavedReviews, findSavedReviews, rememberRepo } from './savedReviews.js';
+import { ReviewStore } from './reviewStore';
+import { deleteSavedReviews, findSavedReviews, rememberRepo } from './savedReviews';
 
 describe('saved reviews', () => {
   let dir: string;

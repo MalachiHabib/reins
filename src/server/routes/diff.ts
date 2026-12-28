@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
-import type { DiffResponse } from '../../types/diff.js';
-import type { ReviewedDiff } from '../../git/reviewedDiff.js';
+import type { DiffResponse } from '../../types/diff';
+import type { ReviewedDiff } from '../../git/reviewedDiff';
 
 type Options = {
   diff: ReviewedDiff;
