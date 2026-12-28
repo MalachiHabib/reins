@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { agentHeaders, detectAgentName, getAgentState } from './agentStatus';
+import { getAgentState } from './agentStatus';
 
 describe('getAgentState', () => {
   it('is working while a send is being worked on, even if no agent is polling', () => {
@@ -13,41 +13,5 @@ describe('getAgentState', () => {
 
   it('is away when no agent is working or waiting', () => {
     expect(getAgentState({ working: false, agentListening: false })).toBe('away');
-  });
-});
-
-describe('detectAgentName', () => {
-  it('uses AI_AGENT when set', () => {
-    expect(detectAgentName({ AI_AGENT: 'pi' })).toBe('pi');
-  });
-
-  it('falls back to claude when only CLAUDECODE is set', () => {
-    expect(detectAgentName({ CLAUDECODE: '1' })).toBe('claude');
-  });
-
-  it('is undefined when nothing identifies the agent', () => {
-    expect(detectAgentName({})).toBeUndefined();
-  });
-});
-
-describe('agentHeaders', () => {
-  it('names the agent when one is running this process', () => {
-    vi.stubEnv('AI_AGENT', 'pi');
-    try {
-      expect(agentHeaders()).toEqual({ 'x-reins-agent': 'pi' });
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it('is empty when nothing identifies the agent', () => {
-    vi.stubEnv('AI_AGENT', '');
-    vi.stubEnv('CLAUDECODE', '');
-    vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', '');
-    try {
-      expect(agentHeaders()).toEqual({});
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 });

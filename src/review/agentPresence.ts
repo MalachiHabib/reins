@@ -10,7 +10,6 @@ export class AgentPresence {
   private lastActivityAt = 0;
   private workingSince: string | null = null;
   private lastPollAt = 0;
-  private name: string | null = null;
 
   wake(): void {
     this.sends += 1;
@@ -28,13 +27,11 @@ export class AgentPresence {
     this.workingSince = null;
   }
 
-  notePoll(name: string): void {
+  notePoll(): void {
     this.lastPollAt = Date.now();
-    this.noteName(name);
   }
 
-  noteCall(name: string): void {
-    this.noteName(name);
+  noteCall(): void {
     if (!this.isListening()) this.markWorking();
   }
 
@@ -45,7 +42,6 @@ export class AgentPresence {
       working,
       workingSince: working ? this.workingSince : null,
       agentListening: this.isListening(),
-      agentName: this.name,
       questions,
     };
   }
@@ -56,9 +52,5 @@ export class AgentPresence {
 
   private isListening(): boolean {
     return Date.now() - this.lastPollAt < LISTENING_GRACE_MS;
-  }
-
-  private noteName(name: string): void {
-    this.name = name.trim().slice(0, 32) || this.name;
   }
 }
