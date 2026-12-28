@@ -1,11 +1,6 @@
 import { Command, Option } from 'commander';
 
-import {
-  detectAgentName,
-  type Handoff,
-  type ReviewSubmissions,
-  type TakenQuestions,
-} from '../review/agentStatus.js';
+import type { Handoff, ReviewSubmissions, TakenQuestions } from '../review/agentStatus.js';
 import { EXAMPLE_COMMENTS } from '../review/commentInput.js';
 import { WHOLE_REVIEW } from '../review/comments.js';
 import type { ReviewContents } from '../review/model.js';
@@ -68,13 +63,10 @@ type WaitOptions = {
   review: string;
   after?: number;
   interval: number;
-  agent?: string;
 } & JsonOption;
 
 async function wait({ review, interval, ...options }: WaitOptions): Promise<void> {
-  const name = options.agent?.trim() || detectAgentName() || '';
-  const readState = () =>
-    callReview<ReviewSubmissions>(review, `/api/sends?agent=${encodeURIComponent(name)}`);
+  const readState = () => callReview<ReviewSubmissions>(review, '/api/sends?waiting=1');
 
   const { count } = await readState();
   const after = options.after ?? count;
@@ -208,10 +200,6 @@ export function createCommentCommand(): Command {
       'how often to check, in milliseconds',
       (value) => parseInt(value, 10),
       1500,
-    )
-    .option(
-      '--agent <name>',
-      'name to show as the agent, like "claude" or "codex" (default: $AI_AGENT)',
     )
     .addOption(jsonOption())
     .addHelpText('after', WAIT_SHAPE)

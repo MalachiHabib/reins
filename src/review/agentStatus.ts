@@ -8,7 +8,6 @@ export type ReviewSubmissions = {
   working: boolean;
   workingSince?: string | null;
   agentListening?: boolean;
-  agentName?: string | null;
   questions?: number;
 };
 
@@ -19,22 +18,6 @@ export type Handoff = {
 };
 
 export type TakenQuestions = { text: string; questions: Look[] };
-
-export const AGENT_HEADER = 'x-reins-agent';
-
-export function detectAgentName(
-  env: Record<string, string | undefined> = process.env,
-): string | undefined {
-  const name = env.AI_AGENT?.trim();
-  if (name) return name;
-  if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return 'claude';
-  return undefined;
-}
-
-export function agentHeaders(): Record<string, string> {
-  const agent = detectAgentName();
-  return agent ? { [AGENT_HEADER]: agent } : {};
-}
 
 export function getAgentState(
   submissions: Pick<ReviewSubmissions, 'working' | 'agentListening'>,

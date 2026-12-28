@@ -7,6 +7,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { callReview } from '../cli/reviewClient.js';
 import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '../types/reviews.js';
 import type { DiffResponse } from '../types/diff.js';
 import { DiffMode } from '../types/watch.js';
@@ -108,9 +109,32 @@ describe('one server for every review', () => {
     const first = await openReview(optionsFor(makeRepo('one')));
     await openReview(optionsFor(makeRepo('two')));
 
-    await fetch(`${base}/r/${first.id}/api/sends?agent=`);
+    await fetch(`${base}/r/${first.id}/api/sends?waiting=1`);
 
     expect((await list()).map(({ agent }) => agent)).toEqual(['listening', 'away']);
+  });
+
+  it('marks a review as working on any call from the CLI, but not from the page', async () => {
+    vi.stubEnv('REINS_HUB_PORT', new URL(base).port);
+    const { id } = await openReview(optionsFor(makeRepo('one')));
+    const agent = async () => (await list())[0]?.agent;
+
+    await fetch(`${base}/r/${id}/api/review`);
+    await fetch(`${base}/r/${id}/api/sends`);
+    expect(await agent()).toBe('away');
+
+    await callReview(id, '/api/review');
+    expect(await agent()).toBe('working');
+  });
+
+  it('keeps a review listening while the CLI waits, whatever the page calls', async () => {
+    vi.stubEnv('REINS_HUB_PORT', new URL(base).port);
+    const { id } = await openReview(optionsFor(makeRepo('one')));
+
+    await callReview(id, '/api/sends?waiting=1');
+    await fetch(`${base}/r/${id}/api/review`);
+
+    expect((await list())[0]?.agent).toBe('listening');
   });
 
   it('replaces a review opened again, with the same id and its comments', async () => {

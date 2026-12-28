@@ -97,9 +97,8 @@ steer review, a change they ask for on the diagram is a change to the code: upda
 
 ## Ask how they want to work
 
-Read the repo's agent instructions (CLAUDE.md, AGENTS.md or similar). If they don't already say
-how to work with reins, show the user the toolbox in a few lines and ask, in one message, only what
-you can't work out from the repo:
+Read the repo's agent instructions. If they don't already say how to work with reins, show the user
+the toolbox in a few lines and ask, in one message, only what you can't work out from the repo:
 
 - Which branch do reviews compare against, and how are branches named?
 - How should commits be made, and where do pushes go?
