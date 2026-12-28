@@ -42,7 +42,7 @@ export function asksOf(content: RoundContent, histories: Record<string, ThreadHi
   const line = (part: RoundThread) =>
     histories[part.thread.id]?.at[content.round.n]?.start ??
     (Array.isArray(part.thread.line) ? part.thread.line[0] : part.thread.line);
-  const files = [...content.threads].sort(
+  const files = [...content.threads].toSorted(
     (a, b) => a.thread.file.localeCompare(b.thread.file) || line(a) - line(b),
   );
   return [...content.general, ...files]
@@ -67,7 +67,7 @@ export function askPlace(
     const before = Object.entries(history.at)
       .map(([round, range]) => ({ round: Number(round), range }))
       .filter((entry) => entry.round < removedIn)
-      .sort((a, b) => b.round - a.round)[0]?.range;
+      .toSorted((a, b) => b.round - a.round)[0]?.range;
     return {
       text: `was ${name}${before ? `:${span(before)}` : ''} · removed in Round ${removedIn}`,
       range: before,
@@ -181,13 +181,19 @@ export type ChangeSource = {
   item: string;
 };
 
-export function sourcesOf(
-  change: string,
-  file: string,
-  n: number,
-  contents: RoundContent[],
-  histories: Record<string, ThreadHistory>,
-): ChangeSource[] {
+export function sourcesOf({
+  change,
+  file,
+  n,
+  contents,
+  histories,
+}: {
+  change: string;
+  file: string;
+  n: number;
+  contents: RoundContent[];
+  histories: Record<string, ThreadHistory>;
+}): ChangeSource[] {
   const own = hunkRanges(change);
   const touches = (threadId: string) =>
     hunkRanges(histories[threadId]?.segments.find((s) => s.round === n)?.patch ?? '').some((a) =>
@@ -198,13 +204,14 @@ export function sourcesOf(
       ),
     );
   const sources = new Map<string, ChangeSource>();
-  for (const { round, threads, fromAgent } of [...contents].reverse()) {
+  for (const { round, threads, fromAgent } of [...contents].toReversed()) {
     for (const part of threads) {
       const { id, file: path } = part.thread;
       if (path !== file || sources.has(id) || !touches(id)) continue;
       if (part.sent.length > 0) sources.set(id, { part, round: round.n, item: id });
-      else if (fromAgent.some((thread) => thread.id === id))
+      else if (fromAgent.some((thread) => thread.id === id)) {
         sources.set(id, { part, round: round.n, item: 'agent' });
+      }
     }
   }
   return [...sources.values()];
@@ -222,7 +229,7 @@ export function addressedComments(
 ): Addressed[] {
   const seen = new Set(drafts.map(({ thread }) => thread.id));
   const result: Addressed[] = [];
-  for (const { round, next, threads } of [...contents].reverse()) {
+  for (const { round, next, threads } of [...contents].toReversed()) {
     for (const part of threads) {
       const { id, side } = part.thread;
       if (seen.has(id) || part.sent.length === 0) continue;
@@ -378,7 +385,7 @@ export function wholeFileRows(text: string, chunks: DiffChunk[]): DiffLine[] {
       const next = chunk.lines.slice(index + 1).find((l) => l.type !== 'delete');
       const previous = chunk.lines
         .slice(0, index)
-        .reverse()
+        .toReversed()
         .find((l) => l.type !== 'delete' && l.newLineNumber !== undefined);
       const anchor = next?.newLineNumber ?? (previous?.newLineNumber ?? 0) + 1;
       removedBefore.set(anchor, [...(removedBefore.get(anchor) ?? []), line]);

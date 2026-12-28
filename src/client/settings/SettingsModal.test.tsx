@@ -26,7 +26,7 @@ describe('SettingsModal', () => {
     const onClose = vi.fn();
     render(
       <SettingsModal
-        isOpen={true}
+        isOpen
         onClose={onClose}
         settings={baseSettings}
         onSettingsChange={vi.fn()}
@@ -45,7 +45,7 @@ describe('SettingsModal', () => {
   it('shows appearance settings by default and keeps viewed patterns in the system section', () => {
     render(
       <SettingsModal
-        isOpen={true}
+        isOpen
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={vi.fn()}
@@ -79,7 +79,7 @@ describe('SettingsModal', () => {
 
     render(
       <SettingsModal
-        isOpen={true}
+        isOpen
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={onSettingsChange}
@@ -103,7 +103,7 @@ describe('SettingsModal', () => {
 
     render(
       <SettingsModal
-        isOpen={true}
+        isOpen
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={vi.fn()}
@@ -124,7 +124,7 @@ describe('SettingsModal', () => {
   it('shows the deuteranopia explanation only while the button is hovered', async () => {
     render(
       <SettingsModal
-        isOpen={true}
+        isOpen
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={vi.fn()}
@@ -160,7 +160,7 @@ describe('SettingsModal', () => {
 
     render(
       <SettingsModal
-        isOpen={true}
+        isOpen
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={onSettingsChange}

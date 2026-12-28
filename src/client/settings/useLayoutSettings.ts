@@ -114,10 +114,10 @@ export function useLayoutSettings() {
     const startX = e.clientX;
     const startWidth = sidebarWidth;
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handleMouseMove = (move: MouseEvent) => {
       const newWidth = Math.max(
         SIDEBAR_MIN_WIDTH,
-        Math.min(SIDEBAR_MAX_WIDTH, startWidth + (e.clientX - startX)),
+        Math.min(SIDEBAR_MAX_WIDTH, startWidth + (move.clientX - startX)),
       );
       setSidebarWidth(newWidth);
     };

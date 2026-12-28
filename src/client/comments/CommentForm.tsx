@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { CommentBodyRenderer, hasSuggestionInBody } from '@/client/comments/CommentBodyRenderer';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-interface CommentFormProps {
+type CommentFormProps = {
   onSubmit: (body: string) => Promise<void>;
   onCancel: () => void;
   onLook?: (question: string) => void;
@@ -16,7 +16,7 @@ interface CommentFormProps {
   title?: string;
   submitLabel?: string;
   placeholder?: string;
-}
+};
 
 type CommentFormMode = 'edit' | 'preview';
 

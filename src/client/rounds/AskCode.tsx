@@ -82,12 +82,20 @@ function Gap() {
   );
 }
 
-const tone = (line: DiffLine | undefined) =>
-  line?.type === 'add'
-    ? 'bg-diff-addition-bg'
-    : line?.type === 'delete'
-      ? 'bg-diff-deletion-bg'
-      : '';
+export const LINE_TONE: Record<DiffLine['type'], string> = {
+  add: 'bg-diff-addition-bg',
+  delete: 'bg-diff-deletion-bg',
+  normal: '',
+};
+
+export const LINE_MARK: Record<DiffLine['type'], string> = { add: '+', delete: '−', normal: ' ' };
+
+const tone = (line: DiffLine | undefined) => (line ? LINE_TONE[line.type] : '');
+
+function rightTone({ left, right }: { left?: DiffLine; right?: DiffLine }) {
+  if (right) return tone(right);
+  return left ? 'bg-github-bg-secondary' : '';
+}
 
 function Gutter({ n, marked }: { n?: number; marked?: boolean }) {
   return (
@@ -121,11 +129,7 @@ function SplitRows({ lines, code, marked }: RowsProps) {
               </>
             )}
           </div>
-          <div
-            className={`flex min-w-0 border-l border-github-border ${
-              row.right ? tone(row.right) : row.left ? 'bg-github-bg-secondary' : ''
-            }`}
-          >
+          <div className={`flex min-w-0 border-l border-github-border ${rightTone(row)}`}>
             {row.right && (
               <>
                 <Gutter n={row.right.newLineNumber} marked={marked(row.right)} />
@@ -150,7 +154,7 @@ function UnifiedRows({ lines, code, marked, still }: RowsProps & { still?: boole
             <span
               className={`w-4 shrink-0 select-none ${line.type === 'add' ? 'text-diff-addition-text' : 'text-github-danger'}`}
             >
-              {line.type === 'add' ? '+' : line.type === 'delete' ? '−' : ' '}
+              {LINE_MARK[line.type]}
             </span>
             {code(line)}
           </div>

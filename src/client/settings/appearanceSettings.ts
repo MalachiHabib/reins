@@ -1,6 +1,6 @@
 import type { ColorVisionMode, Palette } from '@/client/settings/appearanceTheme';
 
-export interface AppearanceSettings {
+export type AppearanceSettings = {
   fontSize: number;
   fontFamily: string;
   theme: 'light' | 'dark' | 'auto';
@@ -8,7 +8,7 @@ export interface AppearanceSettings {
   syntaxTheme: string;
   colorVision: ColorVisionMode;
   autoViewedPatterns: string[];
-}
+};
 
 export const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettings = {
   fontSize: 14,

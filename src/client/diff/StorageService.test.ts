@@ -14,7 +14,7 @@ class LocalStorageMock implements Storage {
   }
 
   setItem(key: string, value: string): void {
-    this.store[key] = value.toString();
+    this.store[key] = value;
   }
 
   removeItem(key: string): void {
@@ -72,11 +72,25 @@ describe('StorageService - Repository Isolation', () => {
         },
       ];
 
-      service.saveViewedFiles('base', 'target', viewedFiles1, undefined, 'repo-1');
-      service.saveViewedFiles('base', 'target', viewedFiles2, undefined, 'repo-2');
+      service.saveViewedFiles(
+        { baseCommitish: 'base', targetCommitish: 'target', repositoryId: 'repo-1' },
+        viewedFiles1,
+      );
+      service.saveViewedFiles(
+        { baseCommitish: 'base', targetCommitish: 'target', repositoryId: 'repo-2' },
+        viewedFiles2,
+      );
 
-      const retrievedFiles1 = service.getViewedFiles('base', 'target', undefined, 'repo-1');
-      const retrievedFiles2 = service.getViewedFiles('base', 'target', undefined, 'repo-2');
+      const retrievedFiles1 = service.getViewedFiles({
+        baseCommitish: 'base',
+        targetCommitish: 'target',
+        repositoryId: 'repo-1',
+      });
+      const retrievedFiles2 = service.getViewedFiles({
+        baseCommitish: 'base',
+        targetCommitish: 'target',
+        repositoryId: 'repo-2',
+      });
 
       expect(retrievedFiles1.length).toBe(1);
       expect(retrievedFiles1[0]?.filePath).toBe('file1.ts');
@@ -89,25 +103,54 @@ describe('StorageService - Repository Isolation', () => {
     ];
 
     it('should work without repositoryId', () => {
-      service.saveViewedFiles('base', 'target', viewed('a.ts'));
+      service.saveViewedFiles({ baseCommitish: 'base', targetCommitish: 'target' }, viewed('a.ts'));
 
-      expect(service.getViewedFiles('base', 'target')).toEqual(viewed('a.ts'));
+      expect(service.getViewedFiles({ baseCommitish: 'base', targetCommitish: 'target' })).toEqual(
+        viewed('a.ts'),
+      );
     });
 
     it('should isolate working diff data between repositories', () => {
-      service.saveViewedFiles('HEAD', 'working', viewed('a.ts'), 'abc123', 'repo-1');
+      service.saveViewedFiles(
+        {
+          baseCommitish: 'HEAD',
+          targetCommitish: 'working',
+          currentCommitHash: 'abc123',
+          repositoryId: 'repo-1',
+        },
+        viewed('a.ts'),
+      );
 
-      expect(service.getViewedFiles('HEAD', 'working', 'abc123', 'repo-2')).toEqual([]);
-      expect(service.getViewedFiles('HEAD', 'working', 'abc123', 'repo-1')).toEqual(viewed('a.ts'));
+      expect(
+        service.getViewedFiles({
+          baseCommitish: 'HEAD',
+          targetCommitish: 'working',
+          currentCommitHash: 'abc123',
+          repositoryId: 'repo-2',
+        }),
+      ).toEqual([]);
+      expect(
+        service.getViewedFiles({
+          baseCommitish: 'HEAD',
+          targetCommitish: 'working',
+          currentCommitHash: 'abc123',
+          repositoryId: 'repo-1',
+        }),
+      ).toEqual(viewed('a.ts'));
     });
 
     it('separates direct and merge-base diff contexts', () => {
-      const context = ['origin/main', '.'] as const;
-      service.saveViewedFiles(...context, viewed('direct.ts'), 'abc123', 'repo-1');
-      service.saveViewedFiles(...context, viewed('merge.ts'), 'abc123', 'repo-1', 'merge-base');
+      const context = {
+        baseCommitish: 'origin/main',
+        targetCommitish: '.',
+        currentCommitHash: 'abc123',
+        repositoryId: 'repo-1',
+      };
+      service.saveViewedFiles(context, viewed('direct.ts'));
+      service.saveViewedFiles({ ...context, baseMode: 'merge-base' }, viewed('merge.ts'));
 
-      expect(service.getViewedFiles(...context, 'abc123', 'repo-1')).toEqual(viewed('direct.ts'));
-      expect(service.getViewedFiles(...context, 'abc123', 'repo-1', 'merge-base')).toEqual(
+      expect(service.getViewedFiles(context)).toEqual(viewed('direct.ts'));
+      expect(service.getViewedFiles({ ...context, baseMode: 'merge-base' })).toEqual(
         viewed('merge.ts'),
       );
 
@@ -144,7 +187,7 @@ describe('StorageService - Viewed Hash Index', () => {
     ]);
 
     const index = service.getViewedHashIndex('repo-1');
-    expect(index.entries.map((e) => e.filePath).sort()).toEqual(['a.ts', 'b.ts']);
+    expect(index.entries.map((e) => e.filePath).toSorted()).toEqual(['a.ts', 'b.ts']);
 
     service.recordViewedHashes('repo-1', [
       { filePath: 'a.ts', diffContentHash: 'h1', hashVersion: 1, viewedAt: '2026-01-02T00:00:00Z' },
@@ -163,7 +206,7 @@ describe('StorageService - Viewed Hash Index', () => {
 
     const entries = service.getViewedHashIndex('repo-1').entries;
     expect(entries).toHaveLength(2);
-    expect(entries.map((e) => e.diffContentHash).sort()).toEqual(['h1', 'h2']);
+    expect(entries.map((e) => e.diffContentHash).toSorted()).toEqual(['h1', 'h2']);
   });
 
   it('isolates the index per repositoryId', () => {

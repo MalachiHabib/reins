@@ -15,12 +15,12 @@ const getStoredCodeView = (): CodeView | null => {
   }
 };
 
-interface UseCodeViewResult {
+type UseCodeViewResult = {
   view: CodeView;
   setView: (view: CodeView) => void;
   viewOf: (path: string) => CodeView;
   toggleFile: (path: string) => void;
-}
+};
 
 export function useCodeView(launchView: CodeView | undefined): UseCodeViewResult {
   const [view, setViewState] = useState<CodeView>(() => getStoredCodeView() ?? 'diff');

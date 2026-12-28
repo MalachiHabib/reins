@@ -46,11 +46,11 @@ const cacheSettings = (settings: AppearanceSettings) => {
   }
 };
 
-interface UseAppearanceSettingsReturn {
+type UseAppearanceSettingsReturn = {
   settings: AppearanceSettings;
   updateSettings: (newSettings: AppearanceSettings) => void;
   applyRemoteSettings: (appearance: unknown) => void;
-}
+};
 
 export function useAppearanceSettings(): UseAppearanceSettingsReturn {
   const [settings, setSettings] = useState<AppearanceSettings>(() => {
@@ -141,10 +141,9 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
 
       mediaQuery.addEventListener('change', handleChange);
       return () => mediaQuery.removeEventListener('change', handleChange);
-    } else {
-      applyResolvedAppearance(settings.theme);
-      return undefined;
     }
+    applyResolvedAppearance(settings.theme);
+    return undefined;
   }, [settings, applyTheme, getSettingsForResolvedTheme]);
 
   const updateSettings = useCallback(

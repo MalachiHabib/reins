@@ -1,8 +1,8 @@
-import type { CommentThread } from '@/client/types';
+import type { CommentThread, FileComment } from '@/client/types';
 import { Code, Workflow } from 'lucide-react';
 import { Fragment, type MouseEvent, useEffect, useRef, useState } from 'react';
 
-import type { DiffFile, DiffSide, LineNumber, ReviewWidget } from '@/types/diff';
+import type { DiffFile, ReviewWidget } from '@/types/diff';
 import { CommentButton } from '@/client/comments/CommentButton';
 import { CommentForm } from '@/client/comments/CommentForm';
 import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
@@ -15,13 +15,7 @@ export type WidgetComments = {
   threadsByFile: Map<string, CommentThread[]>;
   showAuthorBadges?: boolean;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  onAddComment: (
-    file: string,
-    line: LineNumber,
-    body: string,
-    codeContent?: string,
-    side?: DiffSide,
-  ) => Promise<void>;
+  onAddComment: (comment: FileComment) => Promise<void>;
   onRemoveThread: (threadId: string) => void;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
@@ -34,6 +28,8 @@ type ReviewOverviewProps = {
   onOpenFile: (path: string) => void;
   comments?: WidgetComments;
 };
+
+const NO_THREADS: CommentThread[] = [];
 
 type WidgetView = 'diagram' | 'source';
 
@@ -53,7 +49,8 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
 
   if (!active) return null;
 
-  const activeThreads = (active.file && comments?.threadsByFile.get(active.file.path)) || [];
+  const activeThreads =
+    (active.file && comments?.threadsByFile.get(active.file.path)) ?? NO_THREADS;
   const isKnown = getWidgetComponent(active.type) !== undefined;
 
   return (
@@ -241,7 +238,12 @@ function WidgetSource({
               <div className="font-sans">
                 <CommentForm
                   onSubmit={async (body) => {
-                    await comments.onAddComment(filePath, lineNumber, body, undefined, 'new');
+                    await comments.onAddComment({
+                      file: filePath,
+                      line: lineNumber,
+                      body,
+                      side: 'new',
+                    });
                     setCommentingLine(null);
                   }}
                   onCancel={() => setCommentingLine(null)}
@@ -294,7 +296,7 @@ function WidgetBody({
       syntaxTheme={comments?.syntaxTheme}
       onComment={
         comments && filePath
-          ? (line, body) => comments.onAddComment(filePath, line, body, undefined, 'new')
+          ? (line, body) => comments.onAddComment({ file: filePath, line, body, side: 'new' })
           : undefined
       }
     />

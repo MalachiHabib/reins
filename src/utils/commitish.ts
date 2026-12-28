@@ -110,14 +110,12 @@ export function validateDiffArguments(
   }
 
   const specialArgs = ['working', 'staged', '.'];
-  if (baseCommitish && specialArgs.includes(baseCommitish)) {
-    if (baseCommitish === 'staged' && targetCommitish === 'working') {
-    } else {
-      return {
-        valid: false,
-        error: `Special arguments (working, staged, .) are only allowed as target, not base. Got base: ${baseCommitish}`,
-      };
-    }
+  const isUnstagedDiff = baseCommitish === 'staged' && targetCommitish === 'working';
+  if (baseCommitish && specialArgs.includes(baseCommitish) && !isUnstagedDiff) {
+    return {
+      valid: false,
+      error: `Special arguments (working, staged, .) are only allowed as target, not base. Got base: ${baseCommitish}`,
+    };
   }
 
   if (targetCommitish === baseCommitish) {

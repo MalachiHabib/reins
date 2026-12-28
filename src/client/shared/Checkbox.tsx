@@ -1,12 +1,12 @@
 import { Check } from 'lucide-react';
 
-interface CheckboxProps {
+type CheckboxProps = {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label?: string;
   className?: string;
   title?: string;
-}
+};
 
 export function Checkbox({ checked, onChange, label, className = '', title }: CheckboxProps) {
   const handleClick = (e: React.MouseEvent) => {

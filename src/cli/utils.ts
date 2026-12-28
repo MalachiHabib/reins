@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { execSync } from 'node:child_process';
 import { fstatSync, type Stats } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 
@@ -24,11 +24,11 @@ export function detectStdinSource(stdinStat: StdinStat = fstatSync(0)): StdinSou
   return 'tty';
 }
 
-interface ShouldReadStdinOptions {
+type ShouldReadStdinOptions = {
   commitish: string;
   hasPositionalArgs: boolean;
   stdinSource?: StdinSource;
-}
+};
 
 export function shouldReadStdin(options: ShouldReadStdinOptions): boolean {
   if (options.commitish === '-') {

@@ -1,26 +1,23 @@
 import type { CommentThread } from '@/client/types';
 import React, { useState, useMemo, memo } from 'react';
 
-import {
-  type DiffChunk as DiffChunkType,
-  type DiffLine,
-  type DiffSide,
-  type LineNumber,
-  type DiffViewMode,
-  type LineSelection,
+import type {
+  DiffChunk as DiffChunkType,
+  DiffLine,
+  DiffSide,
+  LineNumber,
+  DiffViewMode,
+  LineSelection,
 } from '@/types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
-import { type CursorPosition } from '@/client/keyboard/index';
+import type { CursorPosition } from '@/client/keyboard/index';
 import {
   threadsOnLine,
   useLineCommenting,
   type CommentTrigger,
 } from '@/client/comments/useLineCommenting';
-import {
-  computeWordLevelDiff,
-  shouldComputeWordDiff,
-  type DiffSegment,
-} from '@/client/diff/wordLevelDiff';
+import { changeRunAt, wordDiffOf } from '@/client/diff/sideBySideLines';
+import type { DiffSegment } from '@/client/diff/wordLevelDiff';
 
 import { CommentForm } from '@/client/comments/CommentForm';
 import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
@@ -28,7 +25,7 @@ import { DiffLineRow } from '@/client/diff/DiffLineRow';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 import { SideBySideDiffChunk } from '@/client/diff/SideBySideDiffChunk';
 
-interface DiffChunkProps {
+type DiffChunkProps = {
   chunk: DiffChunkType;
   chunkIndex: number;
   threads: CommentThread[];
@@ -57,12 +54,28 @@ interface DiffChunkProps {
   onCommentTriggerHandled?: () => void;
   filename?: string;
   isWholeFile?: boolean;
-}
+};
 
 const placeOf = (line: DiffLine): LineSelection | null => {
   const lineNumber = line.newLineNumber || line.oldLineNumber;
   return lineNumber ? { side: line.type === 'delete' ? 'old' : 'new', lineNumber } : null;
 };
+
+function wordDiffsByLine(lines: DiffLine[]) {
+  const segments = new Map<number, DiffSegment[]>();
+  let i = 0;
+  while (i < lines.length) {
+    const { deleted, added, addStart, end } = changeRunAt(lines, i);
+    for (const [k, line] of deleted.entries()) {
+      const wordDiff = wordDiffOf(line, added[k]);
+      if (!wordDiff) continue;
+      segments.set(i + k, wordDiff.oldSegments);
+      segments.set(addStart + k, wordDiff.newSegments);
+    }
+    i = Math.max(end, i + 1);
+  }
+  return segments;
+}
 
 export const DiffChunk = memo(function DiffChunk({
   mode = DEFAULT_DIFF_VIEW_MODE,
@@ -133,61 +146,7 @@ function UnifiedDiffChunk({
     return '';
   };
 
-  const wordLevelDiffMap = useMemo(() => {
-    const map = new Map<number, DiffSegment[]>();
-    const lines = chunk.lines;
-
-    let i = 0;
-    while (i < lines.length) {
-      const line = lines[i];
-      if (!line) {
-        i++;
-        continue;
-      }
-
-      if (line.type === 'delete') {
-        let j = i + 1;
-        while (j < lines.length && lines[j]?.type === 'delete') {
-          j++;
-        }
-
-        const deleteLines = lines.slice(i, j);
-        const deleteStartIndex = i;
-        const addLines: { line: DiffLine; index: number }[] = [];
-
-        while (j < lines.length && lines[j]?.type === 'add') {
-          const addLine = lines[j];
-          if (addLine) {
-            addLines.push({ line: addLine, index: j });
-          }
-          j++;
-        }
-
-        const maxLines = Math.max(deleteLines.length, addLines.length);
-        for (let k = 0; k < maxLines; k++) {
-          const deleteLine = deleteLines[k];
-          const addLineInfo = addLines[k];
-
-          if (deleteLine && addLineInfo) {
-            if (shouldComputeWordDiff(deleteLine.content, addLineInfo.line.content)) {
-              const wordLevelDiff = computeWordLevelDiff(
-                deleteLine.content,
-                addLineInfo.line.content,
-              );
-              map.set(deleteStartIndex + k, wordLevelDiff.oldSegments);
-              map.set(addLineInfo.index, wordLevelDiff.newSegments);
-            }
-          }
-        }
-
-        i = j;
-      } else {
-        i++;
-      }
-    }
-
-    return map;
-  }, [chunk.lines]);
+  const wordLevelDiffMap = useMemo(() => wordDiffsByLine(chunk.lines), [chunk.lines]);
 
   const columnCount = isWholeFile ? 2 : 3;
 

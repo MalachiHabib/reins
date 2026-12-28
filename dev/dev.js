@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { spawn } from 'child_process';
+import { spawn } from 'node:child_process';
 
 import { getCompileCloseExitCode } from '@dev/dev-lifecycle';
 import { createCliStdoutProxy } from '@dev/dev-stdout';
@@ -10,9 +10,13 @@ const port = process.env.REINS_HUB_PORT || '4970';
 const serverUrl = `http://127.0.0.1:${port}`;
 const env = { ...process.env, REINS_HUB_PORT: port };
 
+/** @type {import('node:child_process').ChildProcess | null} */
 let serverProcess = null;
+/** @type {import('node:child_process').ChildProcess | null} */
 let cliProcess = null;
+/** @type {import('node:child_process').ChildProcess | null} */
 let compileProcess = null;
+/** @type {import('node:child_process').ChildProcess | null} */
 let viteProcess = null;
 let isShuttingDown = false;
 
@@ -47,7 +51,7 @@ function startCliProcess() {
   });
 
   cliProcess.stdout.on('data', (data) => {
-    cliStdoutProxy.push(data.toString());
+    cliStdoutProxy.push(String(data));
   });
 
   cliProcess.on('close', (code) => {
@@ -101,6 +105,7 @@ function startCompileProcess() {
   });
 }
 
+/** @param {NodeJS.Signals} signal */
 function shutdown(signal) {
   if (isShuttingDown) {
     return;

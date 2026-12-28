@@ -1,19 +1,19 @@
-import { type DiffLine, type ExpandedLine } from '@/types/diff';
+import type { DiffLine, ExpandedLine } from '@/types/diff';
 import { useFileLevelTokensLookup } from '@/client/syntax/FileLevelTokensContext';
-import { type DiffSegment } from '@/client/diff/wordLevelDiff';
+import type { DiffSegment } from '@/client/diff/wordLevelDiff';
 
 import { EnhancedPrismSyntaxHighlighter } from '@/client/syntax/EnhancedPrismSyntaxHighlighter';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 import { WordLevelDiffHighlighter } from '@/client/diff/WordLevelDiffHighlighter';
 
-interface DiffCodeLineProps {
+type DiffCodeLineProps = {
   line: Pick<DiffLine | ExpandedLine, 'type' | 'content' | 'oldLineNumber' | 'newLineNumber'>;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   filename?: string;
   diffSegments?: DiffSegment[];
   showPrefixBorder?: boolean;
   hidePrefix?: boolean;
-}
+};
 
 const getLinePrefix = (type: DiffLine['type']) => {
   switch (type) {
@@ -21,7 +21,7 @@ const getLinePrefix = (type: DiffLine['type']) => {
       return '+';
     case 'delete':
       return '-';
-    default:
+    case 'normal':
       return ' ';
   }
 };
@@ -32,7 +32,7 @@ const getPrefixClass = (type: DiffLine['type']) => {
       return 'text-diff-addition-text bg-diff-addition-bg';
     case 'delete':
       return 'text-github-danger bg-diff-deletion-bg';
-    default:
+    case 'normal':
       return 'text-github-text-muted bg-github-bg-secondary';
   }
 };
@@ -48,12 +48,12 @@ export function DiffCodeLine({
   const { getOldTokens, getNewTokens } = useFileLevelTokensLookup();
   const getPrecomputedTokens = () => {
     const oldSideTokens =
-      line.oldLineNumber != null ? (getOldTokens?.(line.oldLineNumber) ?? null) : null;
+      line.oldLineNumber == null ? null : (getOldTokens?.(line.oldLineNumber) ?? null);
     if (line.type === 'delete') {
       return oldSideTokens ? [oldSideTokens] : null;
     }
     const lineTokens =
-      line.newLineNumber != null ? (getNewTokens?.(line.newLineNumber) ?? null) : oldSideTokens;
+      line.newLineNumber == null ? oldSideTokens : (getNewTokens?.(line.newLineNumber) ?? null);
     return lineTokens ? [lineTokens] : null;
   };
 

@@ -86,7 +86,7 @@ describe('LookPane', () => {
     fireEvent.click(screen.getByRole('button', { name: /getOrder/ }));
     await screen.findByText('getOrder', { selector: 'p' });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByText('readCache', { selector: 'p' });
+    expect(await screen.findByText('readCache', { selector: 'p' })).toBeInTheDocument();
   });
 
   it('asks with Enter, saying what was on screen', async () => {

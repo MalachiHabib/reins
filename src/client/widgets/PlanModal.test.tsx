@@ -76,13 +76,13 @@ describe('PlanModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
     await vi.waitFor(() =>
-      expect(onAddComment).toHaveBeenCalledWith(
-        'plan:Order changes',
-        2,
-        'Why this?',
-        'The second block.',
-        'new',
-      ),
+      expect(onAddComment).toHaveBeenCalledWith({
+        file: 'plan:Order changes',
+        line: 2,
+        body: 'Why this?',
+        codeContent: 'The second block.',
+        side: 'new',
+      }),
     );
   });
 

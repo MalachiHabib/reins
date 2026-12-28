@@ -1,4 +1,4 @@
-export interface DiffFile {
+export type DiffFile = {
   path: string;
   oldPath?: string;
   status: 'modified' | 'added' | 'deleted' | 'renamed';
@@ -6,30 +6,30 @@ export interface DiffFile {
   deletions: number;
   chunks: DiffChunk[];
   isGenerated?: boolean;
-}
+};
 
-export interface DiffChunk {
+export type DiffChunk = {
   header: string;
   oldStart: number;
   oldLines: number;
   newStart: number;
   newLines: number;
   lines: DiffLine[];
-}
+};
 
-export interface DiffLine {
+export type DiffLine = {
   type: 'add' | 'delete' | 'normal';
   content: string;
   oldLineNumber?: number;
   newLineNumber?: number;
-}
+};
 
-export interface FileChange {
+export type FileChange = {
   path: string;
   ranges: { start: number; end: number }[];
   added: number;
   removed: number;
-}
+};
 
 export type DiffViewMode = 'split' | 'unified';
 export type CodeView = 'diff' | 'file';
@@ -37,13 +37,13 @@ export type DiffSide = 'old' | 'new';
 
 export type BaseMode = 'direct' | 'merge-base';
 
-export interface DiffSelection {
+export type DiffSelection = {
   baseCommitish: string;
   targetCommitish: string;
   baseMode?: BaseMode;
-}
+};
 
-export interface DiffResponse {
+export type DiffResponse = {
   codeVersion?: number;
   commit: string;
   files: DiffFile[];
@@ -63,49 +63,49 @@ export interface DiffResponse {
   hue?: number;
   widgets?: ReviewWidget[];
   view?: CodeView;
-}
+};
 
-export interface ReviewWidget {
+export type ReviewWidget = {
   type: string;
   title?: string;
   source: string;
   file?: { path: string; content: string };
-}
+};
 
-export interface GeneratedStatusResponse {
+export type GeneratedStatusResponse = {
   path: string;
   ref: string;
   isGenerated: boolean;
   source: 'path' | 'content';
-}
+};
 
 export type LineNumber = number | [number, number];
 
-export interface LineSelection {
+export type LineSelection = {
   side: DiffSide;
   lineNumber: number;
-}
+};
 
-export interface ViewedFileRecord {
+export type ViewedFileRecord = {
   filePath: string;
   viewedAt: string;
   diffContentHash: string;
-}
+};
 
-export interface ViewedHashIndexEntry {
+export type ViewedHashIndexEntry = {
   filePath: string;
   diffContentHash: string;
   hashVersion: 1;
   viewedAt: string;
-}
+};
 
-export interface ViewedHashIndex {
+export type ViewedHashIndex = {
   version: 1;
   lastModifiedAt: string;
   entries: ViewedHashIndexEntry[];
-}
+};
 
-export interface DiffContextStorage {
+export type DiffContextStorage = {
   version: 2;
   baseCommitish: string;
   targetCommitish: string;
@@ -114,26 +114,26 @@ export interface DiffContextStorage {
   lastModifiedAt: string;
 
   viewedFiles: ViewedFileRecord[];
-}
+};
 
-export interface ExpandedLinesState {
+export type ExpandedLinesState = {
   [filePath: string]: FileExpandedState;
-}
+};
 
-export interface FileExpandedState {
+export type FileExpandedState = {
   oldContent?: string[];
   newContent?: string[];
   expandedRanges: ExpandedRange[];
   oldTotalLines?: number;
   newTotalLines?: number;
-}
+};
 
-interface ExpandedRange {
+type ExpandedRange = {
   chunkIndex: number;
   direction: 'up' | 'down';
   count: number;
-}
+};
 
-export interface ExpandedLine extends DiffLine {
+export type ExpandedLine = {
   isExpanded?: boolean;
-}
+} & DiffLine;

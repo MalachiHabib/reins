@@ -6,16 +6,16 @@ import { type WholeFile, wholeFileFromText } from '@/client/diff/fileView';
 import { fileTextQuery } from '@/client/api/fileService';
 import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
-interface UseWholeFilesOptions {
+type UseWholeFilesOptions = {
   targetCommitish?: string;
   baseCommitish?: string;
   diffIdentity?: string | number;
-}
+};
 
-interface UseWholeFilesResult {
+type UseWholeFilesResult = {
   wholeFiles: ReadonlyMap<string, WholeFile>;
   loadWholeFile: (file: DiffFile) => void;
-}
+};
 
 export function useWholeFiles({
   baseCommitish,

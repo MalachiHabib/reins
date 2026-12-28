@@ -1,20 +1,20 @@
-import { join, resolve } from 'path';
+import { join, resolve } from 'node:path';
 
 import { simpleGit, type SimpleGit } from 'simple-git';
 
 import { DiffMode } from '@/types/watch';
 
-interface FileWatcherConfig {
+type FileWatcherConfig = {
   watchPath: string;
   diffMode: DiffMode;
   debounceMs: number;
   onChange: () => void;
-}
+};
 
-interface ModeWatchConfig {
+type ModeWatchConfig = {
   watchPaths: string[];
   ignore: string[];
-}
+};
 
 const MODE_WATCH_CONFIGS: Record<DiffMode, ModeWatchConfig> = {
   [DiffMode.DEFAULT]: {
@@ -47,7 +47,7 @@ const MODE_WATCH_CONFIGS: Record<DiffMode, ModeWatchConfig> = {
 };
 
 export class FileWatcherService {
-  private subscriptions: Array<{ unsubscribe: () => Promise<void> }> = [];
+  private subscriptions: { unsubscribe: () => Promise<void> }[] = [];
   private debounceTimer: NodeJS.Timeout | null = null;
   private config: FileWatcherConfig | null = null;
   private git: SimpleGit | null = null;
@@ -157,7 +157,7 @@ export class FileWatcherService {
   }
 
   private matchesPattern(filePath: string, pattern: string): boolean {
-    const regex = pattern.replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*');
+    const regex = pattern.replaceAll('**', '.*').replaceAll('*', '[^/]*');
     return new RegExp(regex).test(filePath);
   }
 
@@ -171,7 +171,7 @@ export class FileWatcherService {
       case DiffMode.WORKING:
       case DiffMode.STAGED:
         return fileName === 'index' || fileName === 'HEAD';
-      default:
+      case DiffMode.SPECIFIC:
         return false;
     }
   }
@@ -206,7 +206,7 @@ export class FileWatcherService {
   private async isGitignored(filePath: string, basePath: string): Promise<boolean> {
     if (!this.git) return false;
 
-    const relativePath = filePath.replace(basePath + '/', '');
+    const relativePath = filePath.replace(`${basePath}/`, '');
 
     try {
       const result = await this.git.checkIgnore([relativePath]);

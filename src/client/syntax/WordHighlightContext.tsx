@@ -13,12 +13,12 @@ import { normalizeWord } from '@/client/syntax/wordDetection';
 
 const HOVER_DELAY_MS = 200;
 
-interface WordHighlightContextValue {
+type WordHighlightContextValue = {
   highlightedWord: string | null;
   handleMouseOver: (e: React.MouseEvent) => void;
   handleMouseOut: () => void;
   isWordHighlighted: (word: string) => boolean;
-}
+};
 
 const WordHighlightContext = createContext<WordHighlightContextValue | undefined>(undefined);
 
@@ -68,13 +68,14 @@ export function WordHighlightProvider({ children }: { children: ReactNode }) {
     [highlightedWord],
   );
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
-    };
-  }, []);
+    },
+    [],
+  );
 
   const value = useMemo<WordHighlightContextValue>(
     () => ({

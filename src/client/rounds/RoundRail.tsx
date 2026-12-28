@@ -52,15 +52,9 @@ export function RailAsk({
         }`}
       >
         <span className="mt-0.5 shrink-0" title={short}>
-          {settled ? (
-            settledAs === 'ok' ? (
-              <Check size={13} className="text-github-accent" />
-            ) : (
-              <Reply size={13} className="text-github-warning" />
-            )
-          ) : (
-            <Icon size={13} className={tone} />
-          )}
+          {!settled && <Icon size={13} className={tone} />}
+          {settled && settledAs === 'ok' && <Check size={13} className="text-github-accent" />}
+          {settled && settledAs === 'follow' && <Reply size={13} className="text-github-warning" />}
         </span>
         <span className="min-w-0 flex-1">
           <span

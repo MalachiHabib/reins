@@ -100,7 +100,7 @@ describe('GitDiffParser on a real repository', () => {
     git('checkout', '-q', 'main');
     write('start.txt', 'ours\n');
     commitAll();
-    expect(() => git('merge', 'other')).toThrow();
+    expect(() => git('merge', 'other')).toThrow('Command failed');
 
     expect(await changed('working', 'staged')).toEqual([
       { path: 'start.txt', status: 'modified', lines: [4, 0] },

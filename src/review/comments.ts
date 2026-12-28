@@ -28,9 +28,10 @@ const isSameMessage = (message: Message, { id, author, body, at }: NewComment): 
     message.body === body &&
     (at === undefined || message.at === at));
 
+const lastAt = ({ messages }: Comment) => messages.at(-1)?.at ?? '';
+
 function findTarget(comments: Comment[], { threadId, on }: NewComment): Comment | undefined {
   if (threadId) return comments.find(({ id }) => id === threadId);
-  const lastAt = ({ messages }: Comment) => messages.at(-1)?.at ?? '';
   return comments
     .filter((comment) => isSamePlace(comment.on, on))
     .reduce<Comment | undefined>(

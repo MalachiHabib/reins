@@ -32,7 +32,7 @@ type FenceInfo = {
 };
 
 const appendBlockLine = (blocks: PreviewBlock[], type: PreviewBlockType, line: string) => {
-  const last = blocks[blocks.length - 1];
+  const last = blocks.at(-1);
   if (last && last.type === type) {
     last.lines.push(line);
     return;
@@ -92,58 +92,41 @@ export const stripFrontmatterBlocks = (
   let baseIndex = 0;
   let targetIndex = 0;
   let stripping = true;
-  const result: PreviewBlock[] = [];
 
+  const consume = (type: PreviewBlockType, line: string): boolean => {
+    const inBase = baseLines[baseIndex] === line;
+    const inTarget = targetLines[targetIndex] === line;
+    const isMatch = {
+      delete: inBase,
+      add: inTarget,
+      change: inTarget,
+      context: (baseLines.length === 0 || inBase) && (targetLines.length === 0 || inTarget),
+    }[type];
+    if (!isMatch) return false;
+    if (inBase && (type === 'delete' || type === 'context')) baseIndex += 1;
+    if (inTarget && type !== 'delete') targetIndex += 1;
+    return true;
+  };
+
+  const isKept = (type: PreviewBlockType, rawLine: string): boolean => {
+    if (!stripping) return true;
+    if (!consume(type, stripCarriageReturn(rawLine))) {
+      stripping = false;
+      return true;
+    }
+    stripping = baseIndex < baseLines.length || targetIndex < targetLines.length;
+    return false;
+  };
+
+  const result: PreviewBlock[] = [];
   for (const block of blocks) {
     if (!stripping) {
       result.push(block);
       continue;
     }
-
-    const keptLines: string[] = [];
-
-    for (const rawLine of block.lines) {
-      if (!stripping) {
-        keptLines.push(rawLine);
-        continue;
-      }
-
-      const line = stripCarriageReturn(rawLine);
-      const baseMatches = baseIndex < baseLines.length && baseLines[baseIndex] === line;
-      const targetMatches = targetIndex < targetLines.length && targetLines[targetIndex] === line;
-
-      let matched = false;
-      if (block.type === 'delete') {
-        matched = baseMatches;
-        if (matched) baseIndex += 1;
-      } else if (block.type === 'add' || block.type === 'change') {
-        matched = targetMatches;
-        if (matched) targetIndex += 1;
-      } else {
-        matched =
-          (baseLines.length === 0 || baseMatches) && (targetLines.length === 0 || targetMatches);
-        if (matched) {
-          if (baseMatches) baseIndex += 1;
-          if (targetMatches) targetIndex += 1;
-        }
-      }
-
-      if (!matched) {
-        stripping = false;
-        keptLines.push(rawLine);
-        continue;
-      }
-
-      if (baseIndex >= baseLines.length && targetIndex >= targetLines.length) {
-        stripping = false;
-      }
-    }
-
-    if (keptLines.length > 0) {
-      result.push({ type: block.type, lines: keptLines });
-    }
+    const lines = block.lines.filter((line) => isKept(block.type, line));
+    if (lines.length > 0) result.push({ type: block.type, lines });
   }
-
   return result;
 };
 

@@ -1,6 +1,6 @@
-import { promises as fs } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
+import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -92,16 +92,15 @@ vi.mock('@/git/git-diff', () => {
 
 describe('Server Integration Tests', () => {
   let servers: any[] = [];
-  let originalProcessExit: any;
+  let exitSpy: { mockRestore: () => void };
 
   beforeEach(() => {
-    originalProcessExit = process.exit;
-    process.exit = vi.fn() as any;
+    exitSpy = vi.spyOn(process, 'exit').mockImplementation(vi.fn() as any);
     parserInstances.length = 0;
   });
 
   afterEach(async () => {
-    process.exit = originalProcessExit;
+    exitSpy.mockRestore();
 
     for (const server of servers) {
       if (server?.close) {
@@ -143,7 +142,7 @@ describe('Server Integration Tests', () => {
 
     it('GET /api/diff returns diff data', async () => {
       const response = await fetch(`http://localhost:${port}/api/diff`);
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.ok).toBe(true);
       expect(data).toHaveProperty('targetCommit', 'abc123');
@@ -164,9 +163,7 @@ describe('Server Integration Tests', () => {
       });
       servers.push(result.server);
 
-      const launched = (await (
-        await fetch(`http://localhost:${result.port}/api/diff`)
-      ).json()) as any;
+      const launched = await (await fetch(`http://localhost:${result.port}/api/diff`)).json();
       expect(launched.widgets).toEqual(widgets);
     });
 
@@ -180,8 +177,7 @@ describe('Server Integration Tests', () => {
       });
       servers.push(result.server);
       const widgetSource = async () =>
-        ((await (await fetch(`http://localhost:${result.port}/api/diff`)).json()) as any).widgets[0]
-          .source;
+        (await (await fetch(`http://localhost:${result.port}/api/diff`)).json()).widgets[0].source;
 
       expect(await widgetSource()).toContain('A-->B');
 
@@ -204,13 +200,13 @@ describe('Server Integration Tests', () => {
           body: JSON.stringify({ paths }),
         });
       const sources = async () =>
-        (((await (await fetch(`${url}/api/diff`)).json()) as any).widgets ?? []).map(
+        ((await (await fetch(`${url}/api/diff`)).json()).widgets ?? []).map(
           (widget: { source: string }) => widget.source,
         );
 
       const failed = await attach([path, join(dir, 'nope.md')]);
       expect(failed.status).toBe(400);
-      expect(((await failed.json()) as any).error).toContain('nope.md: file not found');
+      expect((await failed.json()).error).toContain('nope.md: file not found');
       expect((await attach(['summary.md'])).status).toBe(400);
       expect(await sources()).toEqual([]);
 
@@ -229,7 +225,7 @@ describe('Server Integration Tests', () => {
       const errorResponse = await fetch(`http://localhost:${port}/api/diff?ignoreWhitespace=true`);
       expect(errorResponse.status).toBe(500);
       expect(errorResponse.headers.get('content-type')).toContain('application/json');
-      const errorBody = (await errorResponse.json()) as any;
+      const errorBody = await errorResponse.json();
       expect(typeof errorBody.error).toBe('string');
 
       const recoveredResponse = await fetch(
@@ -246,7 +242,7 @@ describe('Server Integration Tests', () => {
 
     it('GET /api/diff?ignoreWhitespace=true handles whitespace ignore', async () => {
       const response = await fetch(`http://localhost:${port}/api/diff?ignoreWhitespace=true`);
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.ok).toBe(true);
       expect(data).toHaveProperty('ignoreWhitespace', true);
@@ -300,7 +296,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(
         `http://localhost:${result.port}/api/diff?ignoreWhitespace=true`,
       );
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.ok).toBe(true);
       expect(parser?.parseDiff).toHaveBeenCalledWith(
@@ -338,7 +334,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(
         `http://localhost:${port}/api/generated-status/src/query.ts?ref=HEAD`,
       );
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.ok).toBe(true);
       expect(data).toEqual({
@@ -353,7 +349,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(
         `http://localhost:${port}/api/generated-status/%2Ftmp%2Foutside.txt?ref=HEAD`,
       );
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.status).toBe(400);
       expect(data).toHaveProperty('error', 'File path outside repository');
@@ -363,7 +359,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(
         `http://localhost:${port}/api/generated-status/..%2Foutside.txt?ref=HEAD`,
       );
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.status).toBe(400);
       expect(data).toHaveProperty('error', 'File path outside repository');
@@ -395,7 +391,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(
         `http://localhost:${stdinServer.port}/api/generated-status/stdin-test.js?ref=HEAD`,
       );
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.status).toBe(400);
       expect(data).toHaveProperty('error', 'Generated status is not available for stdin diff');
@@ -417,7 +413,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(
         `http://localhost:${port}/api/line-count/src%2Findex.ts?oldRef=HEAD~1&newRef=HEAD`,
       );
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.ok).toBe(true);
       expect(data).toEqual({
@@ -428,7 +424,7 @@ describe('Server Integration Tests', () => {
 
     it('rejects paths outside repository', async () => {
       const response = await fetch(`http://localhost:${port}/api/line-count/..%2Foutside.txt`);
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.status).toBe(400);
       expect(data).toHaveProperty('error', 'File path outside repository');
@@ -438,7 +434,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(
         `http://localhost:${port}/api/line-count/src%2Findex.ts?oldRef=HEAD~1&oldPath=..%2Foutside.txt`,
       );
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.status).toBe(400);
       expect(data).toHaveProperty('error', 'File path outside repository');
@@ -494,7 +490,7 @@ describe('Server Integration Tests', () => {
 
     it('rejects paths outside repository', async () => {
       const response = await fetch(`http://localhost:${port}/api/blob/..%2Foutside.txt?ref=HEAD`);
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.status).toBe(400);
       expect(data).toHaveProperty('error', 'File path outside repository');
@@ -510,7 +506,7 @@ describe('Server Integration Tests', () => {
       servers.push(server);
 
       const response = await fetch(`http://localhost:${port}/api/diff`);
-      const data = (await response.json()) as any;
+      const data = await response.json();
 
       expect(response.ok).toBe(true);
       expect(data.clearComments).toBe(true);

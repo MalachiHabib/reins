@@ -55,10 +55,8 @@ describe('looksBinary', () => {
 describe('wholeFileFromText', () => {
   it('builds the chunk from text', () => {
     const result = wholeFileFromText('# Title\n\nBody\n');
-    expect(result.status).toBe('ready');
-    if (result.status === 'ready') {
-      expect(result.chunk.lines.map((line) => line.newLineNumber)).toEqual([1, 2, 3]);
-    }
+    const lines = result.status === 'ready' ? result.chunk.lines : [];
+    expect(lines.map((line) => line.newLineNumber)).toEqual([1, 2, 3]);
   });
 
   it('refuses binary content', () => {

@@ -13,14 +13,14 @@ import { splitRounds } from '@/client/rounds/rounds';
 import { agentNotes } from '@/client/comments/threadTurn';
 import type { useThreadHistories } from '@/client/rounds/useRounds';
 
-interface UseReviewThreadsOptions {
+type UseReviewThreadsOptions = {
   comments: Comment[];
   threadHistories: ReturnType<typeof useThreadHistories>;
   rounds: Round[];
   navigableFiles: DiffFile[];
   filesByPath: Map<string, DiffFile>;
   widgetFilePaths: Set<string>;
-}
+};
 
 export function useReviewThreads({
   comments,

@@ -1,4 +1,4 @@
-import { execFile } from 'child_process';
+import { execFile } from 'node:child_process';
 
 export type LookPlace = { file: string; line: number; name: string };
 
@@ -38,8 +38,9 @@ function definedOn(line: string): { name: string; isValue: boolean } | undefined
   if (named?.[1] && named[2]) return { name: named[2], isValue: VALUE_KEYWORDS.has(named[1]) };
   if (NOT_METHODS.test(line)) return undefined;
   const method = METHOD.exec(line);
-  if (!method?.[1] || (!/\{\s*$/.test(line) && !/^\s*[\w$<>[\],.?@]+\s+\S/.test(line)))
+  if (!method?.[1] || (!/\{\s*$/.test(line) && !/^\s*[\w$<>[\],.?@]+\s+\S/.test(line))) {
     return undefined;
+  }
   if (/=>\s*\{\s*$/.test(line)) return undefined;
   return { name: method[1], isValue: false };
 }
@@ -76,7 +77,7 @@ export function enclosing(lines: string[], line: number): Definition | undefined
   return value;
 }
 
-const escape = (name: string) => name.replace(/\$/g, '\\$');
+const escape = (name: string) => name.replaceAll('$', '\\$');
 
 const NOT_CODE = /\.(?:md|mdx|txt|json|lock|ya?ml|html|css|svg)$/i;
 
@@ -118,7 +119,10 @@ function moduleName(file: string): string {
 const folderOf = (file: string) => file.split('/').slice(0, -1).join('/');
 
 const byCode = (from: string) => (a: { file: string }, b: { file: string }) => {
-  const rank = ({ file }: { file: string }) => (file === from ? 0 : TEST_PATH.test(file) ? 2 : 1);
+  const rank = ({ file }: { file: string }) => {
+    if (file === from) return 0;
+    return TEST_PATH.test(file) ? 2 : 1;
+  };
   return rank(a) - rank(b);
 };
 
@@ -164,7 +168,7 @@ export async function lookAround(options: Options): Promise<LookAround> {
       .filter((hit) => !(hit.file === file && hit.line >= start && hit.line <= end))
       .filter((hit) => !IMPORT.test(hit.text) && !COMMENT.test(hit.text))
       .filter((hit) => !NOT_CODE.test(hit.file))
-      .sort(byCode(file));
+      .toSorted(byCode(file));
     const related = new Set([file]);
     for (const other of new Set(hits.map((hit) => hit.file))) {
       const isNear = folderOf(other) === folderOf(file);
@@ -190,7 +194,7 @@ export async function lookAround(options: Options): Promise<LookAround> {
       .slice(start - 1, end)
       .filter((text) => !COMMENT.test(text))
       .join('\n')
-      .replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, '""');
+      .replaceAll(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, '""');
     const names = [...new Set(body.match(/[A-Za-z_$][\w$]*/g) ?? [])].filter(
       (name) => name.length > 2 && name !== spot?.name,
     );
@@ -210,7 +214,7 @@ export async function lookAround(options: Options): Promise<LookAround> {
       (!TEST_PATH.test(hit.file) &&
         (/^[A-Z]/.test(name) || new RegExp(`\\.${escape(name)}\\s*\\(`).test(body)));
     const places = new Map<string, LookPlace>();
-    for (const hit of hits.sort(byCode(file))) {
+    for (const hit of hits.toSorted(byCode(file))) {
       const found = definedOn(hit.text);
       if (!found || !names.includes(found.name) || places.has(found.name)) continue;
       if (found.isValue && indentOf(hit.text) > 0) continue;

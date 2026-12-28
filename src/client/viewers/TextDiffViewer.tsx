@@ -90,8 +90,7 @@ export function TextDiffViewer({
         const isFirstMerged = mergedIndex === 0;
         const isLastMerged = mergedIndex === mergedChunks.length - 1;
         const firstOriginalIndex = mergedChunk.originalIndices[0] ?? 0;
-        const lastOriginalIndex =
-          mergedChunk.originalIndices[mergedChunk.originalIndices.length - 1] ?? 0;
+        const lastOriginalIndex = mergedChunk.originalIndices.at(-1) ?? 0;
 
         return (
           <React.Fragment key={mergedIndex}>
@@ -101,7 +100,7 @@ export function TextDiffViewer({
             {!isFirstMerged &&
               renderExpandButton('middle', mergedChunk, firstOriginalIndex, lastOriginalIndex)}
 
-            <div id={`chunk-${file.path.replace(/[^a-zA-Z0-9]/g, '-')}-${mergedIndex}`}>
+            <div id={`chunk-${file.path.replaceAll(/[^a-zA-Z0-9]/g, '-')}-${mergedIndex}`}>
               <DiffChunk
                 chunk={mergedChunk}
                 chunkIndex={mergedIndex}
