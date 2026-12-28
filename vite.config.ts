@@ -26,7 +26,6 @@ export default defineConfig({
     proxy: {
       '^(/r/[^/]+)?/api/': {
         target: apiTarget,
-        changeOrigin: true,
       },
     },
   },

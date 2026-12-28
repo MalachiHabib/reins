@@ -73,6 +73,14 @@ describe('one server for every review', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('refuses to open a review for a page on another site', async () => {
+    const options = json(optionsFor(makeRepo('one')));
+    const headers = { ...options.headers, Origin: 'https://evil.example' };
+    const response = await fetch(`${base}/api/reviews`, { ...options, headers });
+    expect(response.status).toBe(403);
+    expect(await list()).toEqual([]);
+  });
+
   it('keeps the diffs and comments of two repos apart', async () => {
     const [one, two] = [makeRepo('one'), makeRepo('two')];
     const first = await openReview(optionsFor(one));

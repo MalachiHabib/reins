@@ -10,6 +10,7 @@ import { createId } from '../utils/createId.js';
 import { getDiffSelectionKey } from '../utils/diffSelection.js';
 
 import { openReview, type ServedReview } from './openReview.js';
+import { ownRequestsOnly } from './ownRequestsOnly.js';
 import { rememberRepo } from '../review/savedReviews.js';
 import {
   parseUserSettingsPatch,
@@ -46,6 +47,7 @@ export function startHub(
   pageCloseGraceMs = PAGE_CLOSE_GRACE_MS,
 ): Promise<Server> {
   const app = express();
+  app.use(ownRequestsOnly(host));
   const reviews = new Map<string, OpenReview>();
   const pages = new Set<string>();
   let appearance: unknown;
