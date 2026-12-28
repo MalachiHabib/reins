@@ -37,7 +37,7 @@
       {
         "patterns": [
           {
-            "regex": "^\\.{1,2}/.*\\.[jt]sx?$",
+            "group": ["./**/*.{js,jsx,ts,tsx}", "../**/*.{js,jsx,ts,tsx}"],
             "message": "Leave the file extension off."
           }
         ]
