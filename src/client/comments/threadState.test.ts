@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { optionAnswer, parseOptions } from './threadState';
 
-const agent = (body: string) => ({ author: 'Claude', body });
+const agent = (body: string) => ({ author: 'Agent', body });
 const user = (body: string) => ({ author: 'User', body });
 const ASK = 'One event or many?\n\n- (a) one per order (recommended)\n- (b) one per customer';
 

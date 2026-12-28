@@ -6,7 +6,7 @@ import express, { type Router } from 'express';
 import { FileWatcherService } from '../git/file-watcher.js';
 import { tryGit } from '../git/git.js';
 import { isWorkingTreeTarget, ReviewedDiff } from '../git/reviewedDiff.js';
-import { AGENT_HEADER, getAgentState } from '../review/agentStatus.js';
+import { getAgentState } from '../review/agentStatus.js';
 import { parseComments } from '../review/commentInput.js';
 import { Review } from '../review/review.js';
 import { ReviewStore } from '../review/reviewStore.js';
@@ -14,6 +14,7 @@ import { RoundChanges } from '../review/roundChanges.js';
 import { WidgetFiles } from '../review/widgetFiles.js';
 import type { ReviewOptions, ReviewState, ReviewSummary } from '../types/reviews.js';
 import { getDiffSelectionKey } from '../utils/diffSelection.js';
+import { CLI_HEADER } from '../utils/reviewProtocol.js';
 
 import { diffRoutes } from './routes/diff.js';
 import { fileRoutes } from './routes/files.js';
@@ -89,8 +90,8 @@ export async function openReview(
   router.use(express.json());
 
   router.use((req, _res, next) => {
-    const name = req.get(AGENT_HEADER);
-    if (name !== undefined && req.query.agent === undefined) review.agent.noteCall(name);
+    const isWaiting = req.query.waiting !== undefined;
+    if (req.get(CLI_HEADER) !== undefined && !isWaiting) review.agent.noteCall();
     next();
   });
 

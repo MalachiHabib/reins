@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCommentCommand } from './comment.js';
 
-type Call = { method: string; path: string; body: unknown; agent: string | null };
+type Call = { method: string; path: string; body: unknown; cli: string | null };
 type Answer = object | string | Error;
 
 describe('reins comment', () => {
@@ -20,16 +20,15 @@ describe('reins comment', () => {
     answers = {};
     printed = [];
     failed = [];
-    vi.stubEnv('AI_AGENT', 'pi');
     vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => {
       const { method = 'GET', body } = init;
       const path = url.replace('http://127.0.0.1:4960/r/a1b2/api', '');
-      const agent = new Headers(init.headers).get('x-reins-agent');
+      const cli = new Headers(init.headers).get('x-reins-cli');
       calls.push({
         method,
         path,
         body: typeof body === 'string' ? JSON.parse(body) : undefined,
-        agent,
+        cli,
       });
       const known = answers[`${method} ${path}`] ?? new TypeError('fetch failed');
       const answer = Array.isArray(known) && known.length > 1 ? known.shift() : [known].flat()[0];
@@ -45,13 +44,12 @@ describe('reins comment', () => {
     vi.spyOn(console, 'error').mockImplementation((text: string) => void failed.push(text));
   });
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     process.exitCode = undefined;
   });
 
-  it('adds comments under the name of the agent it runs in', async () => {
+  it('adds comments, and says the call came from the CLI', async () => {
     answers['POST /comments'] = { ids: ['c'], warnings: [] };
     await run('add', '{"type":"thread","body":"Hi"}');
     expect(calls).toEqual([
@@ -59,7 +57,7 @@ describe('reins comment', () => {
         method: 'POST',
         path: '/comments',
         body: [{ type: 'thread', body: 'Hi' }],
-        agent: 'pi',
+        cli: '1',
       },
     ]);
     expect(printed).toEqual(['{"success":true,"count":1,"ids":["c"],"warnings":[]}']);
@@ -117,13 +115,13 @@ describe('reins comment', () => {
     });
 
     it('says the agent is done, then prints the comments of the next send', async () => {
-      answers['GET /sends?agent=pi'] = [{ count: 1 }, { count: 1 }, { count: 2 }];
+      answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 1 }, { count: 2 }];
       await wait();
       expect(paths()).toEqual([
-        'GET /sends?agent=pi',
+        'GET /sends?waiting=1',
         'POST /sends/done',
-        'GET /sends?agent=pi',
-        'GET /sends?agent=pi',
+        'GET /sends?waiting=1',
+        'GET /sends?waiting=1',
         'GET /comments/text',
       ]);
       expect(calls[1]?.body).toEqual({});
@@ -131,17 +129,17 @@ describe('reins comment', () => {
     });
 
     it('says which send it dealt with, unless another is already there', async () => {
-      answers['GET /sends?agent=me'] = [{ count: 2 }, { count: 3 }];
-      await wait('--after', '2', '--agent', 'me');
+      answers['GET /sends?waiting=1'] = [{ count: 2 }, { count: 3 }];
+      await wait('--after', '2');
       expect(calls[1]?.body).toEqual({ after: 2 });
 
       calls = [];
-      await wait('--after', '2', '--agent', 'me');
+      await wait('--after', '2');
       expect(paths()).not.toContain('POST /sends/done');
     });
 
     it('prints a design question without waiting for a send', async () => {
-      answers['GET /sends?agent=pi'] = [{ count: 1 }, { count: 1, questions: 1 }];
+      answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 1, questions: 1 }];
       answers['POST /looks/take'] = { text: 'Design question q' };
       await wait();
       expect(printed[0]).toContain('Design question q\n\nAnswer with: reins look answer');
@@ -150,7 +148,7 @@ describe('reins comment', () => {
 
     it('prints a send, its questions and its commit request as one JSON object', async () => {
       const handoff = { threads: [{ id: 't' }], held: [], commit: { action: 'propose' } };
-      answers['GET /sends?agent=pi'] = [{ count: 1 }, { count: 2, questions: 1 }];
+      answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 2, questions: 1 }];
       answers['GET /handoff'] = handoff;
       answers['POST /looks/take'] = { text: 'q', questions: [{ id: 'q' }] };
       await wait('--json');
@@ -160,7 +158,7 @@ describe('reins comment', () => {
     });
 
     it('prints only the question as JSON when nothing was sent', async () => {
-      answers['GET /sends?agent=pi'] = [{ count: 1 }, { count: 1, questions: 1 }];
+      answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 1, questions: 1 }];
       answers['POST /looks/take'] = { text: 'q', questions: [{ id: 'q' }] };
       await wait('--json');
       expect(JSON.parse(printed[0] ?? '')).toEqual({
@@ -174,14 +172,14 @@ describe('reins comment', () => {
     });
 
     it('says closed as JSON, still with code 2', async () => {
-      answers['GET /sends?agent=pi'] = [{ count: 1 }, new TypeError('fetch failed')];
+      answers['GET /sends?waiting=1'] = [{ count: 1 }, new TypeError('fetch failed')];
       await wait('--json');
       expect(JSON.parse(printed[0] ?? '')).toMatchObject({ event: 'closed', after: 1 });
       expect(process.exitCode).toBe(2);
     });
 
     it('fails for a review that was never open, rather than calling it closed', async () => {
-      answers['GET /sends?agent=pi'] = { error: 'No open review "a1b2". None are open.' };
+      answers['GET /sends?waiting=1'] = { error: 'No open review "a1b2". None are open.' };
       await expect(wait()).rejects.toThrow('exit 1');
       await expect(wait('--json')).rejects.toThrow('exit 1');
       expect(printed).toEqual([]);
@@ -192,7 +190,7 @@ describe('reins comment', () => {
     });
 
     it('exits with code 2 when the review closes', async () => {
-      answers['GET /sends?agent=pi'] = [{ count: 1 }, new TypeError('fetch failed')];
+      answers['GET /sends?waiting=1'] = [{ count: 1 }, new TypeError('fetch failed')];
       await wait();
       expect(printed).toEqual(['Review a1b2 is closed.']);
       expect(process.exitCode).toBe(2);

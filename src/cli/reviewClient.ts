@@ -2,8 +2,8 @@ import { get } from 'node:http';
 
 import { Option } from 'commander';
 
-import { agentHeaders } from '../review/agentStatus.js';
 import type { OpenedReview, ReviewOptions } from '../types/reviews.js';
+import { CLI_HEADER } from '../utils/reviewProtocol.js';
 
 import { ensureHub, hubUrl } from './hub.js';
 
@@ -41,7 +41,7 @@ export function failCommand(error: unknown, { json }: JsonOption = {}): never {
 async function request(id: string, path: string, method: string, body?: unknown) {
   const response = await fetch(reviewUrl(id, path), {
     method,
-    headers: { ...agentHeaders(), 'Content-Type': 'application/json' },
+    headers: { [CLI_HEADER]: '1', 'Content-Type': 'application/json' },
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
   if (response.ok) return response;

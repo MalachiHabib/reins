@@ -57,8 +57,7 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
   });
 
   router.get('/api/sends', (req, res) => {
-    const { agent } = req.query;
-    if (typeof agent === 'string') review.agent.notePoll(agent);
+    if (req.query.waiting !== undefined) review.agent.notePoll();
     res.json(review.submissions());
   });
   router.post('/api/sends', (_req, res) => {

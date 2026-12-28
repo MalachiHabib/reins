@@ -9,7 +9,7 @@ const comment = (more: Partial<Comment>, ...bodies: string[]): Comment => ({
   messages: bodies.map((body, index) => ({
     id: String(index),
     body,
-    author: index === 0 ? 'User' : 'Claude',
+    author: index === 0 ? 'User' : 'Agent',
     at: '',
   })),
   ...more,
@@ -19,7 +19,7 @@ const on = { file: 'a.ts', side: 'old' as const, start: 4, end: 9 };
 describe('formatComment', () => {
   it('writes the place, what was said and each reply', () => {
     expect(formatComment(comment({}, 'Why?\nReally.', 'Because.'))).toBe(
-      'a.ts:L4\nWhy?\nReally.\nReply 1 (Claude)\nBecause.',
+      'a.ts:L4\nWhy?\nReally.\nReply 1 (Agent)\nBecause.',
     );
     expect(formatComment(comment({ on }, 'Why?'))).toBe('a.ts:L4-L9 (old)\nWhy?');
     expect(formatComment(comment({ on: 'review' }, 'Split this.'))).toBe('General\nSplit this.');

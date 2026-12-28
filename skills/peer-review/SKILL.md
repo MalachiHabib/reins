@@ -21,8 +21,8 @@ every round, so the user is never left waiting.
 1. **Diff:** `git diff <base>...<branch>`. The base is the default branch
    (`git symbolic-ref --short refs/remotes/origin/HEAD`) unless the branch sits on another
    feature branch.
-2. **Read it** against the repo's conventions (CLAUDE.md, convention skills) and the framework's
-   current docs (checked, not from memory). Look for code that is more complicated than the job
+2. **Read it** against the repo's agent instructions and the framework's current docs
+   (checked, not from memory). Look for code that is more complicated than the job
    needs, and code that departs from how the rest of the repo does the same thing. For a large
    branch you may split the reading between two read-only agents.
 3. **Comment only on what you'd actually raise with the author** and have confirmed by reading
