@@ -1,5 +1,5 @@
 import { simpleGit, type SimpleGit } from 'simple-git';
-import { resolve, sep } from 'path';
+import { resolve, sep } from 'node:path';
 
 import type { DiffChunk, DiffFile, DiffLine, DiffResponse, DiffSelection } from '@/types/diff';
 import { shortHash, validateDiffArguments } from '@/utils/commitish';
@@ -15,9 +15,42 @@ export const splitGitPatch = (patch: string): string[] =>
     .slice(1)
     .map((block) => `diff --git ${block}`);
 
+const ESCAPED_CHARACTERS = new Map([
+  ['t', '\t'],
+  ['n', '\n'],
+  ['r', '\r'],
+  ['b', '\b'],
+  ['f', '\f'],
+  ['v', '\v'],
+  ['a', '\u0007'],
+]);
+
+function decodeEscapes(path: string): string {
+  const parts = [...path.matchAll(/\\([0-7]{1,3})|\\(.)|[^\\]+|\\$/gsu)];
+  const bytes = parts.map(([text, octal, escaped]) => {
+    if (octal) return Buffer.from([parseInt(octal, 8)]);
+    return Buffer.from(escaped ? (ESCAPED_CHARACTERS.get(escaped) ?? escaped) : text);
+  });
+  return Buffer.concat(bytes).toString('utf8');
+}
+
+function lineType(line: string): DiffLine['type'] {
+  if (line.startsWith('+')) return 'add';
+  return line.startsWith('-') ? 'delete' : 'normal';
+}
+
+function fileStatus(lines: string[], isRenamed: boolean): DiffFile['status'] {
+  const has = (prefix: string) => lines.some((line) => line.startsWith(prefix));
+  const pointsNowhere = (prefix: string) =>
+    lines.find((line) => line.startsWith(prefix))?.includes('/dev/null');
+  if (has('new file mode') || pointsNowhere('--- ')) return 'added';
+  if (has('deleted file mode') || pointsNowhere('+++ ')) return 'deleted';
+  return isRenamed ? 'renamed' : 'modified';
+}
+
 export class GitDiffParser {
-  private git: SimpleGit;
-  private repoPath: string;
+  private readonly git: SimpleGit;
+  private readonly repoPath: string;
   private static readonly GENERATED_HEADER_SCAN_BYTES = 4 * 1024;
   private static readonly GITATTRIBUTES_CHECK_CHUNK_SIZE = 200;
 
@@ -110,6 +143,7 @@ export class GitDiffParser {
     } catch (error) {
       throw new Error(
         `Failed to parse diff for ${targetCommitish} vs ${baseCommitish}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
       );
     }
   }
@@ -267,10 +301,7 @@ export class GitDiffParser {
     );
   }
 
-  private decodeGitPath(
-    rawPath: string | undefined,
-    stripGitPrefix: boolean = true,
-  ): string | undefined {
+  private decodeGitPath(rawPath: string | undefined, stripGitPrefix = true): string | undefined {
     if (typeof rawPath !== 'string') {
       return undefined;
     }
@@ -282,96 +313,14 @@ export class GitDiffParser {
         ? pathWithoutTimestamp.slice(1, -1)
         : pathWithoutTimestamp;
 
-    const gitPrefixes = ['a/', 'b/', 'c/', 'i/', 'w/'];
-    let withoutPrefix = trimmed;
-    if (stripGitPrefix) {
-      for (const prefix of gitPrefixes) {
-        if (withoutPrefix.startsWith(prefix)) {
-          withoutPrefix = withoutPrefix.slice(prefix.length);
-          break;
-        }
-      }
-    }
-
-    if (withoutPrefix === '/dev/null') {
-      return undefined;
-    }
-
-    const bytes: number[] = [];
-    for (let i = 0; i < withoutPrefix.length; i++) {
-      const char = String.fromCodePoint(withoutPrefix.codePointAt(i) ?? 0);
-
-      if (char === '\\' && i + 1 < withoutPrefix.length) {
-        const next = withoutPrefix[i + 1];
-
-        if (/[0-7]/.test(next)) {
-          let octal = next;
-          let read = 1;
-
-          while (read < 3 && i + 1 + read < withoutPrefix.length) {
-            const candidate = withoutPrefix[i + 1 + read];
-            if (!/[0-7]/.test(candidate)) {
-              break;
-            }
-            octal += candidate;
-            read++;
-          }
-
-          bytes.push(parseInt(octal, 8));
-          i += read;
-          continue;
-        }
-
-        switch (next) {
-          case 't':
-            bytes.push(0x09);
-            break;
-          case 'n':
-            bytes.push(0x0a);
-            break;
-          case 'r':
-            bytes.push(0x0d);
-            break;
-          case 'b':
-            bytes.push(0x08);
-            break;
-          case 'f':
-            bytes.push(0x0c);
-            break;
-          case 'v':
-            bytes.push(0x0b);
-            break;
-          case 'a':
-            bytes.push(0x07);
-            break;
-          case '\\':
-            bytes.push(0x5c);
-            break;
-          case '"':
-            bytes.push(0x22);
-            break;
-          case ' ':
-            bytes.push(0x20);
-            break;
-          default:
-            bytes.push(...Buffer.from(next, 'utf8'));
-            break;
-        }
-        i++;
-        continue;
-      }
-
-      bytes.push(...Buffer.from(char, 'utf8'));
-      i += char.length - 1;
-    }
-
-    return Buffer.from(bytes).toString('utf8');
+    const withoutPrefix = stripGitPrefix ? trimmed.replace(/^[abciw]\//, '') : trimmed;
+    return withoutPrefix === '/dev/null' ? undefined : decodeEscapes(withoutPrefix);
   }
 
   private extractPathFromLine(
     line: string | undefined,
     prefix: string,
-    stripGitPrefix: boolean = true,
+    stripGitPrefix = true,
   ): string | undefined {
     if (!line?.startsWith(prefix)) {
       return undefined;
@@ -461,19 +410,7 @@ export class GitDiffParser {
 
     const path = newPath;
 
-    let status: DiffFile['status'] = 'modified';
-
-    const newFileMode = lines.find((line) => line.startsWith('new file mode'));
-    const deletedFileMode = lines.find((line) => line.startsWith('deleted file mode'));
-
-    if (newFileMode || minusLine?.includes('/dev/null')) {
-      status = 'added';
-    } else if (deletedFileMode || plusLine?.includes('/dev/null')) {
-      status = 'deleted';
-    } else if (format !== 'plain' && oldPath !== newPath) {
-      status = 'renamed';
-    }
-
+    const status = fileStatus(lines, format !== 'plain' && oldPath !== newPath);
     const baseFile = {
       path,
       oldPath: status === 'renamed' && oldPath !== newPath ? oldPath : undefined,
@@ -547,13 +484,13 @@ export class GitDiffParser {
         (remainingOldLines > 0 || remainingNewLines > 0) &&
         (line.startsWith('+') || line.startsWith('-') || line.startsWith(' '))
       ) {
-        const type = line.startsWith('+') ? 'add' : line.startsWith('-') ? 'delete' : 'normal';
+        const type = lineType(line);
 
         const diffLine: DiffLine = {
           type,
           content: line.slice(1),
-          oldLineNumber: type !== 'add' ? oldLineNum : undefined,
-          newLineNumber: type !== 'delete' ? newLineNum : undefined,
+          oldLineNumber: type === 'add' ? undefined : oldLineNum,
+          newLineNumber: type === 'delete' ? undefined : newLineNum,
         };
 
         currentChunk.lines.push(diffLine);
@@ -602,14 +539,16 @@ export class GitDiffParser {
   async getBlobContent(filepath: string, ref: string): Promise<Buffer> {
     try {
       if (ref === 'working' || ref === '.') {
-        const fs = await import('fs');
+        const fs = await import('node:fs');
         if (filepath.length === 0) {
           throw new Error('Invalid file path');
         }
 
         const repositoryPath = fs.realpathSync(resolve(this.repoPath));
         const repositoryRoot = `${repositoryPath}${sep}`;
-        const absolutePath = fs.realpathSync(resolve(repositoryRoot, filepath.replace(/\\/g, '/')));
+        const absolutePath = fs.realpathSync(
+          resolve(repositoryRoot, filepath.replaceAll('\\', '/')),
+        );
 
         if (!absolutePath.startsWith(repositoryRoot)) {
           throw new Error('File path outside repository');
@@ -622,7 +561,7 @@ export class GitDiffParser {
       if (!checked.ok) throw new Error(checked.error);
       const normalizedFilepath = checked.path;
 
-      const { execFileSync } = await import('child_process');
+      const { execFileSync } = await import('node:child_process');
 
       if (ref === 'staged') {
         const buffer = execFileSync('git', ['show', `:${normalizedFilepath}`], {
@@ -652,7 +591,9 @@ export class GitDiffParser {
         error instanceof Error &&
         (error.message.includes('ENOBUFS') || error.message.includes('maxBuffer'))
       ) {
-        throw new Error(`Image file ${filepath} is too large to display (over 10MB limit)`);
+        throw new Error(`Image file ${filepath} is too large to display (over 10MB limit)`, {
+          cause: error,
+        });
       }
 
       if (
@@ -664,6 +605,7 @@ export class GitDiffParser {
 
       throw new Error(
         `Failed to get blob content for ${filepath} at ${ref}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
       );
     }
   }
@@ -674,7 +616,7 @@ export class GitDiffParser {
     for (let i = 0; i < buffer.length; i++) {
       if (buffer[i] === 0x0a) count++;
     }
-    if (buffer.length > 0 && buffer[buffer.length - 1] !== 0x0a) {
+    if (buffer.length > 0 && buffer.at(-1) !== 0x0a) {
       count++;
     }
     return count;

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { resolve } from 'path';
+import { resolve } from 'node:path';
 
 import { GitDiffParser } from '@/git/git-diff';
 import { DIFF_OUTPUT_ARGS } from '@/git/git';
@@ -44,8 +44,8 @@ describe('GitDiffParser', () => {
     parser = new GitDiffParser(TEST_REPO_PATH);
     vi.clearAllMocks();
 
-    const childProcess = await import('child_process');
-    const fs = await import('fs');
+    const childProcess = await import('node:child_process');
+    const fs = await import('node:fs');
     mockExecFileSync = childProcess.execFileSync;
     mockReadFileSync = fs.readFileSync;
     mockRealpathSync = fs.realpathSync;
@@ -85,7 +85,7 @@ describe('GitDiffParser', () => {
       const blobHash = 'abc123def456';
       const mockBuffer = Buffer.from('git content');
 
-      mockExecFileSync.mockReturnValueOnce(blobHash + '\n').mockReturnValueOnce(mockBuffer);
+      mockExecFileSync.mockReturnValueOnce(`${blobHash}\n`).mockReturnValueOnce(mockBuffer);
 
       const result = await parser.getBlobContent('test.txt', 'HEAD');
 
