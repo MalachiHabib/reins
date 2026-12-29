@@ -1,3 +1,4 @@
+import { lineSpan } from '@/utils/lineSpan';
 import type { RoundThread } from '@/client/rounds/rounds';
 import { WHOLE_REVIEW } from '@/review/comments';
 import type { CommentThread } from '@/client/types';
@@ -26,7 +27,7 @@ type Props = {
 
 const placeOf = ({ thread }: RoundThread) => {
   if (thread.file === WHOLE_REVIEW) return 'whole change';
-  const line = Array.isArray(thread.line) ? thread.line[0] : thread.line;
+  const line = lineSpan(thread.line)[0];
   return `${thread.file.split('/').at(-1)}:${line}`;
 };
 

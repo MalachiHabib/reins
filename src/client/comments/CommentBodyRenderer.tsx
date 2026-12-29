@@ -3,7 +3,6 @@ import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
-import type { DiffLine, ExpandedLine } from '@/types/diff';
 import { hasSuggestionBlock, parseSuggestionBlocks } from '@/utils/suggestionUtils';
 import { openDiagram } from '@/client/widgets/diagramEvents';
 import { splitSnippets } from '@/client/comments/snippets';
@@ -42,14 +41,6 @@ type ParsedCommentPart =
 const getSuggestionLineTypeClass = (type: 'add' | 'delete') =>
   type === 'add' ? 'bg-diff-addition-bg' : 'bg-diff-deletion-bg';
 
-const createSuggestionLine = (
-  type: 'add' | 'delete',
-  content: string,
-): Pick<DiffLine | ExpandedLine, 'type' | 'content'> => ({
-  type,
-  content,
-});
-
 function SuggestionLines({
   code,
   type,
@@ -68,7 +59,7 @@ function SuggestionLines({
       {code.split('\n').map((line, index) => (
         <div key={`${keyPrefix}-${index}`} className={getSuggestionLineTypeClass(type)}>
           <DiffCodeLine
-            line={createSuggestionLine(type, line)}
+            line={{ type, content: line }}
             filename={filename}
             syntaxTheme={syntaxTheme}
             showPrefixBorder={false}

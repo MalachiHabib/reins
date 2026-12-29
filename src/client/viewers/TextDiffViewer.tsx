@@ -1,137 +1,63 @@
-import React from 'react';
+import { Fragment } from 'react';
 
 import { DiffChunk } from '@/client/diff/DiffChunk';
 import { ExpandButton } from '@/client/diff/ExpandButton';
-
 import type { DiffViewerBodyProps } from '@/client/viewers/types';
 
 export function TextDiffViewer({
   file,
-  threads,
-  showAuthorBadges,
   diffMode,
-  syntaxTheme,
-  cursor,
-  fileIndex,
+  baseCommitish: _baseCommitish,
   targetCommitish,
   mergedChunks,
-  isWholeFile,
   isExpandLoading,
   expandHiddenLines,
   expandAllBetweenChunks,
-  onAddComment,
-  onRemoveThread,
-  onReplyToThread,
-  onRemoveMessage,
-  onUpdateMessage,
-  onLineClick,
+  cursor,
   commentTrigger,
-  onCommentTriggerHandled,
+  ...chunkProps
 }: DiffViewerBodyProps) {
-  const canExpand = targetCommitish !== 'stdin';
-  const renderExpandButton = (
-    position: 'top' | 'middle' | 'bottom',
-    mergedChunk: (typeof mergedChunks)[number],
-    firstOriginalIndex: number,
-    lastOriginalIndex: number,
-  ) => {
-    if (position === 'top' && mergedChunk.hiddenLinesBefore > 0) {
-      return (
-        <ExpandButton
-          direction="down"
-          hiddenLines={mergedChunk.hiddenLinesBefore}
-          onExpandDown={() => expandHiddenLines(file, firstOriginalIndex, 'up')}
-          onExpandAll={() =>
-            expandAllBetweenChunks(file, firstOriginalIndex, mergedChunk.hiddenLinesBefore)
-          }
-          isLoading={isExpandLoading}
-          canExpand={canExpand}
-        />
-      );
-    }
-
-    if (position === 'middle' && mergedChunk.hiddenLinesBefore > 0) {
-      return (
-        <ExpandButton
-          direction="both"
-          hiddenLines={mergedChunk.hiddenLinesBefore}
-          onExpandUp={() => expandHiddenLines(file, firstOriginalIndex - 1, 'down')}
-          onExpandDown={() => expandHiddenLines(file, firstOriginalIndex, 'up')}
-          onExpandAll={() =>
-            expandAllBetweenChunks(file, firstOriginalIndex, mergedChunk.hiddenLinesBefore)
-          }
-          isLoading={isExpandLoading}
-          canExpand={canExpand}
-        />
-      );
-    }
-
-    if (position === 'bottom' && mergedChunk.hiddenLinesAfter > 0) {
-      return (
-        <ExpandButton
-          direction="up"
-          hiddenLines={mergedChunk.hiddenLinesAfter}
-          onExpandUp={() => expandHiddenLines(file, lastOriginalIndex, 'down')}
-          onExpandAll={() =>
-            expandHiddenLines(file, lastOriginalIndex, 'down', mergedChunk.hiddenLinesAfter)
-          }
-          isLoading={isExpandLoading}
-          canExpand={canExpand}
-        />
-      );
-    }
-
-    return null;
-  };
+  const buttonProps = { isLoading: isExpandLoading, canExpand: targetCommitish !== 'stdin' };
+  const lastChunk = mergedChunks.at(-1);
+  const lastIndex = lastChunk?.originalIndices.at(-1) ?? 0;
 
   return (
     <>
-      {mergedChunks.map((mergedChunk, mergedIndex) => {
-        const isFirstMerged = mergedIndex === 0;
-        const isLastMerged = mergedIndex === mergedChunks.length - 1;
-        const firstOriginalIndex = mergedChunk.originalIndices[0] ?? 0;
-        const lastOriginalIndex = mergedChunk.originalIndices.at(-1) ?? 0;
-
+      {mergedChunks.map((chunk, chunkIndex) => {
+        const firstIndex = chunk.originalIndices[0] ?? 0;
         return (
-          <React.Fragment key={mergedIndex}>
-            {isFirstMerged &&
-              renderExpandButton('top', mergedChunk, firstOriginalIndex, lastOriginalIndex)}
-
-            {!isFirstMerged &&
-              renderExpandButton('middle', mergedChunk, firstOriginalIndex, lastOriginalIndex)}
-
-            <div id={`chunk-${file.path.replaceAll(/[^a-zA-Z0-9]/g, '-')}-${mergedIndex}`}>
+          <Fragment key={chunkIndex}>
+            <ExpandButton
+              {...buttonProps}
+              direction={chunkIndex === 0 ? 'down' : 'both'}
+              hiddenLines={chunk.hiddenLinesBefore}
+              onExpandUp={() => expandHiddenLines(file, firstIndex - 1, 'down')}
+              onExpandDown={() => expandHiddenLines(file, firstIndex, 'up')}
+              onExpandAll={() => expandAllBetweenChunks(file, firstIndex, chunk.hiddenLinesBefore)}
+            />
+            <div id={`chunk-${file.path.replaceAll(/[^a-zA-Z0-9]/g, '-')}-${chunkIndex}`}>
               <DiffChunk
-                chunk={mergedChunk}
-                chunkIndex={mergedIndex}
-                threads={threads}
-                showAuthorBadges={showAuthorBadges}
-                onAddComment={onAddComment}
-                onRemoveThread={onRemoveThread}
-                onReplyToThread={onReplyToThread}
-                onRemoveMessage={onRemoveMessage}
-                onUpdateMessage={onUpdateMessage}
+                {...chunkProps}
+                chunk={chunk}
+                chunkIndex={chunkIndex}
                 mode={diffMode}
-                syntaxTheme={syntaxTheme}
-                cursor={cursor && cursor.chunkIndex === mergedIndex ? cursor : null}
-                fileIndex={fileIndex}
-                onLineClick={onLineClick}
-                commentTrigger={
-                  commentTrigger && commentTrigger.chunkIndex === mergedIndex
-                    ? commentTrigger
-                    : null
-                }
-                onCommentTriggerHandled={onCommentTriggerHandled}
+                cursor={cursor?.chunkIndex === chunkIndex ? cursor : null}
+                commentTrigger={commentTrigger?.chunkIndex === chunkIndex ? commentTrigger : null}
                 filename={file.path}
-                isWholeFile={isWholeFile}
               />
             </div>
-
-            {isLastMerged &&
-              renderExpandButton('bottom', mergedChunk, firstOriginalIndex, lastOriginalIndex)}
-          </React.Fragment>
+          </Fragment>
         );
       })}
+      {lastChunk && (
+        <ExpandButton
+          {...buttonProps}
+          direction="up"
+          hiddenLines={lastChunk.hiddenLinesAfter}
+          onExpandUp={() => expandHiddenLines(file, lastIndex, 'down')}
+          onExpandAll={() => expandHiddenLines(file, lastIndex, 'down', lastChunk.hiddenLinesAfter)}
+        />
+      )}
     </>
   );
 }

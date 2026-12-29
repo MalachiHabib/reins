@@ -1,3 +1,4 @@
+import { lineSpan } from '@/utils/lineSpan';
 import type { CommentThread, FileComment } from '@/client/types';
 import { Code, Workflow } from 'lucide-react';
 import { Fragment, type MouseEvent, useEffect, useRef, useState } from 'react';
@@ -260,7 +261,7 @@ function WidgetSource({
 }
 
 function threadEndLine(thread: CommentThread): number {
-  return Array.isArray(thread.line) ? thread.line[1] : thread.line;
+  return lineSpan(thread.line)[1];
 }
 
 function WidgetBody({

@@ -1,3 +1,4 @@
+import { lineSpan } from '@/utils/lineSpan';
 import type { Round } from '@/review/model';
 import {
   diagramsAfter,
@@ -31,7 +32,7 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
   target.closest('input, textarea, select, [contenteditable="true"], [data-own-keys]') !== null;
 
-const lastLine = (line: CommentThread['line']) => (Array.isArray(line) ? line[1] : line);
+const lastLine = (line: CommentThread['line']) => lineSpan(line)[1];
 
 type Props = {
   n: number;

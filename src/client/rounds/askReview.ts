@@ -1,3 +1,4 @@
+import { lineSpan } from '@/utils/lineSpan';
 import type {
   RoundContent,
   RoundThread,
@@ -40,8 +41,7 @@ export function askOutcome(
 
 export function asksOf(content: RoundContent, histories: Record<string, ThreadHistory>): Ask[] {
   const line = (part: RoundThread) =>
-    histories[part.thread.id]?.at[content.round.n]?.start ??
-    (Array.isArray(part.thread.line) ? part.thread.line[0] : part.thread.line);
+    histories[part.thread.id]?.at[content.round.n]?.start ?? lineSpan(part.thread.line)[0];
   const files = [...content.threads].toSorted(
     (a, b) => a.thread.file.localeCompare(b.thread.file) || line(a) - line(b),
   );
@@ -351,7 +351,7 @@ export function followUpOn(
     parts
       .filter(({ thread }) => thread.id === threadId || isLinked(thread.id))
       .flatMap(({ thread, sent }) => {
-        const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
+        const line = lineSpan(thread.line)[1];
         const place =
           thread.id === threadId ? undefined : `${thread.file.split('/').at(-1)}:${line}`;
         return sent.map(({ id, body }) => ({ id, body, place }));

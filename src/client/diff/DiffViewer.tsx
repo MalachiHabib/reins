@@ -1,24 +1,18 @@
-import type { CommentThread, FileComment } from '@/client/types';
-import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 
-import type { DiffFile, DiffViewMode, DiffSide, LineNumber } from '@/types/diff';
-import { FileLevelTokensProvider } from '@/client/syntax/FileLevelTokensContext';
-import type { CursorPosition } from '@/client/keyboard/index';
-import type { MergedChunk } from '@/client/diff/useExpandedLines';
-import { useFileLevelTokens } from '@/client/syntax/useFileLevelTokens';
-import type { WholeFile } from '@/client/diff/fileView';
-import { isWholeFileHighlightExtension } from '@/client/syntax/languageDetection';
-import { getViewerForFile } from '@/client/viewers/registry';
-import type { DiffViewerBodyProps } from '@/client/viewers/types';
-
+import type { AddLineComment } from '@/client/diff/diffChunkProps';
 import { DiffViewerHeader } from '@/client/diff/DiffViewerHeader';
-import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import type { WholeFile } from '@/client/diff/fileView';
+import { FileLevelTokensProvider } from '@/client/syntax/FileLevelTokensContext';
+import { isWholeFileHighlightExtension } from '@/client/syntax/languageDetection';
+import { useFileLevelTokens } from '@/client/syntax/useFileLevelTokens';
+import type { CommentThread, FileComment } from '@/client/types';
+import { getViewerForFile } from '@/client/viewers/registry';
+import type { ExpandLines, FileProps } from '@/client/viewers/types';
+import type { DiffChunk, DiffFile } from '@/types/diff';
+import { lineSpan } from '@/utils/lineSpan';
 
-type DiffViewerProps = {
-  file: DiffFile;
-  threads: CommentThread[];
-  showAuthorBadges?: boolean;
-  diffMode: DiffViewMode;
+type DiffViewerProps = FileProps & {
   reviewedFiles: Set<string>;
   isChangedSinceViewed?: boolean;
   onToggleReviewed: (path: string) => void;
@@ -26,42 +20,9 @@ type DiffViewerProps = {
   onToggleCollapsed: (path: string) => void;
   onToggleAllCollapsed: (shouldCollapse: boolean) => void;
   onAddComment: (comment: FileComment) => Promise<void>;
-  onRemoveThread: (threadId: string) => void;
-  onReplyToThread: (threadId: string, body: string) => Promise<void>;
-  onRemoveMessage: (threadId: string, messageId: string) => void;
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>;
-  syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  baseCommitish?: string;
-  targetCommitish?: string;
-  cursor?: CursorPosition | null;
   isFocused?: boolean;
-  fileIndex?: number;
-  mergedChunks: MergedChunk[];
-  expandLines: (
-    file: DiffFile,
-    chunkIndex: number,
-    direction: 'up' | 'down',
-    count?: number,
-  ) => Promise<void>;
-  expandAllBetweenChunks: (
-    file: DiffFile,
-    chunkIndex: number,
-    hiddenLines: number,
-  ) => Promise<void>;
+  expandLines: ExpandLines;
   prefetchFileContent: (file: DiffFile) => Promise<void>;
-  isExpandLoading: boolean;
-  onLineClick?: (
-    fileIndex: number,
-    chunkIndex: number,
-    lineIndex: number,
-    side: 'left' | 'right',
-  ) => void;
-  commentTrigger?: {
-    fileIndex: number;
-    chunkIndex: number;
-    lineIndex: number;
-  } | null;
-  onCommentTriggerHandled?: () => void;
   diffVersion?: number;
   wantsWholeFile?: boolean;
   wholeFile?: WholeFile;
@@ -69,103 +30,21 @@ type DiffViewerProps = {
   onToggleWholeFile?: (path: string) => void;
 };
 
-type LineRange = { start: number; end: number };
-type ChunkRange = LineRange & { index: number };
-type Gap = {
-  type: 'before' | 'between' | 'after';
-  start: number;
-  end: number;
-  nextChunkIndex?: number;
-  prevChunkIndex?: number;
-};
+const startOf = (chunk: DiffChunk, isOld: boolean) => (isOld ? chunk.oldStart : chunk.newStart);
 
-const normalizeCommentRanges = (threads: CommentThread[]): Record<DiffSide, LineRange[]> => {
-  const ranges: Record<DiffSide, LineRange[]> = { old: [], new: [] };
+const lengthOf = (chunk: DiffChunk, isOld: boolean) => (isOld ? chunk.oldLines : chunk.newLines);
 
-  threads.forEach((thread) => {
-    const side = thread.side ?? 'new';
-    const [start, end] = Array.isArray(thread.line)
-      ? [thread.line[0], thread.line[1]]
-      : [thread.line, thread.line];
-
-    if (start <= 0 || end <= 0) return;
-
-    ranges[side].push({
-      start: Math.min(start, end),
-      end: Math.max(start, end),
-    });
+function hasThreadAbove(threads: CommentThread[], file: DiffFile, chunkIndex: number): boolean {
+  const above = file.chunks[chunkIndex - 1];
+  const below = file.chunks[chunkIndex];
+  return threads.some(({ side, line }) => {
+    const isOld = side === 'old';
+    const gapStart = above ? startOf(above, isOld) + lengthOf(above, isOld) : 1;
+    const gapEnd = below ? startOf(below, isOld) - 1 : Infinity;
+    const [first, last] = lineSpan(line);
+    return Math.min(first, last) <= gapEnd && Math.max(first, last) >= gapStart;
   });
-
-  return ranges;
-};
-
-const buildChunkRanges = (file: DiffFile, side: DiffSide): ChunkRange[] =>
-  file.chunks
-    .map((chunk, index) => {
-      const start = side === 'old' ? chunk.oldStart : chunk.newStart;
-      const lines = side === 'old' ? chunk.oldLines : chunk.newLines;
-      if (!start || lines <= 0) return null;
-      return { start, end: start + lines - 1, index };
-    })
-    .filter((range): range is ChunkRange => Boolean(range));
-
-const buildGaps = (ranges: ChunkRange[]): Gap[] => {
-  const gaps: Gap[] = [];
-  const firstRange = ranges[0];
-  if (!firstRange) return gaps;
-
-  if (firstRange.start > 1) {
-    gaps.push({
-      type: 'before',
-      start: 1,
-      end: firstRange.start - 1,
-      nextChunkIndex: firstRange.index,
-    });
-  }
-
-  for (let i = 1; i < ranges.length; i += 1) {
-    const prev = ranges[i - 1];
-    const current = ranges[i];
-    if (!prev || !current) continue;
-    if (current.start > prev.end + 1) {
-      gaps.push({
-        type: 'between',
-        start: prev.end + 1,
-        end: current.start - 1,
-        prevChunkIndex: prev.index,
-        nextChunkIndex: current.index,
-      });
-    }
-  }
-
-  const last = ranges.at(-1);
-  if (!last) return gaps;
-  gaps.push({
-    type: 'after',
-    start: last.end + 1,
-    end: Number.POSITIVE_INFINITY,
-    prevChunkIndex: last.index,
-  });
-
-  return gaps;
-};
-
-const buildMergedChunkIndex = (mergedChunks: MergedChunk[]) => {
-  const mergedByFirstIndex = new Map<number, MergedChunk>();
-  mergedChunks.forEach((chunk) => {
-    const firstIndex = chunk.originalIndices[0];
-    if (firstIndex !== undefined) {
-      mergedByFirstIndex.set(firstIndex, chunk);
-    }
-  });
-  return mergedByFirstIndex;
-};
-
-const getLastChunkIndex = (mergedChunks: MergedChunk[]): number | null => {
-  const lastMerged = mergedChunks.at(-1);
-  const lastIndex = lastMerged?.originalIndices.at(-1);
-  return lastIndex ?? null;
-};
+}
 
 function noteOnWholeFile(
   wholeFile: DiffViewerProps['wholeFile'],
@@ -182,10 +61,6 @@ function noteOnWholeFile(
 }
 
 export const DiffViewer = memo(function DiffViewer({
-  file,
-  threads,
-  showAuthorBadges = false,
-  diffMode,
   reviewedFiles,
   isChangedSinceViewed = false,
   onToggleReviewed,
@@ -193,30 +68,25 @@ export const DiffViewer = memo(function DiffViewer({
   onToggleCollapsed,
   onToggleAllCollapsed,
   onAddComment,
-  onRemoveThread,
-  onReplyToThread,
-  onRemoveMessage,
-  onUpdateMessage,
-  syntaxTheme,
-  baseCommitish,
-  targetCommitish,
-  cursor = null,
   isFocused = false,
-  fileIndex = 0,
-  onLineClick,
-  commentTrigger,
-  onCommentTriggerHandled,
-  mergedChunks,
   expandLines,
-  expandAllBetweenChunks,
   prefetchFileContent,
-  isExpandLoading,
   diffVersion,
   wantsWholeFile = false,
   wholeFile,
   wholeFileUnavailableReason,
   onToggleWholeFile,
+  ...fileProps
 }: DiffViewerProps) {
+  const {
+    file,
+    threads,
+    baseCommitish,
+    targetCommitish,
+    mergedChunks,
+    isExpandLoading,
+    expandAllBetweenChunks,
+  } = fileProps;
   const isCollapsed = collapsedFiles.has(file.path);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
@@ -251,77 +121,29 @@ export const DiffViewer = memo(function DiffViewer({
     }
   }, [isVisible, isCollapsed, canExpandHiddenLines, file, prefetchFileContent]);
 
-  const handleAddComment = useCallback(
-    (line: LineNumber, body: string, codeContent?: string, side?: DiffSide) =>
+  const handleAddComment = useCallback<AddLineComment>(
+    (line, body, codeContent, side) =>
       onAddComment({ file: file.path, line, body, codeContent, side }),
     [file.path, onAddComment],
   );
 
   useEffect(() => {
-    if (
-      isCollapsed ||
-      isExpandLoading ||
-      !canExpandHiddenLines ||
-      isShowingWholeFile ||
-      threads.length === 0
-    ) {
-      return;
+    if (isCollapsed || isExpandLoading || !canExpandHiddenLines || isShowingWholeFile) return;
+
+    for (const { originalIndices, hiddenLinesBefore } of mergedChunks) {
+      const [index] = originalIndices;
+      if (index === undefined || hiddenLinesBefore <= 0) continue;
+      if (hasThreadAbove(threads, file, index)) {
+        void expandAllBetweenChunks(file, index, hiddenLinesBefore);
+      }
     }
-
-    if (file.chunks.length === 0 || mergedChunks.length === 0) {
-      return;
+    const last = mergedChunks.at(-1);
+    const lastIndex = last?.originalIndices.at(-1);
+    if (last && lastIndex !== undefined && last.hiddenLinesAfter > 0) {
+      if (hasThreadAbove(threads, file, lastIndex + 1)) {
+        void expandLines(file, lastIndex, 'down', last.hiddenLinesAfter);
+      }
     }
-
-    const commentRangesBySide = normalizeCommentRanges(threads);
-    const mergedByFirstIndex = buildMergedChunkIndex(mergedChunks);
-    const lastChunkIndex = getLastChunkIndex(mergedChunks);
-    const lastMerged = mergedChunks.at(-1);
-
-    const queued = new Set<string>();
-    const queueExpand = (key: string, action: () => void) => {
-      if (queued.has(key)) return;
-      queued.add(key);
-      action();
-    };
-
-    (['old', 'new'] as const).forEach((side) => {
-      const commentRanges = commentRangesBySide[side];
-      if (commentRanges.length === 0) return;
-
-      const ranges = buildChunkRanges(file, side);
-      const gaps = buildGaps(ranges);
-
-      gaps.forEach((gap) => {
-        const hasComment = commentRanges.some(
-          (range) => range.start <= gap.end && range.end >= gap.start,
-        );
-        if (!hasComment) return;
-
-        if (gap.type === 'after' && lastMerged && lastChunkIndex !== null) {
-          if (lastMerged.hiddenLinesAfter > 0) {
-            queueExpand(`after-${lastChunkIndex}`, () => {
-              void expandLines(file, lastChunkIndex, 'down', lastMerged.hiddenLinesAfter);
-            });
-          }
-          return;
-        }
-
-        const nextChunkIndex = gap.nextChunkIndex;
-        if (nextChunkIndex === undefined) return;
-        const mergedChunk = mergedByFirstIndex.get(nextChunkIndex);
-        if (!mergedChunk || mergedChunk.hiddenLinesBefore <= 0) return;
-
-        if (gap.type === 'before') {
-          queueExpand(`before-${nextChunkIndex}`, () => {
-            void expandLines(file, nextChunkIndex, 'up', mergedChunk.hiddenLinesBefore);
-          });
-        } else if (gap.type === 'between') {
-          queueExpand(`between-${nextChunkIndex}`, () => {
-            void expandAllBetweenChunks(file, nextChunkIndex, mergedChunk.hiddenLinesBefore);
-          });
-        }
-      });
-    });
   }, [
     threads,
     expandAllBetweenChunks,
@@ -342,38 +164,11 @@ export const DiffViewer = memo(function DiffViewer({
     reloadKey: diffVersion,
   });
 
-  const lineNumberWidth = '4em';
-  const ViewerComponent = viewer.Component;
-  const viewerProps: DiffViewerBodyProps = {
-    file,
-    threads,
-    showAuthorBadges,
-    diffMode,
-    syntaxTheme,
-    baseCommitish,
-    targetCommitish,
-    cursor,
-    fileIndex,
-    mergedChunks,
-    isWholeFile: isShowingWholeFile,
-    isExpandLoading,
-    expandHiddenLines: expandLines,
-    expandAllBetweenChunks,
-    onAddComment: handleAddComment,
-    onRemoveThread,
-    onReplyToThread,
-    onRemoveMessage,
-    onUpdateMessage,
-    onLineClick,
-    commentTrigger,
-    onCommentTriggerHandled,
-  };
-
   return (
     <div
       ref={containerRef}
       className="bg-github-bg-primary"
-      style={{ '--line-number-width': lineNumberWidth } as React.CSSProperties}
+      style={{ '--line-number-width': '4em' } as CSSProperties}
     >
       <DiffViewerHeader
         file={file}
@@ -399,7 +194,12 @@ export const DiffViewer = memo(function DiffViewer({
             </div>
           )}
           <div className="isolate overflow-y-auto">
-            <ViewerComponent {...viewerProps} />
+            <viewer.Component
+              {...fileProps}
+              isWholeFile={isShowingWholeFile}
+              expandHiddenLines={expandLines}
+              onAddComment={handleAddComment}
+            />
           </div>
         </FileLevelTokensProvider>
       )}

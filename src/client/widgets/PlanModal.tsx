@@ -1,3 +1,4 @@
+import { lineSpan } from '@/utils/lineSpan';
 import type { CommentThread } from '@/client/types';
 import { FileText } from 'lucide-react';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
@@ -236,7 +237,7 @@ function flashBlock(doc: Document, line: number) {
 }
 
 function threadLine(thread: CommentThread): number {
-  return Array.isArray(thread.line) ? thread.line[0] : thread.line;
+  return lineSpan(thread.line)[0];
 }
 
 function PlanTabs({

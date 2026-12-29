@@ -1,3 +1,4 @@
+import { lineSpan } from '@/utils/lineSpan';
 import type { CommentThread } from '@/client/types';
 import type { DiffFile, DiffLine, DiffSide } from '@/types/diff';
 import type { CursorPosition } from '@/client/keyboard/types';
@@ -50,9 +51,7 @@ export function findCommentPosition(
   const file = files[fileIndex];
   if (!file) return null;
 
-  const targetLineNumber = Array.isArray(commentThread.line)
-    ? commentThread.line[1]
-    : commentThread.line;
+  const targetLineNumber = lineSpan(commentThread.line)[1];
   const targetSide = commentThread.side;
 
   return (

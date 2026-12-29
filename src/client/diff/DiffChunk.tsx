@@ -1,60 +1,17 @@
-import type { CommentThread } from '@/client/types';
-import React, { useState, useMemo, memo } from 'react';
-
-import type {
-  DiffChunk as DiffChunkType,
-  DiffLine,
-  DiffSide,
-  LineNumber,
-  DiffViewMode,
-  LineSelection,
-} from '@/types/diff';
-import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
-import type { CursorPosition } from '@/client/keyboard/index';
-import {
-  threadsOnLine,
-  useLineCommenting,
-  type CommentTrigger,
-} from '@/client/comments/useLineCommenting';
-import { changeRunAt, wordDiffOf } from '@/client/diff/sideBySideLines';
-import type { DiffSegment } from '@/client/diff/wordLevelDiff';
+import { Fragment, memo, useMemo, useState } from 'react';
 
 import { CommentForm } from '@/client/comments/CommentForm';
 import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
+import { threadsOnLine, useLineCommenting } from '@/client/comments/useLineCommenting';
+import type { ChunkProps } from '@/client/diff/diffChunkProps';
 import { DiffLineRow } from '@/client/diff/DiffLineRow';
-import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
 import { SideBySideDiffChunk } from '@/client/diff/SideBySideDiffChunk';
+import { changeRunAt, wordDiffOf } from '@/client/diff/sideBySideLines';
+import type { DiffSegment } from '@/client/diff/wordLevelDiff';
+import type { DiffLine, DiffViewMode, LineSelection } from '@/types/diff';
 
-type DiffChunkProps = {
-  chunk: DiffChunkType;
-  chunkIndex: number;
-  threads: CommentThread[];
-  showAuthorBadges?: boolean;
-  onAddComment: (
-    line: LineNumber,
-    body: string,
-    codeContent?: string,
-    side?: DiffSide,
-  ) => Promise<void>;
-  onRemoveThread: (threadId: string) => void;
-  onReplyToThread: (threadId: string, body: string) => Promise<void>;
-  onRemoveMessage: (threadId: string, messageId: string) => void;
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>;
-  mode?: DiffViewMode;
-  syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  cursor?: CursorPosition | null;
-  fileIndex?: number;
-  onLineClick?: (
-    fileIndex: number,
-    chunkIndex: number,
-    lineIndex: number,
-    side: 'left' | 'right',
-  ) => void;
-  commentTrigger?: CommentTrigger | null;
-  onCommentTriggerHandled?: () => void;
-  filename?: string;
-  isWholeFile?: boolean;
-};
+type DiffChunkProps = ChunkProps & { mode?: DiffViewMode; isWholeFile?: boolean };
 
 const placeOf = (line: DiffLine): LineSelection | null => {
   const lineNumber = line.newLineNumber || line.oldLineNumber;
@@ -90,22 +47,18 @@ function UnifiedDiffChunk({
   chunk,
   chunkIndex,
   threads,
-  showAuthorBadges = false,
   onAddComment,
-  onRemoveThread,
-  onReplyToThread,
-  onRemoveMessage,
-  onUpdateMessage,
   mode,
-  syntaxTheme,
-  cursor = null,
+  cursor,
   fileIndex = 0,
   onLineClick,
   commentTrigger,
   onCommentTriggerHandled,
   filename,
   isWholeFile = false,
+  ...threadProps
 }: DiffChunkProps) {
+  const { syntaxTheme } = threadProps;
   const {
     dragRange,
     commentRange,
@@ -123,92 +76,61 @@ function UnifiedDiffChunk({
     placeOf,
   });
   const [hoveredLine, setHoveredLine] = useState<number | null>(null);
+  const wordDiffs = useMemo(() => wordDiffsByLine(chunk.lines), [chunk.lines]);
+  const columnCount = isWholeFile ? 2 : 3;
 
-  const getSelectedLineStyle = (lineNumber: number | undefined, side: DiffSide): string => {
-    if (!lineNumber) {
-      return '';
-    }
-
+  const selectionClass = (place: LineSelection | null): string => {
+    if (!place) return '';
+    const { side, lineNumber } = place;
     if (dragRange && lineNumber >= dragRange.start && lineNumber <= dragRange.end) {
       const first = lineNumber === dragRange.start ? ' drag-selected-first' : '';
       const last = lineNumber === dragRange.end ? ' drag-selected-last' : '';
       return `drag-selected${first}${last}`;
     }
-
-    if (
+    const isCommented =
       commentRange?.side === side &&
       lineNumber >= commentRange.start &&
-      lineNumber <= commentRange.end
-    ) {
-      return 'comment-selected';
-    }
-
-    return '';
+      lineNumber <= commentRange.end;
+    return isCommented ? 'comment-selected' : '';
   };
-
-  const wordLevelDiffMap = useMemo(() => wordDiffsByLine(chunk.lines), [chunk.lines]);
-
-  const columnCount = isWholeFile ? 2 : 3;
 
   return (
     <div className="bg-github-bg-primary">
       <table className="w-full table-fixed border-collapse font-mono text-sm leading-5">
         <tbody>
           {chunk.lines.map((line, index) => {
-            const currentLineNumber = line.newLineNumber || line.oldLineNumber || 0;
-            const currentLineSide: DiffSide = line.type === 'delete' ? 'old' : 'new';
-            const commentLineNumber =
-              line.type === 'delete' ? line.oldLineNumber : line.newLineNumber;
-            const commentSide: DiffSide = line.type === 'delete' ? 'old' : 'new';
-            const lineThreads = commentLineNumber
-              ? threadsOnLine(threads, commentLineNumber, commentSide)
-              : [];
-            const baseLineId = `file-${fileIndex}-chunk-${chunkIndex}-line-${index}`;
+            const place = placeOf(line);
+            const lineThreads = place ? threadsOnLine(threads, place.lineNumber, place.side) : [];
+            const lineId = `file-${fileIndex}-chunk-${chunkIndex}-line-${index}`;
             const isSplitWholeFile = isWholeFile && mode === 'split';
-            const lineId = isSplitWholeFile ? `${baseLineId}-right` : baseLineId;
-            const isCurrentLine =
-              cursor && cursor.chunkIndex === chunkIndex && cursor.lineIndex === index;
-            const selection = commentLineNumber
-              ? { side: commentSide, lineNumber: commentLineNumber }
-              : null;
 
             return (
-              <React.Fragment key={index}>
+              <Fragment key={index}>
                 <DiffLineRow
                   line={line}
-                  index={index}
-                  lineId={lineId}
-                  isCurrentLine={isCurrentLine || false}
-                  hoveredLineIndex={hoveredLine}
-                  selectedLineStyle={getSelectedLineStyle(
-                    line.newLineNumber || line.oldLineNumber,
-                    line.type === 'delete' ? 'old' : 'new',
-                  )}
-                  onMouseEnter={() => {
-                    setHoveredLine(index);
-                  }}
+                  lineId={isSplitWholeFile ? `${lineId}-right` : lineId}
+                  leftAnchorId={isSplitWholeFile ? `${lineId}-left` : undefined}
+                  isCurrentLine={cursor?.chunkIndex === chunkIndex && cursor.lineIndex === index}
+                  isHovered={hoveredLine === index && place !== null}
+                  selectionClass={selectionClass(place)}
+                  onMouseEnter={() => setHoveredLine(index)}
                   onMouseLeave={() => setHoveredLine(null)}
-                  onMouseMove={() => {
-                    if (currentLineNumber) dragTo(currentLineNumber);
-                  }}
-                  onCommentButtonMouseDown={(e) => handleCommentButtonMouseDown(e, selection)}
-                  syntaxTheme={syntaxTheme}
-                  filename={filename}
-                  diffSegments={wordLevelDiffMap.get(index)}
-                  isWholeFile={isWholeFile}
-                  anchorIds={isSplitWholeFile ? [`${baseLineId}-left`] : undefined}
-                  onClick={(e) => {
-                    const side = line.type === 'delete' ? 'left' : 'right';
-                    if (e.shiftKey) {
-                      e.preventDefault();
-                    }
-                    if (selection && e.shiftKey) {
-                      openRangeComment(selection);
+                  onMouseMove={() => place && dragTo(place.lineNumber)}
+                  onCommentButtonMouseDown={(event) => handleCommentButtonMouseDown(event, place)}
+                  onClick={(event) => {
+                    if (event.shiftKey) event.preventDefault();
+                    if (place && event.shiftKey) {
+                      openRangeComment(place);
                       return;
                     }
-                    if (selection) setSelectionAnchor(selection);
+                    if (place) setSelectionAnchor(place);
+                    const side = line.type === 'delete' ? 'left' : 'right';
                     onLineClick?.(fileIndex, chunkIndex, index, side);
                   }}
+                  syntaxTheme={syntaxTheme}
+                  filename={filename}
+                  diffSegments={wordDiffs.get(index)}
+                  isWholeFile={isWholeFile}
                 />
 
                 {lineThreads.map((thread) => (
@@ -216,34 +138,23 @@ function UnifiedDiffChunk({
                     <td colSpan={columnCount} className="p-0 border-t border-github-border">
                       <div className="flex justify-center">
                         <div className="w-full m-2 mx-4">
-                          <CommentThreadCard
-                            thread={thread}
-                            showAuthorBadges={showAuthorBadges}
-                            onRemoveThread={onRemoveThread}
-                            onReplyToThread={onReplyToThread}
-                            onRemoveMessage={onRemoveMessage}
-                            onUpdateMessage={onUpdateMessage}
-                            syntaxTheme={syntaxTheme}
-                          />
+                          <CommentThreadCard thread={thread} {...threadProps} />
                         </div>
                       </div>
                     </td>
                   </tr>
                 ))}
 
-                {commentRange?.side === currentLineSide &&
-                  commentRange.end === currentLineNumber && (
+                {place &&
+                  commentRange?.side === place.side &&
+                  commentRange.end === place.lineNumber && (
                     <tr className="bg-[var(--bg-secondary)]">
                       <td colSpan={columnCount} className="p-0">
-                        <div className="flex justify-center">
-                          <div className="w-full">
-                            <CommentForm {...formProps} syntaxTheme={syntaxTheme} />
-                          </div>
-                        </div>
+                        <CommentForm {...formProps} syntaxTheme={syntaxTheme} />
                       </td>
                     </tr>
                   )}
-              </React.Fragment>
+              </Fragment>
             );
           })}
         </tbody>

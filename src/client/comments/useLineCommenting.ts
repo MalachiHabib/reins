@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useState, type MouseEvent } from 'r
 
 import type { DiffLine, DiffSide, LineNumber, LineSelection } from '@/types/diff';
 import { LookContext } from '@/client/looks/LookContext';
+import { lineSpan } from '@/utils/lineSpan';
 
 export type CommentTrigger = {
   fileIndex: number;
@@ -25,10 +26,9 @@ type Options = {
 };
 
 export function threadsOnLine(threads: CommentThread[], lineNumber: number, side: DiffSide) {
-  return threads.filter((thread) => {
-    const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
-    return line === lineNumber && (!thread.side || thread.side === side);
-  });
+  return threads.filter(
+    (thread) => lineSpan(thread.line)[1] === lineNumber && (!thread.side || thread.side === side),
+  );
 }
 
 const rangeOf = (a: number, b: number): LineNumber =>
@@ -108,38 +108,20 @@ export function useLineCommenting({
     };
   }, [drag, toggleComment]);
 
-  const commentRange = commentingLine && {
-    side: commentingLine.side,
-    start: Array.isArray(commentingLine.lineNumber)
-      ? commentingLine.lineNumber[0]
-      : commentingLine.lineNumber,
-    end: Array.isArray(commentingLine.lineNumber)
-      ? commentingLine.lineNumber[1]
-      : commentingLine.lineNumber,
-  };
+  const [start, end] = lineSpan(commentingLine?.lineNumber ?? 0);
+  const commentRange = commentingLine && { side: commentingLine.side, start, end };
 
-  const getSelectedCode = () => {
-    if (!commentRange) return '';
-    const { side, start, end } = commentRange;
-    const numberOf = (line: DiffLine) => (side === 'old' ? line.oldLineNumber : line.newLineNumber);
-    if (start === end) return lines.find((line) => numberOf(line) === start)?.content ?? '';
-    return lines
-      .filter((line) => {
-        const lineNumber = numberOf(line);
-        return lineNumber !== undefined && lineNumber >= start && lineNumber <= end;
-      })
-      .map((line) => line.content ?? '')
-      .join('\n');
+  const isSelected = (line: DiffLine) => {
+    const lineNumber = commentRange?.side === 'old' ? line.oldLineNumber : line.newLineNumber;
+    return lineNumber !== undefined && lineNumber >= start && lineNumber <= end;
   };
-  const selectedCode = getSelectedCode();
+  const selectedLines = commentRange ? lines.filter(isSelected) : [];
+  const selectedCode = selectedLines.map((line) => line.content).join('\n');
 
   const openLook = useContext(LookContext);
   const handleLook =
     openLook && filename && commentRange?.side === 'new'
-      ? (question: string) => {
-          const { start, end } = commentRange;
-          openLook({ file: filename, start, end }, question);
-        }
+      ? (question: string) => openLook({ file: filename, start, end }, question)
       : undefined;
 
   return {
