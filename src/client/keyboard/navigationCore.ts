@@ -1,18 +1,13 @@
 import type { DiffFile } from '@/types/diff';
-import { getElementId } from '@/client/keyboard/domHelpers';
 import { fixSide } from '@/client/keyboard/lineHelpers';
+import type { CursorPosition } from '@/client/keyboard/types';
 
-import type {
-  CursorPosition,
-  NavigationDirection,
-  NavigationFilter,
-  NavigationResult,
-  ViewMode,
-} from '@/client/keyboard/types';
-
-export function getStartPosition(cursor: CursorPosition | null): CursorPosition {
-  return cursor ?? { fileIndex: 0, chunkIndex: 0, lineIndex: -1, side: 'right' };
-}
+export const BEFORE_FIRST_LINE: CursorPosition = {
+  fileIndex: 0,
+  chunkIndex: 0,
+  lineIndex: -1,
+  side: 'right',
+};
 
 function isSameLine(current: CursorPosition, start: CursorPosition): boolean {
   return (
@@ -78,10 +73,9 @@ function previousLine(pos: CursorPosition, files: DiffFile[]): CursorPosition | 
 
 type Search = {
   start: CursorPosition;
-  direction: NavigationDirection;
-  filter: NavigationFilter;
+  direction: 'next' | 'prev';
+  filter: (position: CursorPosition) => boolean;
   files: DiffFile[];
-  viewMode: ViewMode;
 };
 
 export function findNextMatchingPosition({
@@ -89,25 +83,14 @@ export function findNextMatchingPosition({
   direction,
   filter,
   files,
-  viewMode,
-}: Search): NavigationResult {
+}: Search): CursorPosition | null {
   const step = direction === 'next' ? nextLine : previousLine;
   let first: CursorPosition | null = null;
 
   for (let current = step(start, files); current; current = step(current, files)) {
-    if (first && (isSameLine(current, start) || isSameLine(current, first))) {
-      break;
-    }
+    if (first && (isSameLine(current, start) || isSameLine(current, first))) return null;
     first ??= current;
-
-    if (filter(current, files)) {
-      const fixed = fixSide(current, files);
-      return {
-        position: fixed,
-        scrollTarget: getElementId(fixed, viewMode),
-      };
-    }
+    if (filter(current)) return fixSide(current, files);
   }
-
-  return { position: null, scrollTarget: null };
+  return null;
 }
