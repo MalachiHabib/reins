@@ -6,85 +6,25 @@ function escapeRegex(value: string): string {
   return value.replaceAll(/[|\\{}()[\]^$+?.]/g, '\\$&');
 }
 
-function normalizePatterns(patterns: string[]): string[] {
-  const uniquePatterns = new Set<string>();
+const normalizePatterns = (patterns: string[]): string[] => [
+  ...new Set(
+    patterns
+      .map((pattern) => pattern.trim())
+      .filter(Boolean)
+      .map(normalizePath),
+  ),
+];
 
-  patterns.forEach((pattern) => {
-    const trimmedPattern = pattern.trim();
-    if (trimmedPattern) {
-      uniquePatterns.add(normalizePath(trimmedPattern));
-    }
-  });
+const splitPathSegments = (value: string): string[] =>
+  normalizePath(value).split('/').filter(Boolean);
 
-  return [...uniquePatterns];
-}
+const segmentPattern = (segment: string): string =>
+  escapeRegex(segment)
+    .replaceAll(String.raw`\?`, '[^/]')
+    .replaceAll('*', '[^/]*');
 
-function splitPathSegments(value: string): string[] {
-  return normalizePath(value)
-    .split('/')
-    .filter((segment) => segment.length > 0);
-}
-
-function matchesSegment(pathSegment: string, patternSegment: string): boolean {
-  let regexSource = '^';
-
-  for (const character of patternSegment) {
-    if (character === '*') {
-      regexSource += '.*';
-      continue;
-    }
-
-    if (character === '?') {
-      regexSource += '.';
-      continue;
-    }
-
-    regexSource += escapeRegex(character);
-  }
-
-  regexSource += '$';
-
-  return new RegExp(regexSource).test(pathSegment);
-}
-
-function matchesPathSegments(
-  pathSegments: string[],
-  patternSegments: string[],
-  pathIndex = 0,
-  patternIndex = 0,
-): boolean {
-  if (patternIndex >= patternSegments.length) {
-    return pathIndex >= pathSegments.length;
-  }
-
-  const currentPattern = patternSegments[patternIndex];
-  if (!currentPattern) {
-    return pathIndex >= pathSegments.length;
-  }
-
-  if (currentPattern === '**') {
-    const nextPatternIndex = patternIndex + 1;
-
-    if (nextPatternIndex >= patternSegments.length) {
-      return true;
-    }
-
-    for (let nextPathIndex = pathIndex; nextPathIndex <= pathSegments.length; nextPathIndex += 1) {
-      if (matchesPathSegments(pathSegments, patternSegments, nextPathIndex, nextPatternIndex)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  const currentPathSegment = pathSegments[pathIndex];
-  if (!currentPathSegment || !matchesSegment(currentPathSegment, currentPattern)) {
-    return false;
-  }
-
-  return matchesPathSegments(pathSegments, patternSegments, pathIndex + 1, patternIndex + 1);
-}
+const matchesWhole = (text: string, pattern: string): boolean =>
+  new RegExp(`^${pattern}$`).test(text);
 
 export function normalizeAutoViewedPatterns(value: unknown): string[] {
   if (!Array.isArray(value)) {
@@ -106,21 +46,17 @@ export function formatAutoViewedPatterns(patterns: string[]): string {
 
 export function matchesAutoViewedPattern(filePath: string, pattern: string): boolean {
   const normalizedPattern = normalizePath(pattern.trim());
-  if (!normalizedPattern) {
-    return false;
-  }
+  if (!normalizedPattern) return false;
 
-  const normalizedFilePath = normalizePath(filePath);
-
+  const pathSegments = splitPathSegments(filePath);
   if (!normalizedPattern.includes('/')) {
-    const fileName = normalizedFilePath.split('/').pop() ?? normalizedFilePath;
-    return matchesSegment(fileName, normalizedPattern);
+    return matchesWhole(pathSegments.at(-1) ?? '', segmentPattern(normalizedPattern));
   }
 
-  return matchesPathSegments(
-    splitPathSegments(normalizedFilePath),
-    splitPathSegments(normalizedPattern),
-  );
+  const wholePath = splitPathSegments(normalizedPattern)
+    .map((segment) => (segment === '**' ? '(?:/[^/]+)*' : `/${segmentPattern(segment)}`))
+    .join('');
+  return matchesWhole(`/${pathSegments.join('/')}`, wholePath);
 }
 
 export function matchesAutoViewedPatterns(filePath: string, patterns: string[]): boolean {
