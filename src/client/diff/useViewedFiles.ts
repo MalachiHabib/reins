@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 
-import type { ViewedFileRecord, DiffFile, ViewedHashIndexEntry } from '@/types/diff';
+import type { ViewedFileRecord, DiffFile } from '@/types/diff';
 import { getDiffSelectionKey } from '@/utils/diffSelection';
 import {
   type DiffContext,
@@ -9,15 +9,6 @@ import {
 } from '@/client/diff/StorageService';
 import { matchesAutoViewedPatterns } from '@/client/diff/autoViewedPatterns';
 import { generateDiffHash, getDiffContentForHashing } from '@/client/diff/diffUtils';
-
-type UseViewedFilesReturn = {
-  viewedFiles: Set<string>;
-  changedSinceViewedFiles: Set<string>;
-  hasLoadedInitialViewedFiles: boolean;
-  toggleFileViewed: (filePath: string, diffFile: DiffFile) => Promise<void>;
-  setFilesViewed: (diffFiles: DiffFile[], viewed: boolean) => Promise<void>;
-  clearViewedFiles: () => void;
-};
 
 const hashDiffFile = (file: DiffFile) => generateDiffHash(getDiffContentForHashing(file));
 
@@ -85,7 +76,7 @@ export function useViewedFiles({
   baseMode,
   initialFiles = [],
   autoViewedPatterns = [],
-}: UseViewedFilesOptions): UseViewedFilesReturn {
+}: UseViewedFilesOptions) {
   const [viewedFileRecords, setViewedFileRecords] = useState<ViewedFileRecord[]>([]);
   const [loadedViewedFilesKey, setLoadedViewedFilesKey] = useState<string | null>(null);
   const [changedSinceViewedFiles, setChangedSinceViewedFiles] = useState<Set<string>>(new Set());
@@ -137,14 +128,13 @@ export function useViewedFiles({
   }, [baseCommitish, targetCommitish, currentCommitHash, repositoryId, viewedFilesKey, baseMode]);
 
   const saveViewedFiles = useCallback(
-    (newRecords: ViewedFileRecord[]) => {
+    (records: ViewedFileRecord[]) => {
       if (!baseCommitish || !targetCommitish) return;
-
       storageService.saveViewedFiles(
         { baseCommitish, targetCommitish, currentCommitHash, repositoryId, baseMode },
-        newRecords,
+        records,
       );
-      setViewedFileRecords(newRecords);
+      setViewedFileRecords(records);
     },
     [baseCommitish, targetCommitish, currentCommitHash, repositoryId, baseMode],
   );
@@ -154,89 +144,42 @@ export function useViewedFiles({
     [viewedFileRecords],
   );
 
-  const getViewedFileRecord = useCallback(
-    (filePath: string): ViewedFileRecord | undefined =>
-      viewedFileRecords.find((record) => record.filePath === filePath),
-    [viewedFileRecords],
+  const setFilesViewed = useCallback(
+    async (files: DiffFile[], isViewed: boolean): Promise<void> => {
+      if (isViewed) {
+        const viewedAt = new Date().toISOString();
+        const added: ViewedFileRecord[] = await Promise.all(
+          files
+            .filter((file) => !viewedFiles.has(file.path))
+            .map(async (file) => ({
+              filePath: file.path,
+              viewedAt,
+              diffContentHash: await hashDiffFile(file),
+            })),
+        );
+        if (added.length === 0) return;
+        saveViewedFiles([...viewedFileRecords, ...added]);
+        storageService.recordViewedHashes(
+          repositoryId,
+          added.map((record) => ({ ...record, hashVersion: VIEWED_HASH_VERSION })),
+        );
+        return;
+      }
+      const paths = new Set(files.map((file) => file.path));
+      const removed = viewedFileRecords.filter((record) => paths.has(record.filePath));
+      if (removed.length === 0) return;
+      saveViewedFiles(viewedFileRecords.filter((record) => !paths.has(record.filePath)));
+      storageService.removeViewedHashes(
+        repositoryId,
+        removed.map(({ filePath, diffContentHash }) => ({ filePath, diffContentHash })),
+      );
+    },
+    [viewedFileRecords, viewedFiles, saveViewedFiles, repositoryId],
   );
 
   const toggleFileViewed = useCallback(
-    async (filePath: string, diffFile: DiffFile): Promise<void> => {
-      const existingRecord = getViewedFileRecord(filePath);
-
-      if (existingRecord) {
-        const newRecords = viewedFileRecords.filter((r) => r.filePath !== filePath);
-        saveViewedFiles(newRecords);
-        storageService.removeViewedHashes(repositoryId, [
-          { filePath, diffContentHash: existingRecord.diffContentHash },
-        ]);
-      } else {
-        const hash = await hashDiffFile(diffFile);
-        const viewedAt = new Date().toISOString();
-        const newRecord: ViewedFileRecord = {
-          filePath,
-          viewedAt,
-          diffContentHash: hash,
-        };
-
-        const newRecords = [...viewedFileRecords, newRecord];
-        saveViewedFiles(newRecords);
-
-        const indexEntry: ViewedHashIndexEntry = {
-          filePath,
-          diffContentHash: hash,
-          hashVersion: VIEWED_HASH_VERSION,
-          viewedAt,
-        };
-        storageService.recordViewedHashes(repositoryId, [indexEntry]);
-      }
-    },
-    [viewedFileRecords, getViewedFileRecord, saveViewedFiles, repositoryId],
-  );
-
-  const setFilesViewed = useCallback(
-    async (diffFiles: DiffFile[], viewed: boolean): Promise<void> => {
-      if (viewed) {
-        const filesToAdd = diffFiles.filter((file) => !getViewedFileRecord(file.path));
-        if (filesToAdd.length === 0) return;
-
-        const viewedAt = new Date().toISOString();
-        const addedRecords: ViewedFileRecord[] = await Promise.all(
-          filesToAdd.map(async (file) => ({
-            filePath: file.path,
-            viewedAt,
-            diffContentHash: await hashDiffFile(file),
-          })),
-        );
-
-        saveViewedFiles([...viewedFileRecords, ...addedRecords]);
-        storageService.recordViewedHashes(
-          repositoryId,
-          addedRecords.map((record) => ({
-            filePath: record.filePath,
-            diffContentHash: record.diffContentHash,
-            hashVersion: VIEWED_HASH_VERSION,
-            viewedAt: record.viewedAt,
-          })),
-        );
-      } else {
-        const pathsToRemove = new Set(diffFiles.map((file) => file.path));
-        const removedRecords = viewedFileRecords.filter((record) =>
-          pathsToRemove.has(record.filePath),
-        );
-        if (removedRecords.length === 0) return;
-
-        saveViewedFiles(viewedFileRecords.filter((record) => !pathsToRemove.has(record.filePath)));
-        storageService.removeViewedHashes(
-          repositoryId,
-          removedRecords.map((record) => ({
-            filePath: record.filePath,
-            diffContentHash: record.diffContentHash,
-          })),
-        );
-      }
-    },
-    [viewedFileRecords, getViewedFileRecord, saveViewedFiles, repositoryId],
+    (filePath: string, file: DiffFile) => setFilesViewed([file], !viewedFiles.has(filePath)),
+    [setFilesViewed, viewedFiles],
   );
 
   const clearViewedFiles = useCallback(() => {

@@ -13,6 +13,11 @@ type UseCollapsedFilesOptions = {
   scrollFileIntoDiffContainer: (path: string) => void;
 };
 
+function withFiles(collapsed: Set<string>, paths: string[], isCollapsed: boolean): Set<string> {
+  if (isCollapsed) return new Set([...collapsed, ...paths]);
+  return new Set([...collapsed].filter((path) => !paths.includes(path)));
+}
+
 export function useCollapsedFiles({
   diffData,
   resolvedSelectionKey,
@@ -48,17 +53,9 @@ export function useCollapsedFiles({
       const shouldScrollToHeader = !wasViewed && isFileScrolledPastContainerTop(filePath);
       await toggleFileViewed(filePath, file);
 
-      setCollapsedFiles((prev) => {
-        const newSet = new Set(prev);
-        if (wasViewed) newSet.delete(filePath);
-        else newSet.add(filePath);
-        return newSet;
-      });
-
+      setCollapsedFiles((prev) => withFiles(prev, [filePath], !wasViewed));
       if (shouldScrollToHeader) {
-        setTimeout(() => {
-          scrollFileIntoDiffContainer(filePath);
-        }, 100);
+        setTimeout(() => scrollFileIntoDiffContainer(filePath), 100);
       }
     },
     [
@@ -79,42 +76,22 @@ export function useCollapsedFiles({
 
       await setFilesViewed(folderFiles, reviewed);
 
-      setCollapsedFiles((prev) => {
-        const newSet = new Set(prev);
-        folderFiles.forEach((file) => {
-          if (reviewed) {
-            newSet.add(file.path);
-          } else {
-            newSet.delete(file.path);
-          }
-        });
-        return newSet;
-      });
+      const paths = folderFiles.map((file) => file.path);
+      setCollapsedFiles((prev) => withFiles(prev, paths, reviewed));
     },
     [diffData, setFilesViewed],
   );
 
-  const toggleFileCollapsed = useCallback((filePath: string) => {
-    setCollapsedFiles((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(filePath)) {
-        newSet.delete(filePath);
-      } else {
-        newSet.add(filePath);
-      }
-      return newSet;
-    });
-  }, []);
+  const toggleFileCollapsed = useCallback(
+    (filePath: string) =>
+      setCollapsedFiles((prev) => withFiles(prev, [filePath], !prev.has(filePath))),
+    [],
+  );
 
   const toggleAllFilesCollapsed = useCallback(
     (shouldCollapse: boolean) => {
-      if (!diffData) return;
-
-      if (shouldCollapse) {
-        setCollapsedFiles(new Set(diffData.files.map((f) => f.path)));
-      } else {
-        setCollapsedFiles(new Set());
-      }
+      const all = diffData?.files.map((file) => file.path);
+      if (all) setCollapsedFiles(new Set(shouldCollapse ? all : []));
     },
     [diffData],
   );
