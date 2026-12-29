@@ -1,165 +1,105 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { normalizeAutoViewedPatterns } from '@/client/diff/autoViewedPatterns';
 import {
   type AppearanceSettings,
   DEFAULT_APPEARANCE_SETTINGS,
 } from '@/client/settings/appearanceSettings';
 import {
+  APPEARANCE_STORAGE_KEY,
+  applyResolvedTheme,
+  resolveThemePreference,
+  type ResolvedTheme,
+} from '@/client/settings/appearanceTheme';
+import {
   hasUnsavedClientSetting,
   saveClientSettings,
   useFirstClientSettings,
 } from '@/client/settings/userSettings';
-import { normalizeAutoViewedPatterns } from '@/client/diff/autoViewedPatterns';
-import {
-  APPEARANCE_STORAGE_KEY,
-  applyResolvedTheme,
-  resolveThemePreference,
-  type ColorVisionMode,
-  type Palette,
-  type ResolvedTheme,
-} from '@/client/settings/appearanceTheme';
 import { getDefaultSyntaxTheme, isSyntaxThemeForResolvedTheme } from '@/client/syntax/themeLoader';
 
 const APPEARANCE_SETTINGS_KEY = 'appearance';
 
-const normalizeStoredSettings = (raw: unknown): AppearanceSettings | null => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return null;
-  }
-
-  const parsed = raw as Partial<AppearanceSettings> & {
-    autoViewedPatterns?: unknown;
-  };
-
+function normalizeStoredSettings(raw: unknown): AppearanceSettings | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const stored = raw as Partial<AppearanceSettings>;
   return {
     ...DEFAULT_APPEARANCE_SETTINGS,
-    ...parsed,
-    autoViewedPatterns: normalizeAutoViewedPatterns(parsed.autoViewedPatterns),
+    ...stored,
+    autoViewedPatterns: normalizeAutoViewedPatterns(stored.autoViewedPatterns),
   };
-};
+}
 
-const cacheSettings = (settings: AppearanceSettings) => {
+function readCachedSettings(): AppearanceSettings | null {
+  try {
+    return normalizeStoredSettings(
+      JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? 'null'),
+    );
+  } catch (error) {
+    console.warn('Failed to load appearance settings from localStorage:', error);
+    return null;
+  }
+}
+
+function cacheSettings(settings: AppearanceSettings) {
   try {
     localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(settings));
   } catch (error) {
     console.warn('Failed to save appearance settings to localStorage:', error);
   }
-};
+}
 
-type UseAppearanceSettingsReturn = {
-  settings: AppearanceSettings;
-  updateSettings: (newSettings: AppearanceSettings) => void;
-  applyRemoteSettings: (appearance: unknown) => void;
-};
+export function useAppearanceSettings() {
+  const [settings, setSettings] = useState(
+    () => readCachedSettings() ?? DEFAULT_APPEARANCE_SETTINGS,
+  );
 
-export function useAppearanceSettings(): UseAppearanceSettingsReturn {
-  const [settings, setSettings] = useState<AppearanceSettings>(() => {
-    try {
-      const stored = localStorage.getItem(APPEARANCE_STORAGE_KEY);
-      if (stored) {
-        const normalized = normalizeStoredSettings(JSON.parse(stored));
-        if (normalized) {
-          return normalized;
-        }
-      }
-    } catch (error) {
-      console.warn('Failed to load appearance settings from localStorage:', error);
-    }
-    return DEFAULT_APPEARANCE_SETTINGS;
-  });
+  const adoptSettings = useCallback((next: AppearanceSettings) => {
+    setSettings(next);
+    cacheSettings(next);
+  }, []);
 
   useFirstClientSettings((client) => {
     const remote = normalizeStoredSettings(client[APPEARANCE_SETTINGS_KEY]);
-    if (remote) {
-      setSettings(remote);
-      cacheSettings(remote);
-      return;
-    }
-
-    let hasLocalSettings = false;
-    try {
-      hasLocalSettings = localStorage.getItem(APPEARANCE_STORAGE_KEY) !== null;
-    } catch {}
-    if (hasLocalSettings) {
-      saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: settings });
-    }
+    if (remote) adoptSettings(remote);
+    else if (readCachedSettings()) saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: settings });
   });
 
-  const applyTheme = useCallback(
-    (theme: 'light' | 'dark', colorVision: ColorVisionMode, palette: Palette) => {
-      applyResolvedTheme(theme, colorVision, palette);
-    },
-    [],
-  );
-
-  const saveSettings = useCallback((newSettings: AppearanceSettings) => {
-    cacheSettings(newSettings);
-    saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: newSettings });
-  }, []);
-
-  const getSettingsForResolvedTheme = useCallback(
-    (currentSettings: AppearanceSettings, resolvedTheme: ResolvedTheme) => {
-      if (isSyntaxThemeForResolvedTheme(currentSettings.syntaxTheme, resolvedTheme)) {
-        return currentSettings;
-      }
-
-      return {
-        ...currentSettings,
-        syntaxTheme: getDefaultSyntaxTheme(resolvedTheme, currentSettings.palette),
-      };
-    },
-    [],
-  );
-
   useEffect(() => {
+    const { fontSize, fontFamily, theme, colorVision, palette, syntaxTheme } = settings;
     const root = document.documentElement;
+    root.style.setProperty('--app-font-size', `${fontSize}px`);
+    root.style.setProperty('--app-font-family', fontFamily);
 
-    root.style.setProperty('--app-font-size', `${settings.fontSize}px`);
-
-    root.style.setProperty('--app-font-family', settings.fontFamily);
-
-    const colorVision = settings.colorVision ?? 'normal';
-    const applyResolvedAppearance = (resolvedTheme: ResolvedTheme) => {
-      applyTheme(resolvedTheme, colorVision, settings.palette);
-
-      const nextSettings = getSettingsForResolvedTheme(settings, resolvedTheme);
-      if (nextSettings !== settings) {
-        setSettings(nextSettings);
-        cacheSettings(nextSettings);
-      }
+    const apply = (resolvedTheme: ResolvedTheme) => {
+      applyResolvedTheme(resolvedTheme, colorVision, palette);
+      if (isSyntaxThemeForResolvedTheme(syntaxTheme, resolvedTheme)) return;
+      adoptSettings({ ...settings, syntaxTheme: getDefaultSyntaxTheme(resolvedTheme, palette) });
     };
 
-    if (settings.theme === 'auto') {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      applyResolvedAppearance(
-        resolveThemePreference('auto', mediaQuery.matches ? 'dark' : 'light'),
-      );
-
-      const handleChange = (e: MediaQueryListEvent) => {
-        applyResolvedAppearance(resolveThemePreference('auto', e.matches ? 'dark' : 'light'));
-      };
-
-      mediaQuery.addEventListener('change', handleChange);
-      return () => mediaQuery.removeEventListener('change', handleChange);
-    }
-    applyResolvedAppearance(settings.theme);
-    return undefined;
-  }, [settings, applyTheme, getSettingsForResolvedTheme]);
+    apply(resolveThemePreference(theme));
+    if (theme !== 'auto') return undefined;
+    const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (event: MediaQueryListEvent) => apply(event.matches ? 'dark' : 'light');
+    darkQuery.addEventListener('change', handleChange);
+    return () => darkQuery.removeEventListener('change', handleChange);
+  }, [settings, adoptSettings]);
 
   const updateSettings = useCallback(
-    (newSettings: AppearanceSettings) => {
-      setSettings(newSettings);
-      saveSettings(newSettings);
+    (next: AppearanceSettings) => {
+      adoptSettings(next);
+      saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: next });
     },
-    [saveSettings],
+    [adoptSettings],
   );
 
-  const applyRemoteSettings = useCallback((appearance: unknown) => {
-    const remote = normalizeStoredSettings(appearance);
-    if (!remote || hasUnsavedClientSetting(APPEARANCE_SETTINGS_KEY)) return;
-    setSettings(remote);
-    cacheSettings(remote);
-  }, []);
+  const applyRemoteSettings = useCallback(
+    (appearance: unknown) => {
+      const remote = normalizeStoredSettings(appearance);
+      if (remote && !hasUnsavedClientSetting(APPEARANCE_SETTINGS_KEY)) adoptSettings(remote);
+    },
+    [adoptSettings],
+  );
 
   return useMemo(
     () => ({ settings, updateSettings, applyRemoteSettings }),
