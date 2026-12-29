@@ -15,7 +15,7 @@ function buildSvg() {
       <g class="node default" id="m1-flowchart-Unrelated-3"><rect></rect></g>
       <g><rect class="actor actor-top" name="PaymentPort"></rect></g>
     </svg>`;
-  return document.querySelector('svg') as SVGSVGElement;
+  return document.querySelector<SVGSVGElement>('svg')!;
 }
 
 describe('linkDiagramToFiles', () => {
@@ -34,14 +34,14 @@ describe('linkDiagramToFiles', () => {
       onOpenFile,
     );
 
-    const node = (id: string) => svg.querySelector(`#m1-${id}`) as SVGGElement;
+    const node = (id: string) => svg.querySelector<SVGGElement>(`#m1-${id}`)!;
     expect(node('flowchart-OrderService-0').classList).toContain('added');
     expect(node('flowchart-Ledger-1').classList).toContain('assumed');
     expect(node('flowchart-Ledger-1').classList).not.toContain('changed');
     expect(node('classId-index-2').classList).not.toContain('reins-file-link');
     expect(node('flowchart-Unrelated-3').classList).not.toContain('reins-file-link');
 
-    const actor = svg.querySelector('g:has(> rect.actor)') as SVGGElement;
+    const actor = svg.querySelector<SVGGElement>('g:has(> rect.actor)')!;
     expect(actor.classList).toContain('removed');
 
     node('flowchart-OrderService-0').dispatchEvent(new MouseEvent('click'));
