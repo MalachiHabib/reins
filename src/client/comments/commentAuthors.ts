@@ -1,20 +1,8 @@
-type CommentAuthorLike = {
-  author?: string;
-};
+type Authored = { author?: string };
 
-export function getUniqueCommentAuthors(comments: CommentAuthorLike[]): string[] {
-  const authors = new Set<string>();
+export const getUniqueCommentAuthors = (comments: Authored[]): string[] => [
+  ...new Set(comments.flatMap(({ author }) => author?.trim() || [])),
+];
 
-  comments.forEach((comment) => {
-    const normalizedAuthor = comment.author?.trim();
-    if (normalizedAuthor) {
-      authors.add(normalizedAuthor);
-    }
-  });
-
-  return [...authors];
-}
-
-export function hasMultipleCommentAuthors(comments: CommentAuthorLike[]): boolean {
-  return getUniqueCommentAuthors(comments).length >= 2;
-}
+export const hasMultipleCommentAuthors = (comments: Authored[]): boolean =>
+  getUniqueCommentAuthors(comments).length >= 2;

@@ -1,12 +1,12 @@
-import React, { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
-import { hasSuggestionBlock, parseSuggestionBlocks } from '@/utils/suggestionUtils';
+import { parseSuggestionBlocks } from '@/utils/suggestionUtils';
 import { openDiagram } from '@/client/widgets/diagramEvents';
 import { splitSnippets } from '@/client/comments/snippets';
-import { extractMarkdownText, isSafeUrl } from '@/client/markdown/markdownUtils';
+import { extractMarkdownText, safeUrl } from '@/client/markdown/markdownUtils';
 
 import { CodeSnippet } from '@/client/comments/CodeSnippet';
 import { DiffCodeLine } from '@/client/diff/DiffCodeLine';
@@ -14,6 +14,7 @@ import {
   MarkdownCodeBlock,
   readCodeBlock,
   sharedMarkdownElements,
+  styledElements,
 } from '@/client/markdown/markdownElements';
 import { MermaidDiagram } from '@/client/widgets/MermaidDiagram';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
@@ -23,52 +24,21 @@ const COMMENT_REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 const MERMAID_FRAME_CLASSES =
   'my-2 rounded-md border border-github-border bg-github-bg-secondary p-3';
 
-const transformCommentUrl = (url: string) => (isSafeUrl(url) ? url : '');
+const SMALL_HEADING_CLASS = 'text-sm font-semibold mt-3 mb-1 first:mt-0';
 
-type SuggestionPart = {
-  type: 'text';
-  content: string;
-};
-
-type ParsedCommentPart =
-  | SuggestionPart
-  | {
-      type: 'suggestion';
-      code: string;
-      original?: string;
-    };
-
-const getSuggestionLineTypeClass = (type: 'add' | 'delete') =>
-  type === 'add' ? 'bg-diff-addition-bg' : 'bg-diff-deletion-bg';
-
-function SuggestionLines({
-  code,
-  type,
-  filename,
-  keyPrefix,
-  syntaxTheme,
-}: {
+type SuggestionLinesProps = {
   code: string;
   type: 'add' | 'delete';
   filename?: string;
-  keyPrefix: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-}) {
-  return (
-    <>
-      {code.split('\n').map((line, index) => (
-        <div key={`${keyPrefix}-${index}`} className={getSuggestionLineTypeClass(type)}>
-          <DiffCodeLine
-            line={{ type, content: line }}
-            filename={filename}
-            syntaxTheme={syntaxTheme}
-            showPrefixBorder={false}
-          />
-        </div>
-      ))}
-    </>
-  );
-}
+};
+
+const SuggestionLines = ({ code, type, ...codeProps }: SuggestionLinesProps) =>
+  code.split('\n').map((content, index) => (
+    <div key={index} className={type === 'add' ? 'bg-diff-addition-bg' : 'bg-diff-deletion-bg'}>
+      <DiffCodeLine line={{ type, content }} showPrefixBorder={false} {...codeProps} />
+    </div>
+  ));
 
 const getDiffCodeLineClass = (line: string) => {
   if (line.startsWith('+')) return 'bg-diff-addition-bg';
@@ -89,44 +59,24 @@ function CommentDiffCodeBlock({ code }: { code: string }) {
 }
 
 const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTheme']) => ({
-  h1: ({ children }: { children?: React.ReactNode }) => (
-    <h1 className="text-lg font-semibold mt-4 mb-2 first:mt-0">{children}</h1>
-  ),
-  h2: ({ children }: { children?: React.ReactNode }) => (
-    <h2 className="text-base font-semibold mt-4 mb-2 first:mt-0">{children}</h2>
-  ),
-  h3: ({ children }: { children?: React.ReactNode }) => (
-    <h3 className="text-sm font-semibold mt-3 mb-1 first:mt-0">{children}</h3>
-  ),
-  h4: ({ children }: { children?: React.ReactNode }) => (
-    <h4 className="text-sm font-semibold mt-3 mb-1 first:mt-0">{children}</h4>
-  ),
-  h5: ({ children }: { children?: React.ReactNode }) => (
-    <h5 className="text-sm font-semibold mt-3 mb-1 first:mt-0">{children}</h5>
-  ),
-  h6: ({ children }: { children?: React.ReactNode }) => (
-    <h6 className="text-sm font-semibold mt-3 mb-1 first:mt-0">{children}</h6>
-  ),
-  p: ({ children }: { children?: React.ReactNode }) => (
-    <p className="my-2 first:mt-0 last:mb-0 whitespace-pre-wrap">{children}</p>
-  ),
-  ul: ({ children }: { children?: React.ReactNode }) => (
-    <ul className="list-disc pl-5 my-2 first:mt-0 last:mb-0 space-y-0.5">{children}</ul>
-  ),
-  ol: ({ children }: { children?: React.ReactNode }) => (
-    <ol className="list-decimal pl-5 my-2 first:mt-0 last:mb-0 space-y-0.5">{children}</ol>
-  ),
-  li: ({ children }: { children?: React.ReactNode }) => (
-    <li className="whitespace-pre-wrap">{children}</li>
-  ),
-  blockquote: ({ children }: { children?: React.ReactNode }) => (
-    <blockquote className="border-l-4 border-github-border pl-3 my-2 text-github-text-muted">
-      {children}
-    </blockquote>
-  ),
-  hr: () => <hr className="my-3 border-github-border" />,
+  ...styledElements({
+    h1: 'text-lg font-semibold mt-4 mb-2 first:mt-0',
+    h2: 'text-base font-semibold mt-4 mb-2 first:mt-0',
+    h3: SMALL_HEADING_CLASS,
+    h4: SMALL_HEADING_CLASS,
+    h5: SMALL_HEADING_CLASS,
+    h6: SMALL_HEADING_CLASS,
+    p: 'my-2 first:mt-0 last:mb-0 whitespace-pre-wrap',
+    ul: 'list-disc pl-5 my-2 first:mt-0 last:mb-0 space-y-0.5',
+    ol: 'list-decimal pl-5 my-2 first:mt-0 last:mb-0 space-y-0.5',
+    li: 'whitespace-pre-wrap',
+    blockquote: 'border-l-4 border-github-border pl-3 my-2 text-github-text-muted',
+    hr: 'my-3 border-github-border',
+    th: 'px-2 py-1 text-left font-semibold border border-github-border',
+    td: 'px-2 py-1 border border-github-border',
+  }),
   ...sharedMarkdownElements,
-  pre: ({ children }: { children?: React.ReactNode }) => {
+  pre: ({ children }: { children?: ReactNode }) => {
     const { language, code } = readCodeBlock(children);
     if (language === 'diff' && code) return <CommentDiffCodeBlock code={code} />;
     if (language === 'mermaid' && code) {
@@ -141,22 +91,12 @@ const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTh
       </MarkdownCodeBlock>
     );
   },
-  code: ({ className, children }: { className?: string; children?: React.ReactNode }) => {
-    if (className) {
-      return <code className={className}>{children}</code>;
-    }
-    return <InlineCode>{children}</InlineCode>;
-  },
-  table: ({ children }: { children?: React.ReactNode }) => (
+  code: ({ className, children }: { className?: string; children?: ReactNode }) =>
+    className ? <code className={className}>{children}</code> : <InlineCode>{children}</InlineCode>,
+  table: ({ children }: { children?: ReactNode }) => (
     <div className="overflow-x-auto my-2 first:mt-0 last:mb-0">
       <table className="border-collapse">{children}</table>
     </div>
-  ),
-  th: ({ children }: { children?: React.ReactNode }) => (
-    <th className="px-2 py-1 text-left font-semibold border border-github-border">{children}</th>
-  ),
-  td: ({ children }: { children?: React.ReactNode }) => (
-    <td className="px-2 py-1 border border-github-border">{children}</td>
   ),
 });
 
@@ -169,7 +109,7 @@ type CommentBodyRendererProps = {
 
 export const DiagramViewsContext = createContext<ReadonlySet<string>>(new Set());
 
-function InlineCode({ children }: { children?: React.ReactNode }) {
+function InlineCode({ children }: { children?: ReactNode }) {
   const views = useContext(DiagramViewsContext);
   const text = extractMarkdownText(children).trim();
   if (views.has(text)) {
@@ -191,52 +131,27 @@ function InlineCode({ children }: { children?: React.ReactNode }) {
   );
 }
 
-export function hasSuggestionInBody(body: string) {
-  return hasSuggestionBlock(body);
+type CommentPart = { text: string } | { suggestion: string };
+
+function splitSuggestions(body: string): CommentPart[] {
+  let end = 0;
+  const parts = parseSuggestionBlocks(body).flatMap(
+    ({ startIndex, endIndex, suggestedCode }): CommentPart[] => {
+      const text = body.slice(end, startIndex);
+      end = endIndex;
+      return [{ text }, { suggestion: suggestedCode }];
+    },
+  );
+  return [...parts, { text: body.slice(end) }];
 }
 
 export function CommentBodyRenderer({
   body,
   originalCode,
-  filename,
-  syntaxTheme,
+  ...codeProps
 }: CommentBodyRendererProps) {
-  const parts = useMemo(() => {
-    const suggestions = parseSuggestionBlocks(body);
-    if (suggestions.length === 0) {
-      return [{ type: 'text' as const, content: body }] as ParsedCommentPart[];
-    }
-
-    const result: ParsedCommentPart[] = [];
-    let lastIndex = 0;
-
-    for (const suggestion of suggestions) {
-      if (suggestion.startIndex > lastIndex) {
-        result.push({
-          type: 'text',
-          content: body.slice(lastIndex, suggestion.startIndex),
-        });
-      }
-
-      result.push({
-        type: 'suggestion',
-        code: suggestion.suggestedCode,
-        original: originalCode || '',
-      });
-
-      lastIndex = suggestion.endIndex;
-    }
-
-    if (lastIndex < body.length) {
-      result.push({
-        type: 'text',
-        content: body.slice(lastIndex),
-      });
-    }
-
-    return result;
-  }, [body, originalCode]);
-
+  const { syntaxTheme } = codeProps;
+  const parts = useMemo(() => splitSuggestions(body), [body]);
   const markdownComponents = useMemo(
     () => getCommentMarkdownComponents(syntaxTheme),
     [syntaxTheme],
@@ -245,54 +160,41 @@ export function CommentBodyRenderer({
   return (
     <div className="text-github-text-primary text-sm leading-6">
       {parts.map((part, index) => {
-        if (part.type === 'text') {
-          if (!part.content.trim()) {
-            return null;
-          }
-          return splitSnippets(part.content).map((piece, at) =>
-            piece.type === 'code' ? (
-              <CodeSnippet
-                key={`${index}-${at}`}
-                file={piece.file}
-                start={piece.start}
-                end={piece.end}
-                syntaxTheme={syntaxTheme}
-              />
-            ) : (
-              <div key={`${index}-${at}`}>
-                <ReactMarkdown
-                  remarkPlugins={COMMENT_REMARK_PLUGINS}
-                  urlTransform={transformCommentUrl}
-                  components={markdownComponents}
-                >
-                  {piece.content}
-                </ReactMarkdown>
+        if ('suggestion' in part) {
+          return (
+            <div
+              key={index}
+              className="my-2 border border-github-border rounded-md overflow-hidden"
+            >
+              <div className="font-mono text-sm">
+                {originalCode && (
+                  <SuggestionLines code={originalCode} type="delete" {...codeProps} />
+                )}
+                <SuggestionLines code={part.suggestion} type="add" {...codeProps} />
               </div>
-            ),
+            </div>
           );
         }
-
-        return (
-          <div key={index} className="my-2 border border-github-border rounded-md overflow-hidden">
-            <div className="font-mono text-sm">
-              {part.original && (
-                <SuggestionLines
-                  code={part.original}
-                  type="delete"
-                  filename={filename}
-                  keyPrefix={`orig-${index}`}
-                  syntaxTheme={syntaxTheme}
-                />
-              )}
-              <SuggestionLines
-                code={part.code}
-                type="add"
-                filename={filename}
-                keyPrefix={`sugg-${index}`}
-                syntaxTheme={syntaxTheme}
-              />
+        return splitSnippets(part.text).map((piece, at) =>
+          piece.type === 'code' ? (
+            <CodeSnippet
+              key={`${index}-${at}`}
+              file={piece.file}
+              start={piece.start}
+              end={piece.end}
+              syntaxTheme={syntaxTheme}
+            />
+          ) : (
+            <div key={`${index}-${at}`}>
+              <ReactMarkdown
+                remarkPlugins={COMMENT_REMARK_PLUGINS}
+                urlTransform={safeUrl}
+                components={markdownComponents}
+              >
+                {piece.content}
+              </ReactMarkdown>
             </div>
-          </div>
+          ),
         );
       })}
     </div>

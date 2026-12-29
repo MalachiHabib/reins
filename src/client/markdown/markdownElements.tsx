@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 import {
@@ -8,6 +8,17 @@ import {
 } from '@/client/markdown/markdownUtils';
 
 import { PrismSyntaxHighlighter } from '@/client/syntax/PrismSyntaxHighlighter';
+
+type StyledTag = Exclude<keyof HTMLElementTagNameMap, 'a' | 'img' | 'pre' | 'code'>;
+
+export function styledElements(classNames: Partial<Record<StyledTag, string | undefined>>) {
+  return Object.fromEntries(
+    Object.entries(classNames).map(([tag, className]) => [
+      tag,
+      ({ children }: { children?: ReactNode }) => createElement(tag, { className }, children),
+    ]),
+  );
+}
 
 export const sharedMarkdownElements = {
   a: ({ href, children }: { href?: string; children?: ReactNode }) => {
@@ -41,13 +52,11 @@ export const sharedMarkdownElements = {
       />
     );
   },
-  thead: ({ children }: { children?: ReactNode }) => (
-    <thead className="bg-github-bg-secondary">{children}</thead>
-  ),
-  tbody: ({ children }: { children?: ReactNode }) => <tbody>{children}</tbody>,
-  tr: ({ children }: { children?: ReactNode }) => (
-    <tr className="border-b border-github-border">{children}</tr>
-  ),
+  ...styledElements({
+    thead: 'bg-github-bg-secondary',
+    tbody: undefined,
+    tr: 'border-b border-github-border',
+  }),
 };
 
 export function readCodeBlock(children: ReactNode) {

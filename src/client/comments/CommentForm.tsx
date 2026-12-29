@@ -1,8 +1,10 @@
 import { ScanSearch } from 'lucide-react';
 import React, { useState } from 'react';
 
-import { CommentBodyRenderer, hasSuggestionInBody } from '@/client/comments/CommentBodyRenderer';
+import { YELLOW_BUTTON_CLASS } from '@/client/comments/CommentButton';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { hasSuggestionBlock } from '@/utils/suggestionUtils';
 
 type CommentFormProps = {
   onSubmit: (body: string) => Promise<void>;
@@ -18,7 +20,10 @@ type CommentFormProps = {
   placeholder?: string;
 };
 
-type CommentFormMode = 'edit' | 'preview';
+const MODES = [
+  { id: 'edit', label: 'Edit' },
+  { id: 'preview', label: 'Preview' },
+] as const;
 
 export function CommentForm({
   onSubmit,
@@ -37,9 +42,8 @@ export function CommentForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const [hasTriedEscape, setHasTriedEscape] = useState(false);
-  const [mode, setMode] = useState<CommentFormMode>('edit');
-  const hasSuggestion = hasSuggestionInBody(body);
-  const effectiveMode: CommentFormMode = hasSuggestion ? mode : 'edit';
+  const [mode, setMode] = useState<(typeof MODES)[number]['id']>('edit');
+  const hasSuggestion = hasSuggestionBlock(body);
 
   const isUntouched = !body.trim() || body.trim() === initialValue.trim();
 
@@ -92,33 +96,25 @@ export function CommentForm({
         </span>
         {hasSuggestion && (
           <div className="flex items-center border border-github-border rounded-md overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setMode('edit')}
-              className={`text-xs px-2.5 py-1.5 ${
-                effectiveMode === 'edit'
-                  ? 'bg-github-bg-tertiary text-github-text-primary'
-                  : 'bg-github-bg-secondary text-github-text-secondary'
-              } transition-colors`}
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('preview')}
-              className={`text-xs px-2.5 py-1.5 border-l border-github-border ${
-                effectiveMode === 'preview'
-                  ? 'bg-github-bg-tertiary text-github-text-primary'
-                  : 'bg-github-bg-secondary text-github-text-secondary'
-              } transition-colors`}
-            >
-              Preview
-            </button>
+            {MODES.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setMode(id)}
+                className={`text-xs px-2.5 py-1.5 border-github-border not-first:border-l ${
+                  mode === id
+                    ? 'bg-github-bg-tertiary text-github-text-primary'
+                    : 'bg-github-bg-secondary text-github-text-secondary'
+                } transition-colors`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         )}
       </div>
 
-      {hasSuggestion && effectiveMode === 'preview' ? (
+      {hasSuggestion && mode === 'preview' ? (
         <div className="min-h-[60px] mb-2 bg-github-bg-secondary border border-github-border rounded px-3 py-2">
           <CommentBodyRenderer
             body={body}
@@ -180,20 +176,7 @@ export function CommentForm({
         </button>
         <button
           type="submit"
-          className="text-xs px-3 py-1.5 rounded transition-all disabled:opacity-50"
-          style={{
-            backgroundColor: 'var(--color-yellow-btn-bg)',
-            color: 'var(--color-yellow-btn-text)',
-            border: '1px solid var(--color-yellow-btn-border)',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-hover-bg)';
-            e.currentTarget.style.borderColor = 'var(--color-yellow-btn-hover-border)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-bg)';
-            e.currentTarget.style.borderColor = 'var(--color-yellow-btn-border)';
-          }}
+          className={`text-xs px-3 py-1.5 rounded transition-all disabled:opacity-50 ${YELLOW_BUTTON_CLASS}`}
           disabled={!body.trim() || isSubmitting}
         >
           {isSubmitting ? 'Submitting...' : submitLabel}

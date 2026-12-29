@@ -1,137 +1,132 @@
-import type { Message } from '@/review/model';
-import type { CommentThread } from '@/client/types';
 import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, X } from 'lucide-react';
-import React, { createContext, useContext, useState } from 'react';
-
-import { firstLine, isAck, optionAnswer, type OptionAnswer } from '@/client/comments/threadState';
-import { threadLocation } from '@/client/comments/threadTurn';
+import { createContext, useContext, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
 import { CommentForm } from '@/client/comments/CommentForm';
-import { DeleteButton } from '@/client/shared/DeleteButton';
+import { firstLine, isAck, optionAnswer, type OptionAnswer } from '@/client/comments/threadState';
+import { threadLocation } from '@/client/comments/threadTurn';
+import type { ThreadProps } from '@/client/diff/diffChunkProps';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { DeleteButton } from '@/client/shared/DeleteButton';
+import type { CommentThread } from '@/client/types';
+import type { Message } from '@/review/model';
 import { isReviewer } from '@/utils/reviewProtocol';
 
+const NESTED_CLASS = 'ml-4 border-l border-github-border pl-3';
+
+const NewBadge = ({ className }: { className: string }) => (
+  <span
+    className={`inline-flex items-center rounded-full bg-github-accent px-2 font-semibold text-white ${className}`}
+    title="Added since you last sent comments"
+  >
+    New
+  </span>
+);
+
 type ThreadMessageItemProps = {
+  thread: CommentThread;
   message: Message;
   showAuthorBadge: boolean;
-  isNew?: boolean;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  filename?: string;
-  originalCode?: string;
-  onUpdate: (newBody: string) => Promise<void>;
+  onUpdateMessage: ThreadProps['onUpdateMessage'];
   onDelete?: () => void;
-  onClick?: (e: React.MouseEvent) => void;
 };
 
 function ThreadMessageItem({
+  thread,
   message,
   showAuthorBadge,
-  isNew = false,
   syntaxTheme,
-  filename,
-  originalCode,
-  onUpdate,
+  onUpdateMessage,
   onDelete,
-  onClick,
 }: ThreadMessageItemProps) {
   const [isEditing, setIsEditing] = useState(false);
-  const showAuthorHeader = showAuthorBadge && Boolean(message.author);
-  const isUserAuthoredMessage = isReviewer(message.author);
+  const author = showAuthorBadge && message.author;
+  const isNew = thread.newMessageIds?.includes(message.id);
+  const canEdit = isReviewer(message.author);
 
-  const handleStartEdit = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsEditing(true);
-  };
-
-  const handleCancelEdit = () => {
+  const handleSave = async (body: string) => {
+    if (body !== message.body) await onUpdateMessage(thread.id, message.id, body);
     setIsEditing(false);
   };
 
-  const handleSaveEdit = async (nextBody: string) => {
-    if (nextBody !== message.body) await onUpdate(nextBody);
-    setIsEditing(false);
-  };
+  if (isEditing) {
+    return (
+      <CommentForm
+        onSubmit={handleSave}
+        onCancel={() => setIsEditing(false)}
+        selectedCode={thread.codeContent}
+        syntaxTheme={syntaxTheme}
+        filename={thread.file}
+        initialValue={message.body}
+        embedded
+        title="Edit comment"
+        submitLabel="Save"
+        placeholder="Edit your message..."
+      />
+    );
+  }
 
   return (
-    <div className={isEditing ? '' : 'flex min-w-0 items-start gap-3'} onClick={onClick}>
-      {isEditing ? (
-        <CommentForm
-          onSubmit={handleSaveEdit}
-          onCancel={handleCancelEdit}
-          selectedCode={originalCode}
-          syntaxTheme={syntaxTheme}
-          filename={filename}
-          initialValue={message.body}
-          embedded
-          title="Edit comment"
-          submitLabel="Save"
-          placeholder="Edit your message..."
-        />
-      ) : (
-        <>
-          <div className="min-w-0 flex-1">
-            {(showAuthorHeader || isNew) && (
-              <div className="mb-2 flex min-w-0 items-center gap-2 pr-2 text-xs text-github-text-secondary">
-                {showAuthorHeader && (
-                  <span className="inline-flex items-center rounded-full border border-github-border bg-github-bg-primary px-2 py-0.5 text-[11px] font-medium text-github-text-primary">
-                    {message.author}
-                  </span>
-                )}
-                {isNew && (
-                  <span
-                    className="inline-flex items-center rounded-full bg-github-accent px-2 py-0.5 text-[11px] font-semibold text-white"
-                    title="Added since you last sent comments"
-                  >
-                    New
-                  </span>
-                )}
-              </div>
+    <div className="flex min-w-0 items-start gap-3">
+      <div className="min-w-0 flex-1">
+        {(author || isNew) && (
+          <div className="mb-2 flex min-w-0 items-center gap-2 pr-2 text-xs text-github-text-secondary">
+            {author && (
+              <span className="inline-flex items-center rounded-full border border-github-border bg-github-bg-primary px-2 py-0.5 text-[11px] font-medium text-github-text-primary">
+                {author}
+              </span>
             )}
-
-            <CommentBodyRenderer
-              body={message.body}
-              originalCode={originalCode}
-              filename={filename}
-              syntaxTheme={syntaxTheme}
-            />
+            {isNew && <NewBadge className="py-0.5 text-[11px]" />}
           </div>
-          {(isUserAuthoredMessage || onDelete) && (
-            <div className="flex shrink-0 items-start gap-2 pt-0.5">
-              {isUserAuthoredMessage && (
-                <button
-                  type="button"
-                  onClick={handleStartEdit}
-                  className="rounded border border-github-border bg-github-bg-tertiary p-1.5 text-github-text-primary transition-all hover:bg-github-bg-primary"
-                  title="Edit message"
-                >
-                  <Edit2 size={12} />
-                </button>
-              )}
-              {onDelete && <DeleteButton label="Delete reply" onDelete={onDelete} />}
-            </div>
+        )}
+        <CommentBodyRenderer
+          body={message.body}
+          originalCode={thread.codeContent}
+          filename={thread.file}
+          syntaxTheme={syntaxTheme}
+        />
+      </div>
+      {(canEdit || onDelete) && (
+        <div className="flex shrink-0 items-start gap-2 pt-0.5">
+          {canEdit && (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsEditing(true);
+              }}
+              className="rounded border border-github-border bg-github-bg-tertiary p-1.5 text-github-text-primary transition-all hover:bg-github-bg-primary"
+              title="Edit message"
+            >
+              <Edit2 size={12} />
+            </button>
           )}
-        </>
+          {onDelete && <DeleteButton label="Delete reply" onDelete={onDelete} />}
+        </div>
       )}
     </div>
   );
 }
 
-type CommentThreadCardProps = {
+type CommentThreadCardProps = ThreadProps & {
   thread: CommentThread;
-  showAuthorBadges?: boolean;
-  onRemoveThread: (threadId: string) => void;
-  onReplyToThread: (threadId: string, body: string) => Promise<void>;
-  onRemoveMessage: (threadId: string, messageId: string) => void;
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>;
-  onClick?: (e: React.MouseEvent) => void;
+  onClick?: (event: MouseEvent) => void;
   location?: string;
-  syntaxTheme?: AppearanceSettings['syntaxTheme'];
 };
 
-export const ThreadFooterContext = createContext<(thread: CommentThread) => React.ReactNode>(
-  () => null,
-);
+export const ThreadFooterContext = createContext<(thread: CommentThread) => ReactNode>(() => null);
+
+function isAnswered(thread: CommentThread): boolean {
+  const last = thread.messages.at(-1);
+  return (
+    thread.isUnsent === false &&
+    last !== undefined &&
+    isReviewer(thread.messages[0]?.author) &&
+    !isReviewer(last.author) &&
+    !optionAnswer(thread)
+  );
+}
 
 export function CommentThreadCard({
   thread,
@@ -145,36 +140,41 @@ export function CommentThreadCard({
   syntaxTheme,
 }: CommentThreadCardProps) {
   const footer = useContext(ThreadFooterContext)(thread);
-  const [isReplying, setIsReplying] = useState(false);
-  const [isWritingOther, setIsWritingOther] = useState(false);
+  const [writing, setWriting] = useState<'reply' | 'other' | null>(null);
   const [hasPickFailed, setHasPickFailed] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    const last = thread.messages.at(-1);
-    return (
-      thread.isUnsent === false &&
-      last !== undefined &&
-      isReviewer(thread.messages[0]?.author) &&
-      !isReviewer(last.author) &&
-      !optionAnswer(thread)
-    );
-  });
+  const [isCollapsed, setIsCollapsed] = useState(() => isAnswered(thread));
   const [showAllReplies, setShowAllReplies] = useState(false);
 
-  const toggleCollapsed = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const [rootMessage, ...replies] = thread.messages;
+  if (!rootMessage) return null;
+  const hiddenReplies = showAllReplies || replies.length <= 3 ? 0 : replies.length - 2;
+  const isAnswerSent = isReviewer(thread.messages.at(-1)?.author) && !thread.isUnsent;
+  const answer = isAnswerSent ? undefined : optionAnswer(thread);
+  const isDraft =
+    thread.isUnsent === true && thread.messages.every((message) => isReviewer(message.author));
+  const messageProps = {
+    thread,
+    showAuthorBadge: showAuthorBadges,
+    syntaxTheme,
+    onUpdateMessage,
+  };
+
+  const toggleCollapsed = (event: MouseEvent) => {
+    event.stopPropagation();
     setIsCollapsed((prev) => !prev);
   };
 
-  const rootMessage = thread.messages[0];
-  if (!rootMessage) return null;
-  const replies = thread.messages.slice(1);
-  const hiddenReplies = showAllReplies || replies.length <= 3 ? 0 : replies.length - 2;
-  const lastMessage = thread.messages.at(-1) ?? rootMessage;
-  const answer =
-    isReviewer(lastMessage.author) && !thread.isUnsent ? undefined : optionAnswer(thread);
+  const sendAnswer = (body: string) =>
+    answer?.answerId && answer.isPending
+      ? onUpdateMessage(thread.id, answer.answerId, body)
+      : onReplyToThread(thread.id, body);
 
-  const isDraft =
-    thread.isUnsent === true && thread.messages.every((message) => isReviewer(message.author));
+  const handlePick = (letter: string) => {
+    setWriting(null);
+    if (answer?.chosen?.letter === letter && answer.isPending) return;
+    setHasPickFailed(false);
+    sendAnswer(letter).catch(() => setHasPickFailed(true));
+  };
 
   return (
     <div
@@ -205,14 +205,7 @@ export function CommentThreadCard({
           >
             {location ?? thread.wasAt ?? threadLocation(thread)}
           </span>
-          {thread.isNew && (
-            <span
-              className="inline-flex h-5 shrink-0 items-center rounded-full bg-github-accent px-2 text-[10px] font-semibold text-white"
-              title="Added since you last sent comments"
-            >
-              New
-            </span>
-          )}
+          {thread.isNew && <NewBadge className="h-5 shrink-0 text-[10px]" />}
           {thread.isOutdated && (
             <span
               className="inline-flex h-5 shrink-0 items-center rounded-full border border-github-text-muted px-2 text-[10px] font-medium text-github-text-muted"
@@ -267,15 +260,7 @@ export function CommentThreadCard({
 
       {!isCollapsed && (
         <div className="space-y-3">
-          <ThreadMessageItem
-            message={rootMessage}
-            showAuthorBadge={showAuthorBadges}
-            isNew={thread.newMessageIds?.includes(rootMessage.id)}
-            syntaxTheme={syntaxTheme}
-            filename={thread.file}
-            originalCode={thread.codeContent}
-            onUpdate={(newBody) => onUpdateMessage(thread.id, rootMessage.id, newBody)}
-          />
+          <ThreadMessageItem message={rootMessage} {...messageProps} />
 
           {hiddenReplies > 0 && (
             <button
@@ -305,15 +290,10 @@ export function CommentThreadCard({
                 </span>
               </div>
             ) : (
-              <div key={message.id} className="ml-4 border-l border-github-border pl-3">
+              <div key={message.id} className={NESTED_CLASS}>
                 <ThreadMessageItem
                   message={message}
-                  showAuthorBadge={showAuthorBadges}
-                  isNew={thread.newMessageIds?.includes(message.id)}
-                  syntaxTheme={syntaxTheme}
-                  filename={thread.file}
-                  originalCode={thread.codeContent}
-                  onUpdate={(newBody) => onUpdateMessage(thread.id, message.id, newBody)}
+                  {...messageProps}
                   onDelete={() => onRemoveMessage(thread.id, message.id)}
                 />
               </div>
@@ -321,23 +301,12 @@ export function CommentThreadCard({
           )}
 
           {answer && (
-            <div className="ml-4 border-l border-github-border pl-3">
+            <div className={NESTED_CLASS}>
               <OptionButtons
                 answer={answer}
-                onPick={(letter) => {
-                  setIsWritingOther(false);
-                  setIsReplying(false);
-                  if (answer.chosen?.letter === letter && answer.isPending) return;
-                  setHasPickFailed(false);
-                  answerThread(thread, answer, letter, { onReplyToThread, onUpdateMessage }).catch(
-                    () => setHasPickFailed(true),
-                  );
-                }}
-                onOther={() => {
-                  setIsWritingOther(true);
-                  setIsReplying(true);
-                }}
-                isWritingOther={isWritingOther}
+                onPick={handlePick}
+                onOther={() => setWriting('other')}
+                isWritingOther={writing === 'other'}
               />
               {hasPickFailed && (
                 <p role="alert" className="mt-1 text-xs text-github-danger">
@@ -349,39 +318,28 @@ export function CommentThreadCard({
 
           {footer}
 
-          <div
-            className="ml-4 border-l border-github-border pl-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {isReplying ? (
+          <div className={NESTED_CLASS} onClick={(event) => event.stopPropagation()}>
+            {writing ? (
               <CommentForm
                 onSubmit={async (body) => {
-                  if (isWritingOther && answer) {
-                    await answerThread(thread, answer, body, { onReplyToThread, onUpdateMessage });
-                  } else {
-                    await onReplyToThread(thread.id, body);
-                  }
-                  setIsReplying(false);
-                  setIsWritingOther(false);
+                  await (writing === 'other' ? sendAnswer(body) : onReplyToThread(thread.id, body));
+                  setWriting(null);
                 }}
-                onCancel={() => {
-                  setIsReplying(false);
-                  setIsWritingOther(false);
-                }}
+                onCancel={() => setWriting(null)}
                 selectedCode={thread.codeContent}
                 syntaxTheme={syntaxTheme}
                 filename={thread.file}
                 embedded
                 title="Reply to thread"
                 submitLabel="Reply"
-                placeholder={isWritingOther ? 'Write your own answer...' : 'Write a reply...'}
+                placeholder={writing === 'other' ? 'Write your own answer...' : 'Write a reply...'}
               />
             ) : (
               <button
                 type="button"
                 data-reply-trigger="true"
-                onFocus={() => setIsReplying(true)}
-                onClick={() => setIsReplying(true)}
+                onFocus={() => setWriting('reply')}
+                onClick={() => setWriting('reply')}
                 className="w-full cursor-text rounded border border-github-border bg-github-bg-secondary px-3 py-1.5 text-left text-sm text-github-text-muted transition-colors hover:border-github-text-secondary"
               >
                 Write a reply...
@@ -392,21 +350,6 @@ export function CommentThreadCard({
       )}
     </div>
   );
-}
-
-function answerThread(
-  thread: CommentThread,
-  answer: OptionAnswer,
-  body: string,
-  {
-    onReplyToThread,
-    onUpdateMessage,
-  }: Pick<CommentThreadCardProps, 'onReplyToThread' | 'onUpdateMessage'>,
-): Promise<void> {
-  if (answer.answerId && answer.isPending) {
-    return onUpdateMessage(thread.id, answer.answerId, body);
-  }
-  return onReplyToThread(thread.id, body);
 }
 
 function optionTone(isPicked: boolean, isRecommended: boolean) {

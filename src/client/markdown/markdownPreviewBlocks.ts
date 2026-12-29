@@ -7,76 +7,28 @@ export type PreviewBlock = {
   lines: string[];
 };
 
-type PreviewLineEntry = {
-  type: PreviewBlockType;
-  content: string;
-};
+type RenderBlock =
+  | ({ kind: 'markdown' } & PreviewBlock)
+  | { kind: 'fenced-code'; lines: { type: PreviewBlockType; content: string }[] };
 
-type MarkdownRenderBlock = {
-  kind: 'markdown';
-  type: PreviewBlockType;
-  lines: string[];
-};
-
-type FencedCodeRenderBlock = {
-  kind: 'fenced-code';
-  lines: PreviewLineEntry[];
-};
-
-type PreviewRenderBlock = MarkdownRenderBlock | FencedCodeRenderBlock;
-
-type FenceInfo = {
-  marker: '`' | '~';
-  length: number;
-  raw: string;
-};
-
-const appendBlockLine = (blocks: PreviewBlock[], type: PreviewBlockType, line: string) => {
-  const last = blocks.at(-1);
-  if (last && last.type === type) {
-    last.lines.push(line);
-    return;
-  }
-  blocks.push({ type, lines: [line] });
-};
-
-const flushDeleteLines = (blocks: PreviewBlock[], pendingDeletes: string[]) => {
-  pendingDeletes.forEach((line) => appendBlockLine(blocks, 'delete', line));
-  pendingDeletes.length = 0;
-};
-
-export const buildPreviewBlocks = (chunks: MergedChunk[]): PreviewBlock[] => {
+export function buildPreviewBlocks(chunks: MergedChunk[]): PreviewBlock[] {
   const blocks: PreviewBlock[] = [];
-  const pendingDeletes: string[] = [];
-  let inChange = false;
-
-  chunks.forEach((chunk) => {
-    chunk.lines.forEach((line) => {
-      if (line.type === 'delete') {
-        pendingDeletes.push(line.content);
-        return;
-      }
-
-      if (line.type === 'add') {
-        if (pendingDeletes.length > 0) {
-          flushDeleteLines(blocks, pendingDeletes);
-          inChange = true;
-        }
-        appendBlockLine(blocks, inChange ? 'change' : 'add', line.content);
-        return;
-      }
-
-      flushDeleteLines(blocks, pendingDeletes);
-      inChange = false;
-      appendBlockLine(blocks, 'context', line.content);
-    });
-
-    flushDeleteLines(blocks, pendingDeletes);
-    inChange = false;
-  });
-
+  for (const { lines } of chunks) {
+    let previous: PreviewBlockType = 'context';
+    for (const line of lines) {
+      const replaces = previous === 'delete' || previous === 'change';
+      const added = replaces ? 'change' : 'add';
+      const type = { add: added, delete: 'delete', normal: 'context' }[
+        line.type
+      ] as PreviewBlockType;
+      const last = blocks.at(-1);
+      if (last?.type === type) last.lines.push(line.content);
+      else blocks.push({ type, lines: [line.content] });
+      previous = type;
+    }
+  }
   return blocks;
-};
+}
 
 const stripCarriageReturn = (line: string) => line.replace(/\r$/, '');
 
@@ -130,120 +82,51 @@ export const stripFrontmatterBlocks = (
   return result;
 };
 
-const isReferenceDefinitionLine = (line: string) => /^\s*\[[^\]]+\]:\s+\S+/.test(line);
+const REFERENCE_DEFINITION = /^\s*\[[^\]]+\]:\s+\S+/;
+const FOOTNOTE_DEFINITION = /^\s*\[\^[^\]]+\]:\s+/;
+const HTML_COMMENT = /^\s*<!--.*-->\s*$/;
+const FENCE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
 
-const isFootnoteDefinitionLine = (line: string) => /^\s*\[\^[^\]]+\]:\s+/.test(line);
-
-const isHtmlCommentLine = (line: string) => {
-  const trimmedLine = line.trim();
-  return (
-    trimmedLine.length >= '<!---->'.length &&
-    trimmedLine.startsWith('<!--') &&
-    trimmedLine.endsWith('-->')
+export const isPlainPreviewBlock = (lines: string[]) =>
+  lines.every(
+    (line) =>
+      !line.trim() ||
+      REFERENCE_DEFINITION.test(line) ||
+      FOOTNOTE_DEFINITION.test(line) ||
+      HTML_COMMENT.test(line),
   );
-};
 
-const isNonRenderableLine = (line: string) =>
-  line.trim() === '' ||
-  isReferenceDefinitionLine(line) ||
-  isFootnoteDefinitionLine(line) ||
-  isHtmlCommentLine(line);
+function closesFence(line: string, opening: string): boolean {
+  const [, marker, rest] = FENCE.exec(line) ?? [];
+  const [, openingMarker] = FENCE.exec(opening) ?? [];
+  return Boolean(marker && openingMarker && !rest?.trim() && marker.startsWith(openingMarker));
+}
 
-export const isPlainPreviewBlock = (lines: string[]) => lines.every(isNonRenderableLine);
+export function buildRenderBlocks(blocks: PreviewBlock[]): RenderBlock[] {
+  const rendered: RenderBlock[] = [];
+  let fence: { opening: string; lines: { type: PreviewBlockType; content: string }[] } | null =
+    null;
 
-const parseFenceStart = (line: string): FenceInfo | null => {
-  const match = line.match(/^\s{0,3}(`{3,}|~{3,})(.*)$/);
-  if (!match) return null;
-
-  const marker = match[1];
-  if (!marker) return null;
-
-  return {
-    marker: marker[0] as '`' | '~',
-    length: marker.length,
-    raw: line,
-  };
-};
-
-const isFenceEnd = (line: string, fence: FenceInfo) => {
-  const match = line.match(/^\s{0,3}(`{3,}|~{3,})\s*$/);
-  if (!match?.[1]) return false;
-
-  return match[1][0] === fence.marker && match[1].length >= fence.length;
-};
-
-export const buildRenderBlocks = (blocks: PreviewBlock[]): PreviewRenderBlock[] => {
-  const renderBlocks: PreviewRenderBlock[] = [];
-  let currentMarkdownBlock: MarkdownRenderBlock | null = null;
-  let currentFence: { fence: FenceInfo; lines: PreviewLineEntry[] } | null = null;
-
-  const flushMarkdownBlock = () => {
-    if (!currentMarkdownBlock) return;
-    renderBlocks.push(currentMarkdownBlock);
-    currentMarkdownBlock = null;
-  };
-
-  const pushMarkdownLine = (type: PreviewBlockType, line: string) => {
-    if (currentMarkdownBlock?.type === type) {
-      currentMarkdownBlock.lines.push(line);
-      return;
-    }
-
-    flushMarkdownBlock();
-    currentMarkdownBlock = {
-      kind: 'markdown',
-      type,
-      lines: [line],
-    };
-  };
-
-  const flushFence = (closingFenceLine?: string) => {
-    if (!currentFence) return;
-
-    const hasOnlyContextLines = currentFence.lines.every((line) => line.type === 'context');
-
-    if (closingFenceLine && hasOnlyContextLines) {
-      pushMarkdownLine('context', currentFence.fence.raw);
-      currentFence.lines.forEach((line) => {
-        pushMarkdownLine('context', line.content);
-      });
-      pushMarkdownLine('context', closingFenceLine);
-    } else {
-      flushMarkdownBlock();
-      renderBlocks.push({
-        kind: 'fenced-code',
-        lines: currentFence.lines,
-      });
-    }
-
-    currentFence = null;
-  };
-
-  blocks.forEach((block) => {
-    block.lines.forEach((line) => {
-      if (currentFence) {
-        if (isFenceEnd(line, currentFence.fence)) {
-          flushFence(line);
-          return;
-        }
-
-        currentFence.lines.push({ type: block.type, content: line });
-        return;
+  for (const { type, lines } of blocks) {
+    for (const line of lines) {
+      if (!fence) {
+        const last = rendered.at(-1);
+        if (FENCE.test(line)) fence = { opening: line, lines: [] };
+        else if (last?.kind === 'markdown' && last.type === type) last.lines.push(line);
+        else rendered.push({ kind: 'markdown', type, lines: [line] });
+      } else if (closesFence(line, fence.opening)) {
+        const code = fence.lines.map(({ content }) => content);
+        rendered.push(
+          fence.lines.every((entry) => entry.type === 'context')
+            ? { kind: 'markdown', type: 'context', lines: [fence.opening, ...code, line] }
+            : { kind: 'fenced-code', lines: fence.lines },
+        );
+        fence = null;
+      } else {
+        fence.lines.push({ type, content: line });
       }
-
-      const fence = parseFenceStart(line);
-      if (fence) {
-        flushMarkdownBlock();
-        currentFence = { fence, lines: [] };
-        return;
-      }
-
-      pushMarkdownLine(block.type, line);
-    });
-  });
-
-  flushFence();
-  flushMarkdownBlock();
-
-  return renderBlocks;
-};
+    }
+  }
+  if (fence) rendered.push({ kind: 'fenced-code', lines: fence.lines });
+  return rendered;
+}
