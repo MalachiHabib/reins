@@ -1,5 +1,3 @@
-type PathMatcher = (parsedPath: string, fileName: string) => boolean;
-
 const EXACT_FILENAMES = new Set([
   'package-lock.json',
   'pnpm-lock.yaml',
@@ -57,53 +55,13 @@ const FILENAME_SUFFIXES = [
 const ROOT_PATH_PREFIXES = ['vendor/', 'node_modules/', 'dist/', 'build/', 'out/'] as const;
 const PATH_SEGMENTS = ['/generated/', '/gen/', '/__generated__/'] as const;
 
-function matchesAnySuffix(fileName: string, suffixes: readonly string[]): boolean {
-  return suffixes.some((suffix) => fileName.endsWith(suffix));
-}
-
-function isWordCharacter(char: string): boolean {
-  const code = char.charCodeAt(0);
-  return (
-    (code >= 48 && code <= 57) ||
-    (code >= 65 && code <= 90) ||
-    (code >= 97 && code <= 122) ||
-    code === 95
-  );
-}
-
-function isWordString(text: string): boolean {
-  if (text.length === 0) {
-    return false;
-  }
-
-  for (const char of text) {
-    if (!isWordCharacter(char)) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-function hasGeneratedSuffix(fileName: string, marker: '.generated.' | '.gen.'): boolean {
-  const markerIndex = fileName.lastIndexOf(marker);
-  if (markerIndex === -1) {
-    return false;
-  }
-
-  return isWordString(fileName.slice(markerIndex + marker.length));
-}
-
-const PATH_MATCHERS: PathMatcher[] = [
-  (_parsedPath, fileName) => EXACT_FILENAMES.has(fileName),
-  (_parsedPath, fileName) => matchesAnySuffix(fileName, FILENAME_SUFFIXES),
-  (_parsedPath, fileName) =>
-    hasGeneratedSuffix(fileName, '.generated.') || hasGeneratedSuffix(fileName, '.gen.'),
-  (_parsedPath, fileName) => fileName.startsWith('mock_') && fileName.endsWith('.go'),
-  (parsedPath, fileName) => parsedPath.includes('mocks/') && fileName.endsWith('.go'),
-  (parsedPath) => ROOT_PATH_PREFIXES.some((prefix) => parsedPath.startsWith(prefix)),
-  (parsedPath) => PATH_SEGMENTS.some((segment) => parsedPath.includes(segment)),
-];
+const hasGeneratedPath = (path: string, fileName: string): boolean =>
+  EXACT_FILENAMES.has(fileName) ||
+  FILENAME_SUFFIXES.some((suffix) => fileName.endsWith(suffix)) ||
+  /\.(?:generated|gen)\.\w+$/.test(fileName) ||
+  (fileName.endsWith('.go') && (fileName.startsWith('mock_') || path.includes('mocks/'))) ||
+  ROOT_PATH_PREFIXES.some((prefix) => path.startsWith(prefix)) ||
+  PATH_SEGMENTS.some((segment) => path.includes(segment));
 
 const UNIVERSAL_PATTERNS: RegExp[] = [
   /@generated\b/,
@@ -213,28 +171,15 @@ const LANGUAGE_SPECIFIC: LanguagePattern[] = [
   },
 ];
 
-export function isGeneratedFile(parsedPath: string, getHeaderLines?: () => string[]): boolean {
-  const fileName = parsedPath.split('/').pop() || '';
+export function isGeneratedFile(path: string, getHeaderLines?: () => string[]): boolean {
+  const fileName = path.split('/').at(-1) ?? '';
+  if (hasGeneratedPath(path, fileName)) return true;
+  if (!getHeaderLines || /\.(md|markdown)$/i.test(fileName)) return false;
 
-  if (PATH_MATCHERS.some((matches) => matches(parsedPath, fileName))) return true;
-
-  if (/\.(md|markdown)$/i.test(fileName)) {
-    return false;
-  }
-
-  if (!getHeaderLines) {
-    return false;
-  }
-
-  const lines = getHeaderLines();
-  const header = lines.join('\n');
-
-  if (UNIVERSAL_PATTERNS.some((pattern) => pattern.test(header))) return true;
-
-  const extMatch = parsedPath.match(/\.[a-zA-Z0-9]+$/);
-  const ext = extMatch ? extMatch[0] : '';
-
-  const langPatterns = LANGUAGE_SPECIFIC.find((lang) => lang.extensions.includes(ext));
-
-  return langPatterns?.patterns.some((pattern) => pattern.test(header)) ?? false;
+  const header = getHeaderLines().join('\n');
+  const extension = /\.[a-zA-Z0-9]+$/.exec(path)?.[0] ?? '';
+  const language = LANGUAGE_SPECIFIC.find(({ extensions }) => extensions.includes(extension));
+  return [...UNIVERSAL_PATTERNS, ...(language?.patterns ?? [])].some((pattern) =>
+    pattern.test(header),
+  );
 }

@@ -4,215 +4,127 @@ import { simpleGit, type SimpleGit } from 'simple-git';
 
 import { DiffMode } from '@/types/watch';
 
-type FileWatcherConfig = {
-  watchPath: string;
-  diffMode: DiffMode;
-  debounceMs: number;
-  onChange: () => void;
-};
+type ModeWatch = { paths: ('.' | '.git')[]; ignore: string[]; gitFiles: string[] };
 
-type ModeWatchConfig = {
-  watchPaths: string[];
-  ignore: string[];
-};
+const GIT_DATA = ['.git/objects/**', '.git/refs/**'];
 
-const MODE_WATCH_CONFIGS: Record<DiffMode, ModeWatchConfig> = {
+const MODE_WATCHES: Record<DiffMode, ModeWatch> = {
   [DiffMode.DEFAULT]: {
-    watchPaths: ['.git'],
-    ignore: ['.git/objects/**', '.git/refs/**', 'node_modules/**'],
+    paths: ['.git'],
+    ignore: [...GIT_DATA, 'node_modules/**'],
+    gitFiles: ['HEAD'],
   },
   [DiffMode.WORKING]: {
-    watchPaths: ['.', '.git'],
-    ignore: ['.git/objects/**', '.git/refs/**', 'node_modules/**'],
+    paths: ['.', '.git'],
+    ignore: [...GIT_DATA, 'node_modules/**'],
+    gitFiles: ['index', 'HEAD'],
   },
-  [DiffMode.STAGED]: {
-    watchPaths: ['.git'],
-    ignore: ['.git/objects/**', '.git/refs/**'],
-  },
+  [DiffMode.STAGED]: { paths: ['.git'], ignore: GIT_DATA, gitFiles: ['index', 'HEAD'] },
   [DiffMode.DOT]: {
-    watchPaths: ['.', '.git'],
-    ignore: [
-      '.git/objects/**',
-      '.git/refs/**',
-      '.git/FETCH_HEAD',
-      '.git/ORIG_HEAD',
-      '.git/logs/**',
-      'node_modules/**',
-    ],
+    paths: ['.', '.git'],
+    ignore: [...GIT_DATA, '.git/FETCH_HEAD', '.git/ORIG_HEAD', '.git/logs/**', 'node_modules/**'],
+    gitFiles: ['HEAD'],
   },
-  [DiffMode.SPECIFIC]: {
-    watchPaths: [],
-    ignore: [],
-  },
+  [DiffMode.SPECIFIC]: { paths: [], ignore: [], gitFiles: [] },
 };
 
+function matchesPattern(filePath: string, pattern: string): boolean {
+  const regex = pattern.replaceAll('**', '.*').replaceAll('*', '[^/]*');
+  return new RegExp(regex).test(filePath);
+}
+
+type Subscription = { unsubscribe: () => Promise<void> };
+
 export class FileWatcherService {
-  private subscriptions: { unsubscribe: () => Promise<void> }[] = [];
-  private debounceTimer: NodeJS.Timeout | null = null;
-  private config: FileWatcherConfig | null = null;
-  private git: SimpleGit | null = null;
+  private subscriptions: Subscription[] = [];
+  private debounceTimer: NodeJS.Timeout | undefined;
 
   async start(
     diffMode: DiffMode,
-    watchPath: string,
+    repoPath: string,
     onChange: () => void,
     debounceMs = 300,
   ): Promise<void> {
-    this.config = { watchPath, diffMode, debounceMs, onChange };
-
     await this.stop();
-
     if (diffMode === DiffMode.SPECIFIC) {
       console.log('🔍 File watching disabled (specific commit comparison)');
       return;
     }
 
-    const modeConfig = MODE_WATCH_CONFIGS[diffMode];
-
-    this.git = simpleGit(watchPath);
-
+    const changed = () => {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = setTimeout(onChange, debounceMs);
+    };
     try {
-      await this.setupWatchers(modeConfig, watchPath);
+      await this.watch(MODE_WATCHES[diffMode], repoPath, changed);
     } catch (error) {
       console.error('❌ Failed to start file watcher:', error);
       throw error;
     }
   }
 
-  private async setupWatchers(modeConfig: ModeWatchConfig, basePath: string): Promise<void> {
+  private async watch(
+    { paths, ignore, gitFiles }: ModeWatch,
+    repoPath: string,
+    onChange: () => void,
+  ): Promise<void> {
     const { subscribe } = await import('@/git/nativeWatcher');
+    const git = simpleGit(repoPath);
 
-    for (const watchPath of modeConfig.watchPaths) {
-      let fullPath = join(basePath, watchPath);
+    const isRelevant = async (watched: '.' | '.git', path: string) => {
+      if (ignore.some((pattern) => matchesPattern(path, pattern))) return false;
+      if (watched === '.git') return gitFiles.includes(path.replace(/.*[/\\]/, ''));
+      if (/[/\\]\.git([/\\]|$)/.test(path.replace(repoPath, ''))) return false;
+      return !(await isGitignored(git, path.replace(`${repoPath}/`, '')));
+    };
 
-      if (watchPath === '.git') {
-        fullPath = await this.resolveGitDir(basePath);
-      }
-
+    for (const watched of paths) {
+      const folder = watched === '.git' ? await gitFolder(git, repoPath) : join(repoPath, watched);
       try {
         const subscription = (await subscribe(
-          fullPath,
-          async (err, events) => {
-            if (err) {
-              console.error(`Watch error for ${watchPath}:`, err);
+          folder,
+          async (error, events) => {
+            if (error) {
+              console.error(`Watch error for ${watched}:`, error);
               return;
             }
-
-            const relevantEvents = [];
-            for (const event of events) {
-              if (this.shouldIgnoreEvent(event.path, modeConfig.ignore)) {
-                continue;
-              }
-
-              if (
-                watchPath === '.' &&
-                /[/\\]\.git([/\\]|$)/.test(event.path.replace(basePath, ''))
-              ) {
-                continue;
-              }
-
-              if (watchPath === '.' && (await this.isGitignored(event.path, basePath))) {
-                continue;
-              }
-
-              if (watchPath === '.git') {
-                const fileName = event.path.replace(/.*[/\\]/, '');
-                const isRelevantGitFile = this.isRelevantGitFile(fileName, this.config?.diffMode);
-                if (!isRelevantGitFile) {
-                  continue;
-                }
-              }
-
-              relevantEvents.push(event);
-            }
-
-            if (relevantEvents.length > 0) {
-              this.debouncedChange();
+            for (const { path } of events) {
+              if (!(await isRelevant(watched, path))) continue;
+              onChange();
+              return;
             }
           },
-          {
-            ignore: modeConfig.ignore,
-          },
-        )) as { unsubscribe: () => Promise<void> };
-
+          { ignore },
+        )) as Subscription;
         this.subscriptions.push(subscription);
       } catch (error) {
-        console.warn(`⚠️  Could not watch ${fullPath}:`, error);
+        console.warn(`⚠️  Could not watch ${folder}:`, error);
       }
     }
-  }
-
-  private async resolveGitDir(basePath: string): Promise<string> {
-    try {
-      const git = simpleGit(basePath);
-      const gitDir = await git.revparse(['--git-dir']);
-      return resolve(basePath, gitDir.trim());
-    } catch {
-      return join(basePath, '.git');
-    }
-  }
-
-  private shouldIgnoreEvent(filePath: string, ignorePatterns: string[]): boolean {
-    return ignorePatterns.some((pattern) => this.matchesPattern(filePath, pattern));
-  }
-
-  private matchesPattern(filePath: string, pattern: string): boolean {
-    const regex = pattern.replaceAll('**', '.*').replaceAll('*', '[^/]*');
-    return new RegExp(regex).test(filePath);
-  }
-
-  private isRelevantGitFile(fileName: string, diffMode?: DiffMode): boolean {
-    if (!diffMode) return false;
-
-    switch (diffMode) {
-      case DiffMode.DEFAULT:
-      case DiffMode.DOT:
-        return fileName === 'HEAD';
-      case DiffMode.WORKING:
-      case DiffMode.STAGED:
-        return fileName === 'index' || fileName === 'HEAD';
-      case DiffMode.SPECIFIC:
-        return false;
-    }
-  }
-
-  private debouncedChange(): void {
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-    }
-
-    const debounceMs = this.config?.debounceMs || 300;
-    this.debounceTimer = setTimeout(() => this.config?.onChange(), debounceMs);
   }
 
   async stop(): Promise<void> {
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-      this.debounceTimer = null;
-    }
-
-    await Promise.all(
-      this.subscriptions.map(async (subscription) => {
-        try {
-          await subscription.unsubscribe();
-        } catch (error) {
-          console.warn('Error unsubscribing from file watcher:', error);
-        }
-      }),
-    );
+    clearTimeout(this.debounceTimer);
+    const stopping = this.subscriptions;
     this.subscriptions = [];
-  }
-
-  private async isGitignored(filePath: string, basePath: string): Promise<boolean> {
-    if (!this.git) return false;
-
-    const relativePath = filePath.replace(`${basePath}/`, '');
-
-    try {
-      const result = await this.git.checkIgnore([relativePath]);
-      return result.length > 0;
-    } catch {
-      return false;
-    }
+    await Promise.all(
+      stopping.map((subscription) =>
+        subscription.unsubscribe().catch((error: unknown) => {
+          console.warn('Error unsubscribing from file watcher:', error);
+        }),
+      ),
+    );
   }
 }
+
+const gitFolder = (git: SimpleGit, repoPath: string): Promise<string> =>
+  git.revparse(['--git-dir']).then(
+    (folder) => resolve(repoPath, folder.trim()),
+    () => join(repoPath, '.git'),
+  );
+
+const isGitignored = (git: SimpleGit, path: string): Promise<boolean> =>
+  git.checkIgnore([path]).then(
+    (ignored) => ignored.length > 0,
+    () => false,
+  );
