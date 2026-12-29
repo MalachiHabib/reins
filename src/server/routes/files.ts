@@ -21,29 +21,39 @@ const CONTENT_TYPES: Record<string, string> = {
   heif: 'image/heif',
 };
 
-export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: string }): Router {
+type FileRoutesOptions = { diff: ReviewedDiff; repoPath: string };
+
+export function fileRoutes({ diff, repoPath }: FileRoutesOptions): Router {
   const router = Router();
 
-  const unlessStdin =
-    (status: number, error: string): RequestHandler =>
-    (_req, res, next) => {
-      if (diff.isStdin) res.status(status).json({ error });
-      else next();
+  function unlessStdin(status: number, error: string): RequestHandler {
+    return (_req, res, next) => {
+      if (diff.isStdin) {
+        res.status(status).json({ error });
+      } else {
+        next();
+      }
     };
+  }
 
-  const pathInRepository = (filepath: unknown, res: Response): string | undefined => {
+  function pathInRepository(filepath: unknown, res: Response): string | undefined {
     const checked = repositoryRelativePath(repoPath, filepath);
-    if (checked.ok) return checked.path;
+    if (checked.ok) {
+      return checked.path;
+    }
     res.status(400).json({ error: checked.error });
     return undefined;
-  };
+  }
 
   router.get(
     /^\/api\/generated-status\/(.*)$/,
     unlessStdin(400, 'Generated status is not available for stdin diff'),
     async (req, res) => {
       const path = pathInRepository(req.params[0], res);
-      if (!path) return;
+      if (!path) {
+        return;
+      }
+
       const ref = (req.query.ref as string) || diff.selection.targetCommitish || 'HEAD';
       try {
         res.json(await diff.generatedStatus(path, ref));
@@ -54,21 +64,29 @@ export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: s
     },
   );
 
-  const lineCount = async (path: string, ref: unknown): Promise<number | undefined> =>
-    ref ? diff.parser.getLineCount(path, ref as string).catch(() => 0) : undefined;
+  async function lineCount(path: string, ref: unknown): Promise<number | undefined> {
+    if (!ref) {
+      return undefined;
+    }
+    return diff.parser.getLineCount(path, ref as string).catch(() => 0);
+  }
 
   router.get(
     /^\/api\/line-count\/(.*)$/,
     unlessStdin(404, 'Line count not available for stdin diff'),
     async (req, res) => {
-      const { oldRef, newRef, oldPath: renamedFrom } = req.query;
       const path = pathInRepository(req.params[0], res);
-      if (!path) return;
-      const oldPath = renamedFrom ? pathInRepository(renamedFrom, res) : path;
-      if (!oldPath) return;
+      if (!path) {
+        return;
+      }
+      const oldPath = req.query.oldPath ? pathInRepository(req.query.oldPath, res) : path;
+      if (!oldPath) {
+        return;
+      }
+
       res.json({
-        oldLineCount: await lineCount(oldPath, oldRef),
-        newLineCount: await lineCount(path, newRef),
+        oldLineCount: await lineCount(oldPath, req.query.oldRef),
+        newLineCount: await lineCount(path, req.query.newRef),
       });
     },
   );
@@ -78,11 +96,14 @@ export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: s
     unlessStdin(404, 'Blob content not available for stdin diff'),
     async (req, res) => {
       const path = pathInRepository(req.params[0], res);
-      if (!path) return;
+      if (!path) {
+        return;
+      }
       try {
-        const blob = await diff.parser.getBlobContent(path, (req.query.ref as string) || 'HEAD');
+        const ref = (req.query.ref as string) || 'HEAD';
+        const blob = await diff.parser.getBlobContent(path, ref);
         res.set({
-          'Content-Type': CONTENT_TYPES[getFileExtension(path) ?? ''] || 'application/octet-stream',
+          'Content-Type': contentTypeOf(path),
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           Pragma: 'no-cache',
           Expires: '0',
@@ -98,10 +119,15 @@ export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: s
   router.get('/api/look-around', async (req, res) => {
     const { file, line, name } = req.query;
     const path = repositoryRelativePath(repoPath, file);
-    if (diff.isStdin || !path.ok) {
-      res.status(400).json({ error: path.ok ? 'There is no code to look at' : path.error });
+    if (!path.ok) {
+      res.status(400).json({ error: path.error });
       return;
     }
+    if (diff.isStdin) {
+      res.status(400).json({ error: 'There is no code to look at' });
+      return;
+    }
+
     try {
       const around = await lookAround({
         repoPath,
@@ -111,17 +137,21 @@ export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: s
         line: Number(line) || 1,
         name: typeof name === 'string' ? name : undefined,
       });
-      res.json({
-        ...around,
-        code: (await diff.readFile(path.path))
-          .split('\n')
-          .slice(around.start - 1, around.end)
-          .join('\n'),
-      });
+      const text = await diff.readFile(path.path);
+      const code = text
+        .split('\n')
+        .slice(around.start - 1, around.end)
+        .join('\n');
+      res.json({ ...around, code });
     } catch {
       res.status(404).json({ error: 'File not found' });
     }
   });
 
   return router;
+}
+
+function contentTypeOf(path: string): string {
+  const extension = getFileExtension(path) || '';
+  return CONTENT_TYPES[extension] || 'application/octet-stream';
 }
