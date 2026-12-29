@@ -1,63 +1,65 @@
+import { lineSpan } from '@/utils/lineSpan';
 import type { CommentThread } from '@/client/types';
 import type { DiffFile, DiffLine, DiffSide } from '@/types/diff';
 import type { CursorPosition } from '@/client/keyboard/types';
 
-function lineNumberOn(line: DiffLine, side: DiffSide | undefined): number | undefined {
-  if (side === 'old') return line.oldLineNumber;
-  if (side === 'new') return line.newLineNumber;
-  return line.newLineNumber ?? line.oldLineNumber;
-}
+type SearchedFile = { file: DiffFile; fileIndex: number; lineNumber: number };
 
-function cursorSide(line: DiffLine, side: DiffSide | undefined): CursorPosition['side'] {
-  if (side) return side === 'old' ? 'left' : 'right';
-  return line.newLineNumber ? 'right' : 'left';
-}
-
-function findLinePosition(
-  file: DiffFile,
-  fileIndex: number,
-  targetLineNumber: number,
-  targetSide?: DiffSide,
+export function findCommentPosition(
+  thread: CommentThread,
+  files: DiffFile[],
 ): CursorPosition | null {
-  for (let chunkIndex = 0; chunkIndex < file.chunks.length; chunkIndex++) {
-    const chunk = file.chunks[chunkIndex];
-    if (!chunk) continue;
+  const fileIndex = files.findIndex((file) => file.path === thread.file);
+  const file = files[fileIndex];
+  if (file === undefined) {
+    return null;
+  }
 
-    for (let lineIndex = 0; lineIndex < chunk.lines.length; lineIndex++) {
-      const line = chunk.lines[lineIndex];
-      if (!line) continue;
-
-      if (lineNumberOn(line, targetSide) === targetLineNumber) {
-        return {
-          fileIndex,
-          chunkIndex,
-          lineIndex,
-          side: cursorSide(line, targetSide),
-        };
-      }
+  const searched = { file, fileIndex, lineNumber: lineSpan(thread.line)[1] };
+  const sides = [thread.side, 'new', 'old'] as const;
+  for (const side of sides) {
+    const position = findOnSide(searched, side);
+    if (position !== null) {
+      return position;
     }
   }
   return null;
 }
 
-export function findCommentPosition(
-  commentThread: CommentThread,
-  files: DiffFile[],
-): CursorPosition | null {
-  const fileIndex = files.findIndex((f) => f.path === commentThread.file);
-  if (fileIndex === -1) return null;
+function findOnSide(searched: SearchedFile, side: DiffSide | undefined): CursorPosition | null {
+  for (const [chunkIndex, chunk] of searched.file.chunks.entries()) {
+    const lineIndex = chunk.lines.findIndex(
+      (line) => lineNumberOn(line, side) === searched.lineNumber,
+    );
+    const line = chunk.lines[lineIndex];
+    if (line !== undefined) {
+      return {
+        fileIndex: searched.fileIndex,
+        chunkIndex,
+        lineIndex,
+        side: cursorSide(line, side),
+      };
+    }
+  }
+  return null;
+}
 
-  const file = files[fileIndex];
-  if (!file) return null;
+function lineNumberOn(line: DiffLine, side: DiffSide | undefined): number | undefined {
+  if (side === 'old') {
+    return line.oldLineNumber;
+  }
+  if (side === 'new') {
+    return line.newLineNumber;
+  }
+  return line.newLineNumber ?? line.oldLineNumber;
+}
 
-  const targetLineNumber = Array.isArray(commentThread.line)
-    ? commentThread.line[1]
-    : commentThread.line;
-  const targetSide = commentThread.side;
-
-  return (
-    findLinePosition(file, fileIndex, targetLineNumber, targetSide) ??
-    findLinePosition(file, fileIndex, targetLineNumber, 'new') ??
-    findLinePosition(file, fileIndex, targetLineNumber, 'old')
-  );
+function cursorSide(line: DiffLine, side: DiffSide | undefined): CursorPosition['side'] {
+  if (side === 'old') {
+    return 'left';
+  }
+  if (side === 'new') {
+    return 'right';
+  }
+  return line.newLineNumber ? 'right' : 'left';
 }
