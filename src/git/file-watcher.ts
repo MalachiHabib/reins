@@ -4,8 +4,10 @@ import { simpleGit, type SimpleGit } from 'simple-git';
 
 import { DiffMode } from '@/types/watch';
 
-type ModeWatch = { paths: ('.' | '.git')[]; ignore: string[]; gitFiles: string[] };
+type WatchedFolder = '.' | '.git';
+type ModeWatch = { paths: WatchedFolder[]; ignore: string[]; gitFiles: string[] };
 
+const GIT_FOLDER = /[/\\]\.git([/\\]|$)/;
 const GIT_DATA = ['.git/objects/**', '.git/refs/**'];
 
 const MODE_WATCHES: Record<DiffMode, ModeWatch> = {
@@ -28,11 +30,6 @@ const MODE_WATCHES: Record<DiffMode, ModeWatch> = {
   [DiffMode.SPECIFIC]: { paths: [], ignore: [], gitFiles: [] },
 };
 
-function matchesPattern(filePath: string, pattern: string): boolean {
-  const regex = pattern.replaceAll('**', '.*').replaceAll('*', '[^/]*');
-  return new RegExp(regex).test(filePath);
-}
-
 type Subscription = { unsubscribe: () => Promise<void> };
 
 export class FileWatcherService {
@@ -51,51 +48,45 @@ export class FileWatcherService {
       return;
     }
 
-    const changed = () => {
+    const notify = (): void => {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = setTimeout(onChange, debounceMs);
     };
+
     try {
-      await this.watch(MODE_WATCHES[diffMode], repoPath, changed);
+      await this.watch(MODE_WATCHES[diffMode], repoPath, notify);
     } catch (error) {
       console.error('❌ Failed to start file watcher:', error);
       throw error;
     }
   }
 
-  private async watch(
-    { paths, ignore, gitFiles }: ModeWatch,
-    repoPath: string,
-    onChange: () => void,
-  ): Promise<void> {
+  private async watch(mode: ModeWatch, repoPath: string, onChange: () => void): Promise<void> {
     const { subscribe } = await import('@/git/nativeWatcher');
     const git = simpleGit(repoPath);
 
-    const isRelevant = async (watched: '.' | '.git', path: string) => {
-      if (ignore.some((pattern) => matchesPattern(path, pattern))) return false;
-      if (watched === '.git') return gitFiles.includes(path.replace(/.*[/\\]/, ''));
-      if (/[/\\]\.git([/\\]|$)/.test(path.replace(repoPath, ''))) return false;
-      return !(await isGitignored(git, path.replace(`${repoPath}/`, '')));
-    };
-
-    for (const watched of paths) {
+    for (const watched of mode.paths) {
       const folder = watched === '.git' ? await gitFolder(git, repoPath) : join(repoPath, watched);
+
+      async function handleEvents(error: Error | null, events: { path: string }[]): Promise<void> {
+        if (error) {
+          console.error(`Watch error for ${watched}:`, error);
+          return;
+        }
+
+        const candidates = events
+          .map((event) => event.path)
+          .filter((path) => isWatched(path, watched, mode));
+        const hasChanged = await hasRelevantPath(candidates, watched, repoPath, git);
+        if (hasChanged) {
+          onChange();
+        }
+      }
+
       try {
-        const subscription = (await subscribe(
-          folder,
-          async (error, events) => {
-            if (error) {
-              console.error(`Watch error for ${watched}:`, error);
-              return;
-            }
-            for (const { path } of events) {
-              if (!(await isRelevant(watched, path))) continue;
-              onChange();
-              return;
-            }
-          },
-          { ignore },
-        )) as Subscription;
+        const subscription = (await subscribe(folder, handleEvents, {
+          ignore: mode.ignore,
+        })) as Subscription;
         this.subscriptions.push(subscription);
       } catch (error) {
         console.warn(`⚠️  Could not watch ${folder}:`, error);
@@ -117,14 +108,55 @@ export class FileWatcherService {
   }
 }
 
-const gitFolder = (git: SimpleGit, repoPath: string): Promise<string> =>
-  git.revparse(['--git-dir']).then(
+function gitFolder(git: SimpleGit, repoPath: string): Promise<string> {
+  return git.revparse(['--git-dir']).then(
     (folder) => resolve(repoPath, folder.trim()),
     () => join(repoPath, '.git'),
   );
+}
 
-const isGitignored = (git: SimpleGit, path: string): Promise<boolean> =>
-  git.checkIgnore([path]).then(
+function isGitignored(git: SimpleGit, path: string): Promise<boolean> {
+  return git.checkIgnore([path]).then(
     (ignored) => ignored.length > 0,
     () => false,
   );
+}
+
+function isWatched(path: string, watched: WatchedFolder, mode: ModeWatch): boolean {
+  const isIgnored = mode.ignore.some((pattern) => matchesPattern(path, pattern));
+  if (isIgnored) {
+    return false;
+  }
+  if (watched === '.git') {
+    const fileName = path.replace(/.*[/\\]/, '');
+    return mode.gitFiles.includes(fileName);
+  }
+  return true;
+}
+
+function matchesPattern(filePath: string, pattern: string): boolean {
+  const regex = pattern.replaceAll('**', '.*').replaceAll('*', '[^/]*');
+  return new RegExp(regex).test(filePath);
+}
+
+async function hasRelevantPath(
+  paths: string[],
+  watched: WatchedFolder,
+  repoPath: string,
+  git: SimpleGit,
+): Promise<boolean> {
+  if (watched === '.git') {
+    return paths.length > 0;
+  }
+
+  const sourcePaths = paths
+    .filter((path) => !GIT_FOLDER.test(path.replace(repoPath, '')))
+    .map((path) => path.replace(`${repoPath}/`, ''));
+  for (const path of sourcePaths) {
+    const isIgnored = await isGitignored(git, path);
+    if (!isIgnored) {
+      return true;
+    }
+  }
+  return false;
+}

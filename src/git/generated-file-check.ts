@@ -53,15 +53,8 @@ const FILENAME_SUFFIXES = [
 ] as const;
 
 const ROOT_PATH_PREFIXES = ['vendor/', 'node_modules/', 'dist/', 'build/', 'out/'] as const;
+const GENERATED_EXTENSION = /\.(?:generated|gen)\.\w+$/;
 const PATH_SEGMENTS = ['/generated/', '/gen/', '/__generated__/'] as const;
-
-const hasGeneratedPath = (path: string, fileName: string): boolean =>
-  EXACT_FILENAMES.has(fileName) ||
-  FILENAME_SUFFIXES.some((suffix) => fileName.endsWith(suffix)) ||
-  /\.(?:generated|gen)\.\w+$/.test(fileName) ||
-  (fileName.endsWith('.go') && (fileName.startsWith('mock_') || path.includes('mocks/'))) ||
-  ROOT_PATH_PREFIXES.some((prefix) => path.startsWith(prefix)) ||
-  PATH_SEGMENTS.some((segment) => path.includes(segment));
 
 const UNIVERSAL_PATTERNS: RegExp[] = [
   /@generated\b/,
@@ -172,14 +165,43 @@ const LANGUAGE_SPECIFIC: LanguagePattern[] = [
 ];
 
 export function isGeneratedFile(path: string, getHeaderLines?: () => string[]): boolean {
-  const fileName = path.split('/').at(-1) ?? '';
-  if (hasGeneratedPath(path, fileName)) return true;
-  if (!getHeaderLines || /\.(md|markdown)$/i.test(fileName)) return false;
+  const fileName = path.split('/').at(-1) || '';
+  if (hasGeneratedPath(path, fileName)) {
+    return true;
+  }
+  if (!getHeaderLines || /\.(md|markdown)$/i.test(fileName)) {
+    return false;
+  }
 
   const header = getHeaderLines().join('\n');
-  const extension = /\.[a-zA-Z0-9]+$/.exec(path)?.[0] ?? '';
-  const language = LANGUAGE_SPECIFIC.find(({ extensions }) => extensions.includes(extension));
-  return [...UNIVERSAL_PATTERNS, ...(language?.patterns ?? [])].some((pattern) =>
-    pattern.test(header),
+  const patterns = [...UNIVERSAL_PATTERNS, ...patternsForLanguage(path)];
+  return patterns.some((pattern) => pattern.test(header));
+}
+
+function hasGeneratedPath(path: string, fileName: string): boolean {
+  const isGoMock =
+    fileName.endsWith('.go') && (fileName.startsWith('mock_') || path.includes('mocks/'));
+
+  return (
+    isGoMock ||
+    EXACT_FILENAMES.has(fileName) ||
+    GENERATED_EXTENSION.test(fileName) ||
+    FILENAME_SUFFIXES.some((suffix) => fileName.endsWith(suffix)) ||
+    ROOT_PATH_PREFIXES.some((prefix) => path.startsWith(prefix)) ||
+    PATH_SEGMENTS.some((segment) => path.includes(segment))
   );
+}
+
+function patternsForLanguage(path: string): RegExp[] {
+  const match = /\.[a-zA-Z0-9]+$/.exec(path);
+  if (match === null) {
+    return [];
+  }
+
+  const extension = match[0];
+  const language = LANGUAGE_SPECIFIC.find((each) => each.extensions.includes(extension));
+  if (language === undefined) {
+    return [];
+  }
+  return language.patterns;
 }
