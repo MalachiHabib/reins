@@ -59,9 +59,8 @@ type ClickedLineTarget = {
   navigationSide: 'left' | 'right';
 };
 
-const isExpandedLine = (line: DiffLine | undefined): boolean => {
-  return line !== undefined && 'isExpanded' in line && line.isExpanded === true;
-};
+const isExpandedLine = (line: DiffLine | undefined): boolean =>
+  line !== undefined && 'isExpanded' in line && line.isExpanded === true;
 
 const getSideBySideLineClass = (line: DiffLine | undefined, isExpanded: boolean): string => {
   if (isExpanded) {
@@ -83,7 +82,7 @@ const getClickedLineTarget = (
   target: HTMLElement,
   sideLine: SideBySideLine,
 ): ClickedLineTarget | null => {
-  const isInOldSide = target.closest('td:nth-child(1)') || target.closest('td:nth-child(2)');
+  const isInOldSide = target.closest('td:nth-child(1), td:nth-child(2)');
   if (isInOldSide) {
     if (
       !sideLine.oldLineNumber ||
@@ -102,7 +101,7 @@ const getClickedLineTarget = (
     };
   }
 
-  const isInNewSide = target.closest('td:nth-child(3)') || target.closest('td:nth-child(4)');
+  const isInNewSide = target.closest('td:nth-child(3), td:nth-child(4)');
   if (!isInNewSide) return null;
 
   if (
@@ -126,6 +125,27 @@ const placeOf = (line: DiffLine): LineSelection | null =>
   line.type !== 'delete' && line.newLineNumber
     ? { side: 'new', lineNumber: line.newLineNumber }
     : null;
+
+type ThreadLayout = 'left' | 'right' | 'full';
+
+const LAYOUT_CLASS: Record<ThreadLayout, string> = {
+  left: 'justify-start',
+  right: 'justify-end',
+  full: 'justify-center',
+};
+
+const getCommentLayout = (sideLine: SideBySideLine): ThreadLayout => {
+  if (sideLine.oldLine?.type === 'delete' && sideLine.newLine?.type === 'add') {
+    return sideLine.newLineNumber ? 'right' : 'left';
+  }
+  if (sideLine.oldLine?.type === 'delete') {
+    return 'left';
+  }
+  if (sideLine.newLine?.type === 'add') {
+    return 'right';
+  }
+  return 'full';
+};
 
 export function SideBySideDiffChunk({
   chunk,
@@ -196,19 +216,6 @@ export function SideBySideDiffChunk({
     [],
   );
 
-  const getCommentLayout = (sideLine: SideBySideLine): 'left' | 'right' | 'full' => {
-    if (sideLine.oldLine?.type === 'delete' && sideLine.newLine?.type === 'add') {
-      return sideLine.newLineNumber ? 'right' : 'left';
-    }
-    if (sideLine.oldLine?.type === 'delete') {
-      return 'left';
-    }
-    if (sideLine.newLine?.type === 'add') {
-      return 'right';
-    }
-    return 'full';
-  };
-
   const getSelectedLineStyle = (side: DiffSide, sideLine: SideBySideLine): string => {
     const lineNumber = side === 'old' ? sideLine.oldLineNumber : sideLine.newLineNumber;
     if (!lineNumber) {
@@ -257,7 +264,8 @@ export function SideBySideDiffChunk({
                 return (
                   cursor.chunkIndex === chunkIndex && cursor.lineIndex === oldLineOriginalIndex
                 );
-              } else if (cursor.side === 'right' && newLineOriginalIndex >= 0) {
+              }
+              if (cursor.side === 'right' && newLineOriginalIndex >= 0) {
                 return (
                   cursor.chunkIndex === chunkIndex && cursor.lineIndex === newLineOriginalIndex
                 );
@@ -313,10 +321,8 @@ export function SideBySideDiffChunk({
                   onMouseEnter={(e) => {
                     const target = e.target;
                     if (!(target instanceof HTMLElement)) return;
-                    const isInOldSide =
-                      target.closest('td:nth-child(1)') || target.closest('td:nth-child(2)');
-                    const isInNewSide =
-                      target.closest('td:nth-child(3)') || target.closest('td:nth-child(4)');
+                    const isInOldSide = target.closest('td:nth-child(1), td:nth-child(2)');
+                    const isInNewSide = target.closest('td:nth-child(3), td:nth-child(4)');
 
                     if (isInOldSide && sideLine.oldLineNumber) {
                       setHoveredLine({
@@ -333,10 +339,8 @@ export function SideBySideDiffChunk({
                   onMouseMove={(e) => {
                     const target = e.target;
                     if (!(target instanceof HTMLElement)) return;
-                    const isInOldSide =
-                      target.closest('td:nth-child(1)') || target.closest('td:nth-child(2)');
-                    const isInNewSide =
-                      target.closest('td:nth-child(3)') || target.closest('td:nth-child(4)');
+                    const isInOldSide = target.closest('td:nth-child(1), td:nth-child(2)');
+                    const isInNewSide = target.closest('td:nth-child(3), td:nth-child(4)');
 
                     if (isInOldSide && sideLine.oldLineNumber) {
                       if (
@@ -448,7 +452,7 @@ export function SideBySideDiffChunk({
                     <td colSpan={4} className="p-0 border-t border-github-border">
                       {allThreads.map((thread) => {
                         const threadSide = thread.side || 'new';
-                        let layout: 'left' | 'right' | 'full';
+                        let layout: ThreadLayout;
 
                         if (threadSide === 'old' && sideLine.oldLineNumber) {
                           layout = 'left';
@@ -459,17 +463,8 @@ export function SideBySideDiffChunk({
                         }
 
                         return (
-                          <div
-                            key={thread.id}
-                            className={`flex ${
-                              layout === 'left'
-                                ? 'justify-start'
-                                : layout === 'right'
-                                  ? 'justify-end'
-                                  : 'justify-center'
-                            }`}
-                          >
-                            <div className={`${layout === 'full' ? 'w-full' : 'w-1/2'}`}>
+                          <div key={thread.id} className={`flex ${LAYOUT_CLASS[layout]}`}>
+                            <div className={layout === 'full' ? 'w-full' : 'w-1/2'}>
                               <div className="m-2 mx-3">
                                 <CommentThreadCard
                                   thread={thread}
@@ -499,7 +494,7 @@ export function SideBySideDiffChunk({
                         <div
                           className={`flex ${commentRange.side === 'old' ? 'justify-start' : 'justify-end'}`}
                         >
-                          <div className={`w-1/2`}>
+                          <div className="w-1/2">
                             <CommentForm {...formProps} syntaxTheme={syntaxTheme} />
                           </div>
                         </div>

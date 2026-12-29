@@ -41,8 +41,7 @@ describe('useExpandedLines', () => {
     vi.clearAllMocks();
 
     vi.mocked(global.fetch).mockImplementation((input: string | URL | Request) => {
-      const rawUrl =
-        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const rawUrl = input instanceof Request ? input.url : String(input);
       const url = new URL(rawUrl, 'http://localhost');
       const ref = url.searchParams.get('ref');
 
@@ -114,8 +113,7 @@ describe('useExpandedLines', () => {
     let baseAContent = 'base a line 1\nold changed line\n';
 
     vi.mocked(global.fetch).mockImplementation((input: string | URL | Request) => {
-      const rawUrl =
-        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const rawUrl = input instanceof Request ? input.url : String(input);
       const url = new URL(rawUrl, 'http://localhost');
       const ref = url.searchParams.get('ref');
 

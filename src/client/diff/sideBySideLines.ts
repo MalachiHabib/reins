@@ -16,6 +16,48 @@ export type SideBySideLine = {
   wordLevelDiff?: WordLevelDiffResult;
 };
 
+export function changeRunAt(lines: DiffLine[], start: number) {
+  let addStart = start;
+  while (lines[addStart]?.type === 'delete') addStart++;
+  let end = addStart;
+  while (lines[end]?.type === 'add') end++;
+  return {
+    deleted: lines.slice(start, addStart),
+    added: lines.slice(addStart, end),
+    addStart,
+    end,
+  };
+}
+
+export function wordDiffOf(
+  deleted: DiffLine | undefined,
+  added: DiffLine | undefined,
+): WordLevelDiffResult | undefined {
+  if (!deleted || !added) return undefined;
+  if (!shouldComputeWordDiff(deleted.content, added.content)) return undefined;
+  return computeWordLevelDiff(deleted.content, added.content);
+}
+
+function pairChangeRun(
+  run: ReturnType<typeof changeRunAt>,
+  start: { index: number; oldLine: number; newLine: number },
+): SideBySideLine[] {
+  const length = Math.max(run.deleted.length, run.added.length);
+  return Array.from({ length }, (_, k) => {
+    const oldLine = run.deleted[k];
+    const newLine = run.added[k];
+    return {
+      oldLine,
+      newLine,
+      oldLineNumber: oldLine && (oldLine.oldLineNumber ?? start.oldLine + k),
+      newLineNumber: newLine && (newLine.newLineNumber ?? start.newLine + k),
+      oldLineOriginalIndex: oldLine && start.index + k,
+      newLineOriginalIndex: newLine && run.addStart + k,
+      wordLevelDiff: wordDiffOf(oldLine, newLine),
+    };
+  });
+}
+
 export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): SideBySideLine[] {
   const result: SideBySideLine[] = [];
   let oldLineNum = oldStart;
@@ -24,12 +66,17 @@ export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): Sid
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
-    if (!line) {
-      i++;
+    if (line?.type === 'delete') {
+      const run = changeRunAt(lines, i);
+      const start = { index: i, oldLine: oldLineNum, newLine: newLineNum };
+      for (const pair of pairChangeRun(run, start)) result.push(pair);
+      oldLineNum += run.deleted.length;
+      newLineNum += run.added.length;
+      i = run.end;
       continue;
     }
 
-    if (line.type === 'normal') {
+    if (line?.type === 'normal') {
       result.push({
         oldLine: line,
         newLine: { ...line },
@@ -40,61 +87,15 @@ export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): Sid
       });
       oldLineNum++;
       newLineNum++;
-      i++;
-    } else if (line.type === 'delete') {
-      let j = i + 1;
-      while (j < lines.length && lines[j]?.type === 'delete') {
-        j++;
-      }
-
-      const deleteLines = lines.slice(i, j);
-      const deleteStartIndex = i;
-      const addLines: DiffLine[] = [];
-      const addStartIndex = j;
-
-      while (j < lines.length && lines[j]?.type === 'add') {
-        const addLine = lines[j];
-        if (addLine) {
-          addLines.push(addLine);
-        }
-        j++;
-      }
-
-      const maxLines = Math.max(deleteLines.length, addLines.length);
-      for (let k = 0; k < maxLines; k++) {
-        const deleteLine = deleteLines[k];
-        const addLine = addLines[k];
-
-        let wordLevelDiff: WordLevelDiffResult | undefined;
-        if (deleteLine && addLine) {
-          if (shouldComputeWordDiff(deleteLine.content, addLine.content)) {
-            wordLevelDiff = computeWordLevelDiff(deleteLine.content, addLine.content);
-          }
-        }
-
-        result.push({
-          oldLine: deleteLine,
-          newLine: addLine,
-          oldLineNumber: deleteLine ? (deleteLine.oldLineNumber ?? oldLineNum + k) : undefined,
-          newLineNumber: addLine ? (addLine.newLineNumber ?? newLineNum + k) : undefined,
-          oldLineOriginalIndex: deleteLine ? deleteStartIndex + k : undefined,
-          newLineOriginalIndex: addLine ? addStartIndex + k : undefined,
-          wordLevelDiff,
-        });
-      }
-
-      oldLineNum += deleteLines.length;
-      newLineNum += addLines.length;
-      i = j;
-    } else if (line.type === 'add') {
+    } else if (line?.type === 'add') {
       result.push({
         newLine: line,
         newLineNumber: line.newLineNumber ?? newLineNum,
         newLineOriginalIndex: i,
       });
       newLineNum++;
-      i++;
     }
+    i++;
   }
 
   return result;
