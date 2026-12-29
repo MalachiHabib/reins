@@ -1,8 +1,8 @@
-import { execFileSync } from 'child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { readFile } from 'fs/promises';
-import { tmpdir } from 'os';
-import { dirname, join } from 'path';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -95,7 +95,7 @@ describe('lookAround', () => {
   });
 
   it('finds the function again by name after its lines moved', async () => {
-    write('src/orders.ts', `\n\n\n\n\n\n${'export function findOrder() {\n  return 1;\n}\n'}`);
+    write('src/orders.ts', `\n\n\n\n\n\nexport function findOrder() {\n  return 1;\n}\n`);
     expect(await look('src/orders.ts', 4, 'findOrder')).toMatchObject({ start: 7, end: 9 });
   });
 

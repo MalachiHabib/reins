@@ -1,4 +1,4 @@
-import { join, resolve } from 'path';
+import { join, resolve } from 'node:path';
 
 import { simpleGit, type SimpleGit } from 'simple-git';
 
@@ -157,7 +157,7 @@ export class FileWatcherService {
   }
 
   private matchesPattern(filePath: string, pattern: string): boolean {
-    const regex = pattern.replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*');
+    const regex = pattern.replaceAll('**', '.*').replaceAll('*', '[^/]*');
     return new RegExp(regex).test(filePath);
   }
 
@@ -171,7 +171,7 @@ export class FileWatcherService {
       case DiffMode.WORKING:
       case DiffMode.STAGED:
         return fileName === 'index' || fileName === 'HEAD';
-      default:
+      case DiffMode.SPECIFIC:
         return false;
     }
   }
@@ -206,7 +206,7 @@ export class FileWatcherService {
   private async isGitignored(filePath: string, basePath: string): Promise<boolean> {
     if (!this.git) return false;
 
-    const relativePath = filePath.replace(basePath + '/', '');
+    const relativePath = filePath.replace(`${basePath}/`, '');
 
     try {
       const result = await this.git.checkIgnore([relativePath]);

@@ -11,7 +11,7 @@ describe('parseCodeView', () => {
 
   it('rejects anything else', () => {
     expect(() => parseCodeView('split')).toThrow('--view must be one of diff, file, got "split"');
-    expect(() => parseCodeView('')).toThrow();
+    expect(() => parseCodeView('')).toThrow('got ""');
   });
 });
 

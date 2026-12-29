@@ -24,14 +24,7 @@ function normalizeWidget(value: unknown): ReviewWidget {
 
   const type = value.type.trim();
   const lifted = type === 'mermaid' ? liftFrontMatterTitle(value.source) : { source: value.source };
-  const ownTitle =
-    type === 'likec4'
-      ? likeC4IndexTitle(value.source)
-      : type === 'html'
-        ? htmlTitle(value.source)
-        : type === 'markdown'
-          ? markdownTitle(value.source)
-          : lifted.title;
+  const ownTitle = TITLE_READERS.get(type)?.(value.source) ?? lifted.title;
   const title = isNonEmptyString(value.title) ? value.title.trim() : ownTitle;
 
   return { type, source: lifted.source, ...(title ? { title } : {}) };
@@ -48,6 +41,12 @@ function htmlTitle(source: string): string | undefined {
 function markdownTitle(source: string): string | undefined {
   return /^#[ \t]+(.+?)[ \t#]*$/m.exec(source)?.[1]?.trim() || undefined;
 }
+
+const TITLE_READERS = new Map([
+  ['likec4', likeC4IndexTitle],
+  ['html', htmlTitle],
+  ['markdown', markdownTitle],
+]);
 
 function liftFrontMatterTitle(source: string): {
   title?: string;

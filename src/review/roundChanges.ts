@@ -17,6 +17,14 @@ type Options = {
   parser: GitDiffParser;
 };
 
+type PatchRequest = {
+  from: string;
+  to: string;
+  now: string;
+  paths: string[];
+  context: number;
+};
+
 export class RoundChanges {
   private readonly patches = new Map<string, string>();
 
@@ -28,7 +36,13 @@ export class RoundChanges {
     return Object.fromEntries(
       this.historiesUntil(now).map(({ id, file, history }) => {
         const segments = history.segments.map((segment) => {
-          const withContext = this.patch(segment.from, segment.to, now, [file], 3);
+          const withContext = this.patch({
+            from: segment.from,
+            to: segment.to,
+            now,
+            paths: [file],
+            context: 3,
+          });
           const near = hunksHolding(withContext, parseHunks(segment.patch), file);
           return { ...segment, chunks: this.chunksOf(near) };
         });
@@ -48,12 +62,14 @@ export class RoundChanges {
           .map((hunk) => `${file}:${hunk.oldStart}`),
       ),
     );
-    return splitGitPatch(this.patch(from, to, now, [], 0)).flatMap((patch) => {
+    return splitGitPatch(this.patch({ from, to, now, paths: [], context: 0 })).flatMap((patch) => {
       const path = this.options.parser.parseStdinDiff(patch).files[0]?.path;
       if (!path) return [];
       const hunks = parseHunks(patch).filter((hunk) => !explained.has(`${path}:${hunk.oldStart}`));
       if (hunks.length === 0) return [];
-      const chunks = this.chunksOf(hunksHolding(this.patch(from, to, now, [path], 3), hunks, path));
+      const chunks = this.chunksOf(
+        hunksHolding(this.patch({ from, to, now, paths: [path], context: 3 }), hunks, path),
+      );
       const changes = hunks.map((hunk) => hunk.text).join('\n');
       return chunks.length > 0 ? [{ path, chunks, patch: changes }] : [];
     });
@@ -103,17 +119,17 @@ export class RoundChanges {
         { round: -1, commit: now },
       ];
       const history = buildThreadHistory(on.start, on.end, stops, (from, to) =>
-        this.patch(from, to, now, [file], 0),
+        this.patch({ from, to, now, paths: [file], context: 0 }),
       );
       return [{ id, file, history }];
     });
   }
 
-  private patch(from: string, to: string, now: string, paths: string[], context: number): string {
+  private patch({ from, to, now, paths, context }: PatchRequest): string {
     const key = `${from}:${to}:${context}:${paths.join('\0')}`;
     const known = this.patches.get(key);
     if (known !== undefined) return known;
-    const patch = patchBetween(this.options.repoPath, from, to, paths, context);
+    const patch = patchBetween(this.options.repoPath, from, to, { paths, context });
     if (to !== now) this.patches.set(key, patch);
     return patch;
   }

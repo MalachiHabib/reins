@@ -6,7 +6,7 @@ const READS = new Set(['GET', 'HEAD']);
 
 function hostnameOf(host: string): string {
   try {
-    return new URL(`http://${host}`).hostname.replace(/^\[|\]$/g, '');
+    return new URL(`http://${host}`).hostname.replaceAll(/^\[|\]$/g, '');
   } catch {
     return '';
   }
