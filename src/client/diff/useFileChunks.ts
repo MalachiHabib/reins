@@ -9,6 +9,7 @@ import {
   expansionFor,
   getMergedChunksForVersion,
 } from '@/client/diff/mergedChunks';
+import { lineSpan } from '@/utils/lineSpan';
 import { useCodeView } from '@/client/diff/useCodeView';
 import { useExpandedLines, type MergedChunk } from '@/client/diff/useExpandedLines';
 import { useWholeFiles } from '@/client/diff/useWholeFiles';
@@ -42,9 +43,7 @@ export function useFileChunks({
   });
 
   const getMergedChunksRef = useRef(getMergedChunks);
-  useEffect(() => {
-    getMergedChunksRef.current = getMergedChunks;
-  }, [getMergedChunks]);
+  getMergedChunksRef.current = getMergedChunks;
 
   const codeView = useCodeView(diffData?.view);
   const { viewOf, toggleFile } = codeView;
@@ -70,13 +69,10 @@ export function useFileChunks({
   );
 
   const [mergedChunksState, setMergedChunksState] = useState(EMPTY_MERGED_CHUNKS_STATE);
-  const filesByPath = useMemo(() => {
-    const map = new Map<string, DiffFile>();
-    diffData?.files.forEach((file) => {
-      map.set(file.path, file);
-    });
-    return map;
-  }, [diffData]);
+  const filesByPath = useMemo(
+    () => new Map(diffData?.files.map((file) => [file.path, file])),
+    [diffData],
+  );
 
   useEffect(() => {
     if (!diffData) {
@@ -103,14 +99,15 @@ export function useFileChunks({
     });
   }, [renderedFilePaths, filesByPath, collapsedFiles, wantsWholeFile, loadWholeFile]);
 
-  const navigableFiles = useMemo(() => {
-    if (!diffData) return [];
-    return diffData.files.map((file) => ({
-      ...file,
-      chunks:
-        getMergedChunksForVersion(mergedChunksState, diffDataVersion, file.path) ?? file.chunks,
-    }));
-  }, [diffData, diffDataVersion, mergedChunksState]);
+  const navigableFiles = useMemo(
+    () =>
+      (diffData?.files ?? []).map((file) => ({
+        ...file,
+        chunks:
+          getMergedChunksForVersion(mergedChunksState, diffDataVersion, file.path) ?? file.chunks,
+      })),
+    [diffData, diffDataVersion, mergedChunksState],
+  );
 
   const toggleWholeFile = useCallback(
     (path: string) => {
@@ -163,7 +160,7 @@ export function useRevealedThreads({
       if (!file || chunks.length === 0) continue;
       for (const thread of fileThreads) {
         if (thread.side === 'old') continue;
-        const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
+        const line = lineSpan(thread.line)[1];
         const key = `${diffDataVersion}:${path}:${line}`;
         if (revealedRef.current.has(key)) continue;
         const expansion = expansionFor(chunks, line);

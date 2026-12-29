@@ -3,7 +3,10 @@ import type { CommentThread, FileComment } from '@/client/types';
 import { Settings, FileText } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 
-import type { DiffSelection, FileChange } from '@/types/diff';
+import type { FileChange } from '@/types/diff';
+import type { CommentTrigger } from '@/client/comments/useLineCommenting';
+import type { ThreadProps } from '@/client/diff/diffChunkProps';
+import { lineSpan } from '@/utils/lineSpan';
 import { createDiffSelection, getDiffSelectionKey } from '@/utils/diffSelection';
 
 import { ChangedLines } from '@/client/rounds/ChangedLines';
@@ -87,34 +90,21 @@ function App() {
   const clearAskFocus = useCallback(() => setAskFocus(null), []);
   const diffScrollContainerRef = useRef<HTMLElement | null>(null);
 
-  const resolvedSelection = useMemo<DiffSelection | null>(() => {
-    if (!diffData?.baseCommitish || !diffData?.targetCommitish) {
-      return null;
-    }
-
-    return createDiffSelection(
-      diffData.baseCommitish,
-      diffData.targetCommitish,
-      diffData.requestedBaseMode,
-    );
-  }, [diffData]);
-  const resolvedSelectionKey = useMemo(() => {
-    if (!resolvedSelection) {
-      return null;
-    }
-
-    return getDiffSelectionKey(resolvedSelection);
-  }, [resolvedSelection]);
+  const selection =
+    diffData?.baseCommitish && diffData.targetCommitish
+      ? createDiffSelection(
+          diffData.baseCommitish,
+          diffData.targetCommitish,
+          diffData.requestedBaseMode,
+        )
+      : null;
+  const selectionKey = selection && getDiffSelectionKey(selection);
+  const reviewKey = selectionKey
+    ? `${diffData?.repositoryId ?? 'default'}:${selectionKey}`
+    : 'review';
 
   const { settings, updateSettings } = useSharedAppearance();
 
-  const commentsContextKey = useMemo(() => {
-    if (!resolvedSelectionKey) {
-      return null;
-    }
-
-    return `${diffData?.repositoryId ?? 'default'}:${resolvedSelectionKey}`;
-  }, [diffData?.repositoryId, resolvedSelectionKey]);
   const { comments, rounds, addThread, replyToThread, updateMessage, removeThread, removeMessage } =
     review;
   const [hasFailedToSave, setHasFailedToSave] = useState(false);
@@ -155,9 +145,9 @@ function App() {
     setFilesViewed,
     clearViewedFiles,
   } = useViewedFiles({
-    baseCommitish: resolvedSelection?.baseCommitish,
-    targetCommitish: resolvedSelection?.targetCommitish,
-    baseMode: resolvedSelection?.baseMode,
+    baseCommitish: selection?.baseCommitish,
+    targetCommitish: selection?.targetCommitish,
+    baseMode: selection?.baseMode,
     currentCommitHash: diffData?.commit,
     repositoryId: diffData?.repositoryId,
     initialFiles: diffData?.files,
@@ -193,7 +183,7 @@ function App() {
     toggleAllFilesCollapsed,
   } = useCollapsedFiles({
     diffData,
-    resolvedSelectionKey,
+    resolvedSelectionKey: selectionKey,
     viewedFiles,
     hasLoadedInitialViewedFiles,
     toggleFileViewed,
@@ -239,11 +229,7 @@ function App() {
   });
   useRevealedThreads({ threadsByFile, filesByPath, chunksOf, diffDataVersion, expandLines });
 
-  const [commentTrigger, setCommentTrigger] = useState<{
-    fileIndex: number;
-    chunkIndex: number;
-    lineIndex: number;
-  } | null>(null);
+  const [commentTrigger, setCommentTrigger] = useState<CommentTrigger | null>(null);
   const hoveredFileIndexRef = useRef<number | null>(null);
   const getHoveredFileIndex = useCallback(() => hoveredFileIndexRef.current, []);
 
@@ -269,13 +255,7 @@ function App() {
       onLook: (file, line) => openLook({ file, start: line, end: line }),
       bracketsStepFiles: rounds.length === 0,
       onCreateComment: () => {
-        if (cursor) {
-          setCommentTrigger({
-            fileIndex: cursor.fileIndex,
-            chunkIndex: cursor.chunkIndex,
-            lineIndex: cursor.lineIndex,
-          });
-        }
+        if (cursor) setCommentTrigger(cursor);
       },
       onRefresh: () => void fetchDiffData(),
     });
@@ -283,12 +263,8 @@ function App() {
   const handleViewedButtonToggle = useCallback(
     (filePath: string) => {
       void toggleFileReviewed(filePath);
-      if (diffData) {
-        const fileIndex = diffData.files.findIndex((f) => f.path === filePath);
-        if (fileIndex !== -1) {
-          rememberFilePosition(fileIndex);
-        }
-      }
+      const fileIndex = diffData?.files.findIndex((file) => file.path === filePath) ?? -1;
+      if (fileIndex !== -1) rememberFilePosition(fileIndex);
     },
     [toggleFileReviewed, diffData, rememberFilePosition],
   );
@@ -311,19 +287,12 @@ function App() {
 
   const handleLineClick = useCallback(
     (fileIndex: number, chunkIndex: number, lineIndex: number, side: 'left' | 'right') => {
-      setCursorPosition({
-        fileIndex,
-        chunkIndex,
-        lineIndex,
-        side,
-      });
+      setCursorPosition({ fileIndex, chunkIndex, lineIndex, side });
     },
     [setCursorPosition],
   );
 
-  const handleCommentTriggerHandled = useCallback(() => {
-    setCommentTrigger(null);
-  }, [setCommentTrigger]);
+  const clearCommentTrigger = useCallback(() => setCommentTrigger(null), []);
 
   const handleAddComment = useCallback(
     async ({ file, line, body, codeContent, side }: FileComment): Promise<void> => {
@@ -357,26 +326,18 @@ function App() {
       }),
     );
 
-  const handleNavigateToComment = (thread: CommentThread) => {
-    if (!diffData) return;
-
-    const position = findCommentPosition(thread, diffData.files);
-    if (position) {
-      setCursorPosition(position);
-    }
-  };
-
   const handleSelectConversation = (thread: CommentThread) => {
     const page = (diffData?.widgets ?? [])
       .filter(isPlanWidget)
       .findIndex((plan, index) => planThreadPath(plan, index) === thread.file);
     if (page >= 0) {
-      setPlanFocus({ page, line: Array.isArray(thread.line) ? thread.line[0] : thread.line });
+      setPlanFocus({ page, line: lineSpan(thread.line)[0] });
       return;
     }
     if (!widgetFilePaths.has(thread.file)) setMainView('files');
     if (filesByPath.has(thread.file)) ensureFilesRenderedUpTo(thread.file);
-    handleNavigateToComment(thread);
+    const position = diffData && findCommentPosition(thread, diffData.files);
+    if (position) setCursorPosition(position);
     flashThread(thread.id);
   };
 
@@ -416,24 +377,8 @@ function App() {
       </div>
     );
   }
-
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen bg-github-bg-primary text-center gap-2">
-        <h2 className="text-github-danger text-2xl mb-2">Error</h2>
-        <p className="text-github-text-secondary text-base">{error}</p>
-      </div>
-    );
-  }
-
-  if (!diffData) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen bg-github-bg-primary text-center gap-2">
-        <h2 className="text-github-danger text-2xl mb-2">No data</h2>
-        <p className="text-github-text-secondary text-base">No diff data available</p>
-      </div>
-    );
-  }
+  if (error) return <NothingToShow title="Error" reason={error} />;
+  if (!diffData) return <NothingToShow title="No data" reason="No diff data available" />;
 
   const isPiped = isPipedDiff(diffData.targetCommitish);
   const allWidgets = diffData.widgets ?? [];
@@ -444,15 +389,18 @@ function App() {
   const diagramViewIds = viewIdsOf(lensWidget?.source);
   const planWidgets = allWidgets.filter(isPlanWidget);
   const reviewWidgets = allWidgets.filter((widget) => !isPlanWidget(widget));
-  const widgetComments: WidgetComments = {
-    threadsByFile,
+  const threadProps: ThreadProps = {
     showAuthorBadges,
     syntaxTheme: settings.syntaxTheme,
-    onAddComment: handleAddComment,
     onRemoveThread: handleRemoveThread,
     onReplyToThread: replyToThread,
     onRemoveMessage: handleRemoveMessage,
     onUpdateMessage: updateMessage,
+  };
+  const widgetComments: WidgetComments = {
+    ...threadProps,
+    threadsByFile,
+    onAddComment: handleAddComment,
   };
 
   const threadCard = (thread: CommentThread) => (
@@ -460,12 +408,7 @@ function App() {
       key={thread.id}
       thread={thread}
       location={thread.file === WHOLE_REVIEW ? 'Whole change' : undefined}
-      showAuthorBadges={showAuthorBadges}
-      onRemoveThread={handleRemoveThread}
-      onReplyToThread={replyToThread}
-      onRemoveMessage={handleRemoveMessage}
-      onUpdateMessage={updateMessage}
-      syntaxTheme={settings.syntaxTheme}
+      {...threadProps}
     />
   );
 
@@ -482,6 +425,7 @@ function App() {
   });
 
   const latestRound = rounds.at(-1);
+  const arrivedRound = rounds.find((round) => round.n === arrival.arrived);
   const openInRound = (n: number, item: string) => {
     setAskFocus(item);
     setViewRound(n);
@@ -514,7 +458,7 @@ function App() {
                   rounds={rounds}
                   step={viewRound}
                   onStep={setViewRound}
-                  reviewKey={commentsContextKey ?? 'review'}
+                  reviewKey={reviewKey}
                 />
                 <div className="ml-auto flex shrink-0 items-center gap-1.5">
                   {planWidgets.length > 0 && (
@@ -539,18 +483,13 @@ function App() {
                   </button>
                 </div>
               </ReviewBanner>
-              {arrival.arrived !== null &&
-                (() => {
-                  const round = rounds.find((r) => r.n === arrival.arrived);
-                  if (!round) return null;
-                  return (
-                    <ArrivalCard
-                      round={round}
-                      onOpen={() => setViewRound(round.n)}
-                      onDismiss={arrival.dismiss}
-                    />
-                  );
-                })()}
+              {arrivedRound && (
+                <ArrivalCard
+                  round={arrivedRound}
+                  onOpen={() => setViewRound(arrivedRound.n)}
+                  onDismiss={arrival.dismiss}
+                />
+              )}
 
               <div className="flex flex-1 overflow-hidden relative">
                 <ReviewSidebar
@@ -579,7 +518,7 @@ function App() {
                       diagramSource={lensWidget?.source}
                       alsoChanged={alsoChanged}
                       syntaxTheme={settings.syntaxTheme}
-                      reviewKey={commentsContextKey ?? 'review'}
+                      reviewKey={reviewKey}
                       onReply={replyToThread}
                       onRemoveMessage={handleRemoveMessage}
                       renderThread={threadCard}
@@ -644,7 +583,7 @@ function App() {
                       <DiffViewer
                         file={file}
                         threads={cardsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS}
-                        showAuthorBadges={showAuthorBadges}
+                        {...threadProps}
                         diffMode={diffMode}
                         reviewedFiles={viewedFiles}
                         isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
@@ -653,11 +592,6 @@ function App() {
                         onToggleCollapsed={toggleFileCollapsed}
                         onToggleAllCollapsed={toggleAllFilesCollapsed}
                         onAddComment={handleAddComment}
-                        onRemoveThread={handleRemoveThread}
-                        onReplyToThread={replyToThread}
-                        onRemoveMessage={handleRemoveMessage}
-                        onUpdateMessage={updateMessage}
-                        syntaxTheme={settings.syntaxTheme}
                         baseCommitish={diffData.baseCommitish}
                         targetCommitish={diffData.targetCommitish}
                         cursor={cursor?.fileIndex === fileIndex ? cursor : null}
@@ -667,7 +601,7 @@ function App() {
                         commentTrigger={
                           commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
                         }
-                        onCommentTriggerHandled={handleCommentTriggerHandled}
+                        onCommentTriggerHandled={clearCommentTrigger}
                         mergedChunks={chunksOf(file.path)}
                         expandLines={expandLines}
                         expandAllBetweenChunks={expandAllBetweenChunks}
@@ -750,6 +684,15 @@ function App() {
         </LookContext.Provider>
       </DiagramViewsContext.Provider>
     </WordHighlightProvider>
+  );
+}
+
+function NothingToShow({ title, reason }: { title: string; reason: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center h-screen bg-github-bg-primary text-center gap-2">
+      <h2 className="text-github-danger text-2xl mb-2">{title}</h2>
+      <p className="text-github-text-secondary text-base">{reason}</p>
+    </div>
   );
 }
 

@@ -8,6 +8,8 @@ import type { ReviewWidget } from '@/types/diff';
 import { CommentForm } from '@/client/comments/CommentForm';
 import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
 import { usePauseShortcuts } from '@/client/keyboard/shortcutScope';
+import { useWindowKeys } from '@/client/keyboard/useWindowKeys';
+import { TabList } from '@/client/shared/TabList';
 import { centered, FloatingWindow } from '@/client/shared/FloatingWindow';
 
 import type { WidgetComments } from '@/client/widgets/ReviewOverview';
@@ -54,16 +56,12 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
   );
   const commentedLines = threads.map(threadLine).join(',');
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !(event.target instanceof HTMLTextAreaElement)) {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  const handleKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.target instanceof HTMLTextAreaElement) return;
+    event.stopPropagation();
+    onClose();
+  };
+  useWindowKeys(handleKey, { isFirst: true });
 
   useEffect(() => {
     const lines = new Set(commentedLines.split(','));
@@ -100,7 +98,12 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
             <FileText size={16} className="text-github-accent" />
             Plan
           </span>
-          <PlanTabs plans={plans} active={active} onSelect={selectPage} />
+          <TabList
+            label="Plans"
+            tabs={plans.map(planLabel)}
+            activeIndex={activeIndex}
+            onSelect={selectPage}
+          />
         </>
       }
       initial={centered(window.innerWidth - 48, window.innerHeight - 48)}
@@ -238,41 +241,6 @@ function flashBlock(doc: Document, line: number) {
 
 function threadLine(thread: CommentThread): number {
   return lineSpan(thread.line)[0];
-}
-
-function PlanTabs({
-  plans,
-  active,
-  onSelect,
-}: {
-  plans: ReviewWidget[];
-  active: ReviewWidget;
-  onSelect: (index: number) => void;
-}) {
-  if (plans.length === 1) {
-    return <span className="text-sm text-github-text-secondary">{planLabel(active, 0)}</span>;
-  }
-
-  return (
-    <div role="tablist" aria-label="Plans" className="flex flex-wrap items-center gap-1">
-      {plans.map((plan, index) => (
-        <button
-          key={index}
-          type="button"
-          role="tab"
-          aria-selected={plan === active}
-          onClick={() => onSelect(index)}
-          className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
-            plan === active
-              ? 'bg-github-bg-tertiary text-github-text-primary'
-              : 'text-github-text-secondary hover:text-github-text-primary'
-          }`}
-        >
-          {planLabel(plan, index)}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function planLabel(plan: ReviewWidget, index: number): string {

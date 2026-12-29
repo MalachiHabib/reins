@@ -7,20 +7,15 @@ import type { DiffFile, ReviewWidget } from '@/types/diff';
 import { CommentButton } from '@/client/comments/CommentButton';
 import { CommentForm } from '@/client/comments/CommentForm';
 import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
-import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import type { ThreadProps } from '@/client/diff/diffChunkProps';
+import { TabList } from '@/client/shared/TabList';
 
 import { getWidgetComponent } from '@/client/widgets/registry';
 import { SaveImageButton } from '@/client/widgets/SaveImageButton';
 
-export type WidgetComments = {
+export type WidgetComments = ThreadProps & {
   threadsByFile: Map<string, CommentThread[]>;
-  showAuthorBadges?: boolean;
-  syntaxTheme?: AppearanceSettings['syntaxTheme'];
   onAddComment: (comment: FileComment) => Promise<void>;
-  onRemoveThread: (threadId: string) => void;
-  onReplyToThread: (threadId: string, body: string) => Promise<void>;
-  onRemoveMessage: (threadId: string, messageId: string) => void;
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>;
 };
 
 type ReviewOverviewProps = {
@@ -62,7 +57,12 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
     >
       <header className="flex flex-wrap items-center gap-3 border-b border-github-border bg-github-bg-secondary px-5 py-2">
         <div onClick={focusBodyAfterMouse}>
-          <WidgetTabs widgets={widgets} activeIndex={activeIndex} onSelect={setSelected} />
+          <TabList
+            label="Diagrams"
+            tabs={widgets.map(widgetLabel)}
+            activeIndex={activeIndex}
+            onSelect={setSelected}
+          />
         </div>
         <div className="ml-auto flex items-center gap-2">
           {isKnown && (
@@ -93,41 +93,6 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
         )}
       </div>
     </section>
-  );
-}
-
-function WidgetTabs({
-  widgets,
-  activeIndex,
-  onSelect,
-}: {
-  widgets: ReviewWidget[];
-  activeIndex: number;
-  onSelect: (index: number) => void;
-}) {
-  if (widgets.length === 1 && widgets[0]) {
-    return <span className="text-sm text-github-text-secondary">{widgetLabel(widgets[0], 0)}</span>;
-  }
-
-  return (
-    <div role="tablist" aria-label="Diagrams" className="flex flex-wrap items-center gap-1">
-      {widgets.map((widget, index) => (
-        <button
-          key={index}
-          type="button"
-          role="tab"
-          aria-selected={index === activeIndex}
-          onClick={() => onSelect(index)}
-          className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
-            index === activeIndex
-              ? 'bg-github-bg-tertiary text-github-text-primary'
-              : 'text-github-text-secondary hover:text-github-text-primary'
-          }`}
-        >
-          {widgetLabel(widget, index)}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -201,7 +166,7 @@ function WidgetSource({
     >
       {lines.map((line, index) => {
         const lineNumber = index + 1;
-        const lineThreads = threads.filter((thread) => threadEndLine(thread) === lineNumber);
+        const lineThreads = threads.filter((thread) => lineSpan(thread.line)[1] === lineNumber);
         return (
           <Fragment key={index}>
             <div className="group flex">
@@ -258,10 +223,6 @@ function WidgetSource({
       })}
     </div>
   );
-}
-
-function threadEndLine(thread: CommentThread): number {
-  return lineSpan(thread.line)[1];
 }
 
 function WidgetBody({

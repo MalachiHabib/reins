@@ -10,9 +10,10 @@ import {
   FileX,
   Square,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { DiffFile } from '@/types/diff';
+import { SegmentButton } from '@/client/shared/SegmentButton';
 import { copyTextToClipboard } from '@/client/shared/clipboard';
 
 type DiffViewerHeaderProps = {
@@ -27,17 +28,11 @@ type DiffViewerHeaderProps = {
   codeView?: { isWholeFile: boolean; onToggle: () => void };
 };
 
-const getFileIcon = (status: DiffFile['status']) => {
-  switch (status) {
-    case 'added':
-      return <FilePlus size={16} className="text-diff-addition-text" />;
-    case 'deleted':
-      return <FileX size={16} className="text-github-danger" />;
-    case 'renamed':
-      return <FilePen size={16} className="text-github-warning" />;
-    case 'modified':
-      return <FileDiff size={16} className="text-github-text-secondary" />;
-  }
+const FILE_ICONS: Record<DiffFile['status'], ReactNode> = {
+  added: <FilePlus size={16} className="text-diff-addition-text" />,
+  deleted: <FileX size={16} className="text-github-danger" />,
+  renamed: <FilePen size={16} className="text-github-warning" />,
+  modified: <FileDiff size={16} className="text-github-text-secondary" />,
 };
 
 export const DiffViewerHeader = ({
@@ -77,7 +72,7 @@ export const DiffViewerHeader = ({
         >
           {isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
         </button>
-        {getFileIcon(file.status)}
+        {FILE_ICONS[file.status]}
         <h2 className="text-sm font-mono text-github-text-primary m-0 overflow-hidden text-ellipsis whitespace-nowrap">
           {file.path}
         </h2>
@@ -120,7 +115,22 @@ export const DiffViewerHeader = ({
           </span>
         )}
         {codeView && (
-          <CodeViewToggle isWholeFile={codeView.isWholeFile} onToggle={codeView.onToggle} />
+          <div className="flex items-center gap-0.5 rounded-md border border-github-border p-0.5">
+            <SegmentButton
+              isSelected={!codeView.isWholeFile}
+              label="Diff"
+              title="Show this file as a diff"
+              Icon={FileDiff}
+              onClick={codeView.isWholeFile ? codeView.onToggle : undefined}
+            />
+            <SegmentButton
+              isSelected={codeView.isWholeFile}
+              label="File"
+              title="Show this whole file, with comments on any line"
+              Icon={FileText}
+              onClick={codeView.isWholeFile ? undefined : codeView.onToggle}
+            />
+          </div>
         )}
         <div className="flex items-center gap-2 text-xs">
           <span className="font-medium px-1 py-0.5 rounded text-diff-addition-text bg-green-100/10">
@@ -143,37 +153,6 @@ export const DiffViewerHeader = ({
           Viewed
         </button>
       </div>
-    </div>
-  );
-};
-
-const CodeViewToggle = ({
-  isWholeFile,
-  onToggle,
-}: {
-  isWholeFile: boolean;
-  onToggle: () => void;
-}) => {
-  const option = (isSelected: boolean, label: string, Icon: typeof FileText, title: string) => (
-    <button
-      type="button"
-      aria-pressed={isSelected}
-      onClick={isSelected ? undefined : onToggle}
-      className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
-        isSelected
-          ? 'bg-github-bg-tertiary text-github-text-primary'
-          : 'text-github-text-secondary hover:text-github-text-primary cursor-pointer'
-      }`}
-      title={title}
-    >
-      <Icon size={14} />
-      {label}
-    </button>
-  );
-  return (
-    <div className="flex items-center gap-0.5 rounded-md border border-github-border p-0.5">
-      {option(!isWholeFile, 'Diff', FileDiff, 'Show this file as a diff')}
-      {option(isWholeFile, 'File', FileText, 'Show this whole file, with comments on any line')}
     </div>
   );
 };

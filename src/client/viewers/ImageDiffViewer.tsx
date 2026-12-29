@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
 
 import type { DiffViewerBodyProps } from '@/client/viewers/types';
+import type { DiffFile } from '@/types/diff';
 import { fileService } from '@/client/api/fileService';
 import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
@@ -85,6 +86,14 @@ function ImagePanel({
   );
 }
 
+type Heading = { text: string; tone: string };
+
+const MODIFIED: Heading = { text: 'Modified Image', tone: 'text-github-text-primary' };
+const HEADINGS: Partial<Record<DiffFile['status'], Heading>> = {
+  deleted: { text: 'Deleted Image', tone: 'text-github-danger' },
+  added: { text: 'Added Image', tone: 'text-diff-addition-text' },
+};
+
 export function ImageDiffViewer({
   file,
   diffMode,
@@ -97,53 +106,35 @@ export function ImageDiffViewer({
   const oldSrc = fileService.url(review, oldPath, baseCommitish || 'HEAD~1');
   const newSrc = fileService.url(review, file.path, targetCommitish || 'HEAD');
 
-  if (file.status === 'deleted') {
-    return (
-      <div className="bg-github-bg-primary p-4">
-        <div className="mb-2 text-center">
-          <span className="text-github-danger font-medium">Deleted Image</span>
-        </div>
-        <ImagePanel
-          key={oldSrc}
-          src={oldSrc}
-          alt={`Previous version of ${oldPath}`}
-          caption="Previous version:"
-        />
-      </div>
-    );
-  }
-
-  if (file.status === 'added') {
-    return (
-      <div className="bg-github-bg-primary p-4">
-        <div className="mb-2 text-center">
-          <span className="text-diff-addition-text font-medium">Added Image</span>
-        </div>
-        <ImagePanel key={newSrc} src={newSrc} alt={`New image ${file.path}`} caption="New file:" />
-      </div>
-    );
-  }
+  const heading = HEADINGS[file.status] ?? MODIFIED;
+  const isOnlyOne = heading !== MODIFIED;
+  const previous = (
+    <ImagePanel
+      key={`old:${oldSrc}`}
+      src={oldSrc}
+      alt={`Previous version of ${oldPath}`}
+      caption="Previous version:"
+      fillsColumn={isSplit && !isOnlyOne}
+    />
+  );
+  const current = (
+    <ImagePanel
+      key={`new:${newSrc}`}
+      src={newSrc}
+      alt={isOnlyOne ? `New image ${file.path}` : `Current version of ${file.path}`}
+      caption={isOnlyOne ? 'New file:' : 'Current version:'}
+      fillsColumn={isSplit && !isOnlyOne}
+    />
+  );
 
   return (
     <div className="bg-github-bg-primary p-4">
-      <div className="text-center mb-4">
-        <span className="text-github-text-primary font-medium">Modified Image</span>
+      <div className={`text-center ${isOnlyOne ? 'mb-2' : 'mb-4'}`}>
+        <span className={`font-medium ${heading.tone}`}>{heading.text}</span>
       </div>
-      <div className={isSplit ? 'grid grid-cols-2 gap-4' : 'space-y-6'}>
-        <ImagePanel
-          key={`old:${oldSrc}`}
-          src={oldSrc}
-          alt={`Previous version of ${oldPath}`}
-          caption="Previous version:"
-          fillsColumn={isSplit}
-        />
-        <ImagePanel
-          key={`new:${newSrc}`}
-          src={newSrc}
-          alt={`Current version of ${file.path}`}
-          caption="Current version:"
-          fillsColumn={isSplit}
-        />
+      <div className={isSplit && !isOnlyOne ? 'grid grid-cols-2 gap-4' : 'space-y-6'}>
+        {file.status !== 'added' && previous}
+        {file.status !== 'deleted' && current}
       </div>
     </div>
   );
