@@ -73,9 +73,14 @@ export function useReviewThreads({
   const wholeChangeNotes = useMemo(() => agentNotes(normalizedThreads), [normalizedThreads]);
   const threadsByFile = useMemo(() => {
     const map = new Map<string, CommentThread[]>();
-    for (const thread of normalizedThreads) {
-      map.set(thread.file, [...(map.get(thread.file) ?? []), thread]);
-    }
+    normalizedThreads.forEach((thread) => {
+      const entry = map.get(thread.file);
+      if (entry) {
+        entry.push(thread);
+      } else {
+        map.set(thread.file, [thread]);
+      }
+    });
     return map;
   }, [normalizedThreads]);
 

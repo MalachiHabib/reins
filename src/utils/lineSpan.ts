@@ -1,4 +1,8 @@
 import type { LineNumber } from '@/types/diff';
 
-export const lineSpan = (line: LineNumber): [first: number, last: number] =>
-  Array.isArray(line) ? line : [line, line];
+export function lineSpan(line: LineNumber): [first: number, last: number] {
+  if (Array.isArray(line)) {
+    return line;
+  }
+  return [line, line];
+}
