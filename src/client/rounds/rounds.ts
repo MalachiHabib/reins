@@ -39,6 +39,8 @@ export type RoundContent = {
 
 const UNSENT = -1;
 
+const isLine = (thread: CommentThread) => Number(thread.file !== WHOLE_REVIEW);
+
 export function splitRounds(threads: CommentThread[], rounds: Round[]) {
   const contents: RoundContent[] = rounds.map((round, index) => ({
     round,
@@ -80,7 +82,6 @@ export function splitRounds(threads: CommentThread[], rounds: Round[]) {
       (thread.file === WHOLE_REVIEW ? content.general : content.threads).push(value);
     }
   }
-  const isLine = (thread: CommentThread) => Number(thread.file !== WHOLE_REVIEW);
   for (const { fromAgent } of contents) fromAgent.sort((a, b) => isLine(a) - isLine(b));
   return { contents, drafts };
 }

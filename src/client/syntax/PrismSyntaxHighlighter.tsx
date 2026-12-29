@@ -38,7 +38,7 @@ export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter
   const detectedLang = language || (filename ? getPrismLanguageFromFilename(filename) : 'text');
   const { actualLang } = useHighlightedCode(detectedLang);
   const theme = getSyntaxTheme(syntaxTheme);
-  const hasPrecomputed = !!precomputedTokens;
+  const hasPrecomputed = Boolean(precomputedTokens);
 
   const renderHighlight = useCallback(
     ({ style, tokens, getLineProps, getTokenProps }: RenderProps) => {

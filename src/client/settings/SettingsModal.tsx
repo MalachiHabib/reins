@@ -78,6 +78,11 @@ const SETTINGS_SECTIONS = [
   },
 ] as const;
 
+const resolveTheme = (theme: 'light' | 'dark' | 'auto'): 'light' | 'dark' => {
+  if (theme !== 'auto') return theme;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
 export function SettingsModal({
   isOpen,
   onClose,
@@ -93,26 +98,12 @@ export function SettingsModal({
   useHotkeys('escape', onClose, { enabled: isOpen, enableOnFormTags: true });
   usePauseShortcuts(isOpen);
 
-  const getCurrentTheme = (): 'light' | 'dark' => {
-    if (settings.theme === 'auto') {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-    return settings.theme;
-  };
-
-  const getAvailableThemes = () => {
-    return getThemesForResolvedTheme(getCurrentTheme());
-  };
+  const getAvailableThemes = () => getThemesForResolvedTheme(resolveTheme(settings.theme));
 
   const handleThemeChange = (theme: 'light' | 'dark' | 'auto') => {
     const newSettings = { ...settings, theme };
 
-    const effectiveTheme =
-      theme === 'auto'
-        ? window.matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light'
-        : theme;
+    const effectiveTheme = resolveTheme(theme);
 
     const isCurrentThemeValid = isSyntaxThemeForResolvedTheme(settings.syntaxTheme, effectiveTheme);
 
@@ -127,7 +118,7 @@ export function SettingsModal({
     onSettingsChange({
       ...settings,
       palette,
-      syntaxTheme: getDefaultSyntaxTheme(getCurrentTheme(), palette),
+      syntaxTheme: getDefaultSyntaxTheme(resolveTheme(settings.theme), palette),
     });
   };
 

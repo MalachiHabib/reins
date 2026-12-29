@@ -52,7 +52,7 @@ export function useFileLevelTokens({
   const isStdinDiff = baseCommitish === 'stdin' || targetCommitish === 'stdin';
 
   const [grammarReady, setGrammarReady] = useState<boolean>(
-    () => !enabled || !!Prism.languages[language],
+    () => !enabled || Boolean(Prism.languages[language]),
   );
 
   useEffect(() => {
@@ -77,12 +77,12 @@ export function useFileLevelTokens({
   const canRead = enabled && !isStdinDiff;
   const { data: oldContent } = useQuery({
     ...fileTextQuery(review, file.oldPath || file.path, baseCommitish ?? '', reloadKey),
-    enabled: canRead && file.status !== 'added' && !!baseCommitish,
+    enabled: canRead && file.status !== 'added' && Boolean(baseCommitish),
     meta: { isQuiet: true },
   });
   const { data: newContent } = useQuery({
     ...fileTextQuery(review, file.path, targetCommitish ?? '', reloadKey),
-    enabled: canRead && file.status !== 'deleted' && !!targetCommitish,
+    enabled: canRead && file.status !== 'deleted' && Boolean(targetCommitish),
     meta: { isQuiet: true },
   });
 

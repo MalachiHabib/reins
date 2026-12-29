@@ -82,10 +82,10 @@ function KeyDiffRow({ entry }: { entry: FrontmatterDiffEntry }) {
     <tr className="border-b border-github-border">
       <td className="px-3 py-2 border border-github-border font-mono align-top">{entry.key}</td>
       <td className={`px-3 py-2 border border-github-border align-top ${beforeCellClass}`}>
-        {entry.status !== 'added' ? renderValue(entry.oldValue, 0) : null}
+        {entry.status === 'added' ? null : renderValue(entry.oldValue, 0)}
       </td>
       <td className={`px-3 py-2 border border-github-border align-top ${afterCellClass}`}>
-        {entry.status !== 'removed' ? renderValue(entry.newValue, 0) : null}
+        {entry.status === 'removed' ? null : renderValue(entry.newValue, 0)}
       </td>
     </tr>
   );

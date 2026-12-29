@@ -18,7 +18,7 @@ function canonicalize(value: unknown): unknown {
     return value.map(canonicalize);
   }
   const record = value as Record<string, unknown>;
-  const sortedKeys = Object.keys(record).sort();
+  const sortedKeys = Object.keys(record).toSorted();
   const sorted: Record<string, unknown> = {};
   for (const k of sortedKeys) {
     sorted[k] = canonicalize(record[k]);

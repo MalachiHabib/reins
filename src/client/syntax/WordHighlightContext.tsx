@@ -68,13 +68,14 @@ export function WordHighlightProvider({ children }: { children: ReactNode }) {
     [highlightedWord],
   );
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
-    };
-  }, []);
+    },
+    [],
+  );
 
   const value = useMemo<WordHighlightContextValue>(
     () => ({

@@ -76,7 +76,7 @@ function getReinsThemeVariables(theme: ResolvedTheme): Record<string, string | b
 
 export function MermaidDiagram({ chart, className, onRender }: MermaidDiagramProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const diagramId = useId().replace(/:/g, '-');
+  const diagramId = useId().replaceAll(':', '-');
   const [paletteKey, setPaletteKey] = useState(readPaletteKey);
   const [error, setError] = useState<string | null>(null);
   const onRenderRef = useRef(onRender);
@@ -132,12 +132,12 @@ export function MermaidDiagram({ chart, className, onRender }: MermaidDiagramPro
         bindFunctions?.(container);
         const svgElement = container.querySelector('svg');
         if (svgElement) onRenderRef.current?.(svgElement);
-      } catch (error) {
+      } catch (failure) {
         if (isCancelled) return;
 
         container.innerHTML = '';
 
-        setError(error instanceof Error ? error.message : 'Failed to render Mermaid diagram');
+        setError(failure instanceof Error ? failure.message : 'Failed to render Mermaid diagram');
       }
     };
 

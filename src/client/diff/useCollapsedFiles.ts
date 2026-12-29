@@ -50,11 +50,8 @@ export function useCollapsedFiles({
 
       setCollapsedFiles((prev) => {
         const newSet = new Set(prev);
-        if (!wasViewed) {
-          newSet.add(filePath);
-        } else {
-          newSet.delete(filePath);
-        }
+        if (wasViewed) newSet.delete(filePath);
+        else newSet.add(filePath);
         return newSet;
       });
 

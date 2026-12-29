@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { loadPrismLanguage } from '@/client/syntax/languageLoader';
 import Prism from '@/client/syntax/prism';
 
-const DEFAULT_LANGUAGES = [
+const DEFAULT_LANGUAGES = new Set([
   'markup',
   'html',
   'xml',
@@ -31,17 +31,17 @@ const DEFAULT_LANGUAGES = [
   'md',
   'python',
   'py',
-];
+]);
 
 export function useHighlightedCode(lang: string) {
-  const [ready, setReady] = useState(() => {
-    return DEFAULT_LANGUAGES.includes(lang) || !!Prism.languages[lang];
-  });
+  const [ready, setReady] = useState(
+    () => DEFAULT_LANGUAGES.has(lang) || Boolean(Prism.languages[lang]),
+  );
 
   useEffect(() => {
     if (ready) return;
 
-    if (DEFAULT_LANGUAGES.includes(lang)) {
+    if (DEFAULT_LANGUAGES.has(lang)) {
       setReady(true);
       return;
     }

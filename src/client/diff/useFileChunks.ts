@@ -108,7 +108,7 @@ export function useFileChunks({
     return diffData.files.map((file) => ({
       ...file,
       chunks:
-        getMergedChunksForVersion(mergedChunksState, diffDataVersion, file.path) || file.chunks,
+        getMergedChunksForVersion(mergedChunksState, diffDataVersion, file.path) ?? file.chunks,
     }));
   }, [diffData, diffDataVersion, mergedChunksState]);
 

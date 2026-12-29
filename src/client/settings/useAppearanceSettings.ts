@@ -141,10 +141,9 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
 
       mediaQuery.addEventListener('change', handleChange);
       return () => mediaQuery.removeEventListener('change', handleChange);
-    } else {
-      applyResolvedAppearance(settings.theme);
-      return undefined;
     }
+    applyResolvedAppearance(settings.theme);
+    return undefined;
   }, [settings, applyTheme, getSettingsForResolvedTheme]);
 
   const updateSettings = useCallback(
