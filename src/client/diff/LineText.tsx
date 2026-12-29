@@ -33,6 +33,7 @@ export function LineText({
       <WordLevelDiffHighlighter segments={segments} className={`${className} ${TEXT_CLASS}`} />
     );
   }
+
   const tokens = lineNumber === undefined ? null : getTokens?.(lineNumber);
   return (
     <EnhancedPrismSyntaxHighlighter

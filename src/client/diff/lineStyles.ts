@@ -9,5 +9,9 @@ const COLOR_BY_TYPE: Record<DiffLine['type'], string> = {
   normal: 'bg-transparent',
 };
 
-export const lineColor = (line: ExpandedLine): string =>
-  line.isExpanded ? 'bg-github-bg-tertiary/80' : COLOR_BY_TYPE[line.type];
+export function lineColor(line: ExpandedLine): string {
+  if (line.isExpanded) {
+    return 'bg-github-bg-tertiary/80';
+  }
+  return COLOR_BY_TYPE[line.type];
+}

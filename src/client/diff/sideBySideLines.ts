@@ -6,15 +6,62 @@ import {
   type WordLevelDiffResult,
 } from '@/client/diff/wordLevelDiff';
 
-type Half = { line: DiffLine; lineNumber: number; index: number };
+export type Half = { line: DiffLine; lineNumber: number; index: number };
 
 export type SideBySideLine = { old?: Half; new?: Half; wordLevelDiff?: WordLevelDiffResult };
 
-export function changeRunAt(lines: DiffLine[], start: number) {
-  let addStart = start;
-  while (lines[addStart]?.type === 'delete') addStart++;
-  let end = addStart;
-  while (lines[end]?.type === 'add') end++;
+type ChangeRun = { deleted: DiffLine[]; added: DiffLine[]; addStart: number; end: number };
+
+export function toSideBySideLines(chunk: DiffChunk): SideBySideLine[] {
+  const lines = chunk.lines;
+  const rows: SideBySideLine[] = [];
+  let nextOld = chunk.oldStart;
+  let nextNew = chunk.newStart;
+
+  function oldHalf(line: DiffLine, index: number): Half {
+    const lineNumber = line.oldLineNumber ?? nextOld;
+    nextOld++;
+    return { line, lineNumber, index };
+  }
+
+  function newHalf(line: DiffLine, index: number): Half {
+    const lineNumber = line.newLineNumber ?? nextNew;
+    nextNew++;
+    return { line, lineNumber, index };
+  }
+
+  function addChangedRows(run: ChangeRun, start: number): void {
+    const rowCount = Math.max(run.deleted.length, run.added.length);
+    for (let row = 0; row < rowCount; row++) {
+      const oldLine = run.deleted[row];
+      const newLine = run.added[row];
+      rows.push({
+        old: oldLine && oldHalf(oldLine, start + row),
+        new: newLine && newHalf(newLine, run.addStart + row),
+        wordLevelDiff: wordDiffOf(oldLine, newLine),
+      });
+    }
+  }
+
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    if (line?.type === 'normal') {
+      rows.push({ old: oldHalf(line, index), new: newHalf(line, index) });
+      index++;
+      continue;
+    }
+
+    const run = changeRunAt(lines, index);
+    addChangedRows(run, index);
+    index = run.end;
+  }
+  return rows;
+}
+
+export function changeRunAt(lines: DiffLine[], start: number): ChangeRun {
+  const addStart = endOfRun(lines, start, 'delete');
+  const end = endOfRun(lines, addStart, 'add');
   return {
     deleted: lines.slice(start, addStart),
     added: lines.slice(addStart, end),
@@ -27,45 +74,19 @@ export function wordDiffOf(
   deleted: DiffLine | undefined,
   added: DiffLine | undefined,
 ): WordLevelDiffResult | undefined {
-  if (!deleted || !added) return undefined;
-  if (!shouldComputeWordDiff(deleted.content, added.content)) return undefined;
-  return computeWordLevelDiff(deleted.content, added.content);
+  if (deleted === undefined || added === undefined) {
+    return undefined;
+  }
+  if (shouldComputeWordDiff(deleted.content, added.content)) {
+    return computeWordLevelDiff(deleted.content, added.content);
+  }
+  return undefined;
 }
 
-export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): SideBySideLine[] {
-  const rows: SideBySideLine[] = [];
-  let nextOld = oldStart;
-  let nextNew = newStart;
-  const oldHalf = (line: DiffLine, index: number): Half => {
-    const lineNumber = line.oldLineNumber ?? nextOld;
-    nextOld++;
-    return { line, lineNumber, index };
-  };
-  const newHalf = (line: DiffLine, index: number): Half => {
-    const lineNumber = line.newLineNumber ?? nextNew;
-    nextNew++;
-    return { line, lineNumber, index };
-  };
-
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (line?.type === 'normal') {
-      rows.push({ old: oldHalf(line, i), new: newHalf(line, i) });
-      i++;
-      continue;
-    }
-    const { deleted, added, addStart, end } = changeRunAt(lines, i);
-    for (let k = 0; k < Math.max(deleted.length, added.length); k++) {
-      const oldLine = deleted[k];
-      const newLine = added[k];
-      rows.push({
-        old: oldLine && oldHalf(oldLine, i + k),
-        new: newLine && newHalf(newLine, addStart + k),
-        wordLevelDiff: wordDiffOf(oldLine, newLine),
-      });
-    }
-    i = end;
+function endOfRun(lines: DiffLine[], start: number, type: DiffLine['type']): number {
+  let end = start;
+  while (lines[end]?.type === type) {
+    end++;
   }
-  return rows;
+  return end;
 }
