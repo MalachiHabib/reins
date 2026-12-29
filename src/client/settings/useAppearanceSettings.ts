@@ -20,39 +20,8 @@ import { getDefaultSyntaxTheme, isSyntaxThemeForResolvedTheme } from '@/client/s
 
 const APPEARANCE_SETTINGS_KEY = 'appearance';
 
-function normalizeStoredSettings(raw: unknown): AppearanceSettings | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const stored = raw as Partial<AppearanceSettings>;
-  return {
-    ...DEFAULT_APPEARANCE_SETTINGS,
-    ...stored,
-    autoViewedPatterns: normalizeAutoViewedPatterns(stored.autoViewedPatterns),
-  };
-}
-
-function readCachedSettings(): AppearanceSettings | null {
-  try {
-    return normalizeStoredSettings(
-      JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? 'null'),
-    );
-  } catch (error) {
-    console.warn('Failed to load appearance settings from localStorage:', error);
-    return null;
-  }
-}
-
-function cacheSettings(settings: AppearanceSettings) {
-  try {
-    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(settings));
-  } catch (error) {
-    console.warn('Failed to save appearance settings to localStorage:', error);
-  }
-}
-
 export function useAppearanceSettings() {
-  const [settings, setSettings] = useState(
-    () => readCachedSettings() ?? DEFAULT_APPEARANCE_SETTINGS,
-  );
+  const [settings, setSettings] = useState(initialSettings);
 
   const adoptSettings = useCallback((next: AppearanceSettings) => {
     setSettings(next);
@@ -61,26 +30,41 @@ export function useAppearanceSettings() {
 
   useFirstClientSettings((client) => {
     const remote = normalizeStoredSettings(client[APPEARANCE_SETTINGS_KEY]);
-    if (remote) adoptSettings(remote);
-    else if (readCachedSettings()) saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: settings });
+    if (remote) {
+      adoptSettings(remote);
+    } else if (readCachedSettings()) {
+      saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: settings });
+    }
   });
 
   useEffect(() => {
-    const { fontSize, fontFamily, theme, colorVision, palette, syntaxTheme } = settings;
     const root = document.documentElement;
-    root.style.setProperty('--app-font-size', `${fontSize}px`);
-    root.style.setProperty('--app-font-family', fontFamily);
+    root.style.setProperty('--app-font-size', `${settings.fontSize}px`);
+    root.style.setProperty('--app-font-family', settings.fontFamily);
 
-    const apply = (resolvedTheme: ResolvedTheme) => {
-      applyResolvedTheme(resolvedTheme, colorVision, palette);
-      if (isSyntaxThemeForResolvedTheme(syntaxTheme, resolvedTheme)) return;
-      adoptSettings({ ...settings, syntaxTheme: getDefaultSyntaxTheme(resolvedTheme, palette) });
-    };
+    function apply(resolvedTheme: ResolvedTheme): void {
+      applyResolvedTheme(resolvedTheme, settings.colorVision, settings.palette);
+      if (isSyntaxThemeForResolvedTheme(settings.syntaxTheme, resolvedTheme)) {
+        return;
+      }
 
-    apply(resolveThemePreference(theme));
-    if (theme !== 'auto') return undefined;
+      const syntaxTheme = getDefaultSyntaxTheme(resolvedTheme, settings.palette);
+      adoptSettings({ ...settings, syntaxTheme });
+    }
+
+    apply(resolveThemePreference(settings.theme));
+    if (settings.theme !== 'auto') {
+      return undefined;
+    }
+
     const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (event: MediaQueryListEvent) => apply(event.matches ? 'dark' : 'light');
+    function handleChange(event: MediaQueryListEvent): void {
+      if (event.matches) {
+        apply('dark');
+      } else {
+        apply('light');
+      }
+    }
     darkQuery.addEventListener('change', handleChange);
     return () => darkQuery.removeEventListener('change', handleChange);
   }, [settings, adoptSettings]);
@@ -96,7 +80,9 @@ export function useAppearanceSettings() {
   const applyRemoteSettings = useCallback(
     (appearance: unknown) => {
       const remote = normalizeStoredSettings(appearance);
-      if (remote && !hasUnsavedClientSetting(APPEARANCE_SETTINGS_KEY)) adoptSettings(remote);
+      if (remote && !hasUnsavedClientSetting(APPEARANCE_SETTINGS_KEY)) {
+        adoptSettings(remote);
+      }
     },
     [adoptSettings],
   );
@@ -105,4 +91,46 @@ export function useAppearanceSettings() {
     () => ({ settings, updateSettings, applyRemoteSettings }),
     [settings, updateSettings, applyRemoteSettings],
   );
+}
+
+function initialSettings(): AppearanceSettings {
+  const cached = readCachedSettings();
+  if (cached === null) {
+    return DEFAULT_APPEARANCE_SETTINGS;
+  }
+  return cached;
+}
+
+function normalizeStoredSettings(raw: unknown): AppearanceSettings | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+
+  const stored = raw as Partial<AppearanceSettings>;
+  return {
+    ...DEFAULT_APPEARANCE_SETTINGS,
+    ...stored,
+    autoViewedPatterns: normalizeAutoViewedPatterns(stored.autoViewedPatterns),
+  };
+}
+
+function readCachedSettings(): AppearanceSettings | null {
+  try {
+    const saved = localStorage.getItem(APPEARANCE_STORAGE_KEY);
+    if (saved === null) {
+      return null;
+    }
+    return normalizeStoredSettings(JSON.parse(saved));
+  } catch (error) {
+    console.warn('Failed to load appearance settings from localStorage:', error);
+    return null;
+  }
+}
+
+function cacheSettings(settings: AppearanceSettings): void {
+  try {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(settings));
+  } catch (error) {
+    console.warn('Failed to save appearance settings to localStorage:', error);
+  }
 }
