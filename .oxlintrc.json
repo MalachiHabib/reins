@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "import", "unicorn", "oxc", "vitest"],
+  "jsPlugins": ["./dev/lint/noRelativePaths.ts"],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -110,6 +111,7 @@
     "typescript/return-await": "error",
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/use-unknown-in-catch-callback-variable": "error",
+    "reins/no-relative-paths": "error",
     "unicorn/prefer-at": "error",
     "unicorn/prefer-includes": "error",
     "unicorn/prefer-node-protocol": "error",
