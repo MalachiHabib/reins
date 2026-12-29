@@ -8,7 +8,7 @@ import type {
   LineNumber,
   LineSelection,
 } from '@/types/diff';
-import type { CursorPosition } from '@/client/keyboard/index';
+import type { CursorPosition } from '@/client/keyboard/types';
 import {
   threadsOnLine,
   useLineCommenting,

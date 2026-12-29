@@ -1,32 +1,20 @@
-import type { DiffFile } from '@/types/diff';
+import type { DiffFile, DiffViewMode } from '@/types/diff';
 import type { CursorPosition } from '@/client/keyboard/types';
 
-function getLineType(
-  position: CursorPosition,
-  files: DiffFile[],
-): 'add' | 'delete' | 'normal' | null {
-  const line = files[position.fileIndex]?.chunks[position.chunkIndex]?.lines[position.lineIndex];
-  if (!line) return null;
+export const lineAt = ({ fileIndex, chunkIndex, lineIndex }: CursorPosition, files: DiffFile[]) =>
+  files[fileIndex]?.chunks[chunkIndex]?.lines[lineIndex];
 
-  if (line.type === 'add' || line.type === 'delete' || line.type === 'normal') {
-    return line.type;
-  }
-  return null;
+export function getElementId(position: CursorPosition, viewMode: DiffViewMode): string {
+  const baseId = `file-${position.fileIndex}-chunk-${position.chunkIndex}-line-${position.lineIndex}`;
+  return viewMode === 'split' ? `${baseId}-${position.side}` : baseId;
 }
 
 export function hasContentOnSide(position: CursorPosition, files: DiffFile[]): boolean {
-  const lineType = getLineType(position, files);
-  if (!lineType) return false;
-
-  if (lineType === 'normal') return true;
-  if (lineType === 'delete') return position.side === 'left';
-  if (lineType === 'add') return position.side === 'right';
-  return false;
+  const type = lineAt(position, files)?.type;
+  return type === 'normal' || type === (position.side === 'left' ? 'delete' : 'add');
 }
 
 export function fixSide(position: CursorPosition, files: DiffFile[]): CursorPosition {
-  if (!hasContentOnSide(position, files)) {
-    return { ...position, side: position.side === 'left' ? 'right' : 'left' };
-  }
-  return position;
+  if (hasContentOnSide(position, files)) return position;
+  return { ...position, side: position.side === 'left' ? 'right' : 'left' };
 }
