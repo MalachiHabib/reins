@@ -1,25 +1,29 @@
 import { Settings } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import type { DiffViewMode } from '@/types/diff';
+import {
+  formatAutoViewedPatterns,
+  parseAutoViewedPatterns,
+} from '@/client/diff/autoViewedPatterns';
 import { usePauseShortcuts } from '@/client/keyboard/shortcutScope';
 import {
   type AppearanceSettings,
   DEFAULT_APPEARANCE_SETTINGS,
 } from '@/client/settings/appearanceSettings';
-import type { Palette } from '@/client/settings/appearanceTheme';
 import {
-  formatAutoViewedPatterns,
-  parseAutoViewedPatterns,
-} from '@/client/diff/autoViewedPatterns';
+  resolveThemePreference,
+  type ColorVisionMode,
+  type Palette,
+} from '@/client/settings/appearanceTheme';
+import { centered, FloatingWindow } from '@/client/shared/FloatingWindow';
+import { Tooltip } from '@/client/shared/Tooltip';
 import {
   getDefaultSyntaxTheme,
   getThemesForResolvedTheme,
   isSyntaxThemeForResolvedTheme,
 } from '@/client/syntax/themeLoader';
-import { centered, FloatingWindow } from '@/client/shared/FloatingWindow';
-import { Tooltip } from '@/client/shared/Tooltip';
+import type { DiffViewMode } from '@/types/diff';
 
 type SettingsModalProps = {
   isOpen: boolean;
@@ -29,8 +33,6 @@ type SettingsModalProps = {
   diffMode: DiffViewMode;
   onDiffModeChange: (mode: DiffViewMode) => void;
 };
-
-type SettingsSection = 'appearance' | 'review' | 'system';
 
 const FONT_FAMILIES = [
   {
@@ -44,44 +46,91 @@ const FONT_FAMILIES = [
   { name: 'JetBrains Mono', value: '"JetBrains Mono", "Courier New", monospace' },
 ];
 
-const DIFF_MODES: { id: DiffViewMode; label: string }[] = [
+type Choice<T extends string> = { id: T; label: string; tooltip?: string };
+
+const DIFF_MODES: Choice<DiffViewMode>[] = [
   { id: 'split', label: 'Side by side' },
   { id: 'unified', label: 'One column' },
 ];
 
-const PALETTES: { id: Palette; label: string }[] = [
+const THEMES: Choice<AppearanceSettings['theme']>[] = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'auto', label: 'Auto' },
+];
+
+const PALETTES: Choice<Palette>[] = [
   { id: 'github', label: 'GitHub' },
   { id: 'zed', label: 'Zed Gruvbox' },
 ];
 
-const COLOR_VISION_MODES = [
+const COLOR_VISION_MODES: Choice<ColorVisionMode>[] = [
   { id: 'normal', label: 'Normal' },
   {
     id: 'deuteranopia',
     label: 'Deuteranopia',
     tooltip: 'Deuteranopia mode uses blue/orange instead of green/red for diffs.',
   },
+];
+
+const SECTIONS = [
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'review', label: 'Review' },
+  { id: 'system', label: 'System' },
 ] as const;
 
-const SETTINGS_SECTIONS = [
-  {
-    id: 'appearance',
-    label: 'Appearance',
-  },
-  {
-    id: 'review',
-    label: 'Review',
-  },
-  {
-    id: 'system',
-    label: 'System',
-  },
-] as const;
+const LABEL_CLASS = 'block text-sm font-medium text-github-text-primary mb-2';
+const SELECT_CLASS =
+  'w-full p-2 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary text-sm';
 
-const resolveTheme = (theme: 'light' | 'dark' | 'auto'): 'light' | 'dark' => {
-  if (theme !== 'auto') return theme;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <label className={LABEL_CLASS}>{label}</label>
+      {children}
+    </div>
+  );
+}
+
+type ChoicesProps<T extends string> = {
+  label: string;
+  choices: Choice<T>[];
+  selected: T;
+  onSelect: (id: T) => void;
 };
+
+function Choices<T extends string>({ label, choices, selected, onSelect }: ChoicesProps<T>) {
+  return (
+    <Field label={label}>
+      <div className="flex gap-2">
+        {choices.map(({ id, label: name, tooltip }) => {
+          const button = (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelect(id)}
+              aria-pressed={selected === id}
+              className={`px-3 py-2 text-sm rounded border transition-colors ${
+                selected === id
+                  ? 'bg-github-accent text-white border-github-accent'
+                  : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary'
+              }`}
+            >
+              {name}
+            </button>
+          );
+          return tooltip ? (
+            <Tooltip key={id} content={tooltip}>
+              {button}
+            </Tooltip>
+          ) : (
+            button
+          );
+        })}
+      </div>
+    </Field>
+  );
+}
 
 export function SettingsModal({
   isOpen,
@@ -91,61 +140,39 @@ export function SettingsModal({
   diffMode,
   onDiffModeChange,
 }: SettingsModalProps) {
-  const [autoViewedPatternsInput, setAutoViewedPatternsInput] = useState(
-    formatAutoViewedPatterns(settings.autoViewedPatterns),
-  );
-  const [activeSection, setActiveSection] = useState<SettingsSection>('appearance');
+  const [patterns, setPatterns] = useState(formatAutoViewedPatterns(settings.autoViewedPatterns));
+  const [activeSection, setActiveSection] = useState<(typeof SECTIONS)[number]['id']>('appearance');
   useHotkeys('escape', onClose, { enabled: isOpen, enableOnFormTags: true });
   usePauseShortcuts(isOpen);
 
-  const getAvailableThemes = () => getThemesForResolvedTheme(resolveTheme(settings.theme));
+  if (!isOpen) return null;
 
-  const handleThemeChange = (theme: 'light' | 'dark' | 'auto') => {
-    const newSettings = { ...settings, theme };
+  const change = (patch: Partial<AppearanceSettings>) =>
+    onSettingsChange({ ...settings, ...patch });
 
-    const effectiveTheme = resolveTheme(theme);
-
-    const isCurrentThemeValid = isSyntaxThemeForResolvedTheme(settings.syntaxTheme, effectiveTheme);
-
-    if (!isCurrentThemeValid) {
-      newSettings.syntaxTheme = getDefaultSyntaxTheme(effectiveTheme, settings.palette);
-    }
-
-    onSettingsChange(newSettings);
+  const changeTheme = (theme: AppearanceSettings['theme']) => {
+    const resolved = resolveThemePreference(theme);
+    const syntaxTheme = isSyntaxThemeForResolvedTheme(settings.syntaxTheme, resolved)
+      ? settings.syntaxTheme
+      : getDefaultSyntaxTheme(resolved, settings.palette);
+    change({ theme, syntaxTheme });
   };
 
-  const handlePaletteChange = (palette: Palette) => {
-    onSettingsChange({
-      ...settings,
-      palette,
-      syntaxTheme: getDefaultSyntaxTheme(resolveTheme(settings.theme), palette),
-    });
+  const changePalette = (palette: Palette) => {
+    const syntaxTheme = getDefaultSyntaxTheme(resolveThemePreference(settings.theme), palette);
+    change({ palette, syntaxTheme });
+  };
+
+  const changePatterns = (text: string) => {
+    setPatterns(text);
+    change({ autoViewedPatterns: parseAutoViewedPatterns(text) });
   };
 
   const handleReset = () => {
-    if (activeSection === 'appearance') {
-      onSettingsChange({
-        ...settings,
-        fontSize: DEFAULT_APPEARANCE_SETTINGS.fontSize,
-        fontFamily: DEFAULT_APPEARANCE_SETTINGS.fontFamily,
-        theme: DEFAULT_APPEARANCE_SETTINGS.theme,
-        palette: DEFAULT_APPEARANCE_SETTINGS.palette,
-        syntaxTheme: DEFAULT_APPEARANCE_SETTINGS.syntaxTheme,
-        colorVision: DEFAULT_APPEARANCE_SETTINGS.colorVision,
-      });
-      return;
-    }
-
-    onSettingsChange({
-      ...settings,
-      autoViewedPatterns: DEFAULT_APPEARANCE_SETTINGS.autoViewedPatterns,
-    });
-    setAutoViewedPatternsInput(
-      formatAutoViewedPatterns(DEFAULT_APPEARANCE_SETTINGS.autoViewedPatterns),
-    );
+    const { autoViewedPatterns, ...appearance } = DEFAULT_APPEARANCE_SETTINGS;
+    if (activeSection === 'appearance') change(appearance);
+    else changePatterns(formatAutoViewedPatterns(autoViewedPatterns));
   };
-
-  if (!isOpen) return null;
 
   return (
     <FloatingWindow
@@ -169,34 +196,28 @@ export function SettingsModal({
             className="w-40 border-r border-github-border px-3 py-2"
           >
             <div className="flex flex-col gap-1">
-              {SETTINGS_SECTIONS.map((section) => {
-                const isActive = section.id === activeSection;
-                return (
-                  <button
-                    key={section.id}
-                    type="button"
-                    onClick={() => setActiveSection(section.id)}
-                    aria-pressed={isActive}
-                    className={`text-left px-3 py-2 text-sm font-medium transition-colors border-l-2 ${
-                      isActive
-                        ? 'text-github-text-primary border-github-accent'
-                        : 'text-github-text-secondary border-transparent hover:text-github-text-primary'
-                    }`}
-                  >
-                    {section.label}
-                  </button>
-                );
-              })}
+              {SECTIONS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveSection(id)}
+                  aria-pressed={id === activeSection}
+                  className={`text-left px-3 py-2 text-sm font-medium transition-colors border-l-2 ${
+                    id === activeSection
+                      ? 'text-github-text-primary border-github-accent'
+                      : 'text-github-text-secondary border-transparent hover:text-github-text-primary'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </nav>
 
           <div className="flex-1 p-6 overflow-y-auto">
             {activeSection === 'appearance' && (
               <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-github-text-primary mb-2">
-                    Font Size
-                  </label>
+                <Field label="Font Size">
                   <div className="flex items-center gap-3">
                     <input
                       type="range"
@@ -204,28 +225,19 @@ export function SettingsModal({
                       max="20"
                       step="1"
                       value={settings.fontSize}
-                      onChange={(e) =>
-                        onSettingsChange({
-                          ...settings,
-                          fontSize: Number.parseInt(e.target.value, 10),
-                        })
-                      }
+                      onChange={(e) => change({ fontSize: Number.parseInt(e.target.value, 10) })}
                       className="flex-1 accent-github-accent"
                     />
                     <span className="text-sm text-github-text-secondary w-8 text-right">
                       {settings.fontSize}px
                     </span>
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-github-text-primary mb-2">
-                    Font Family
-                  </label>
+                </Field>
+                <Field label="Font Family">
                   <select
                     value={settings.fontFamily}
-                    onChange={(e) => onSettingsChange({ ...settings, fontFamily: e.target.value })}
-                    className="w-full p-2 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary text-sm"
+                    onChange={(e) => change({ fontFamily: e.target.value })}
+                    className={SELECT_CLASS}
                   >
                     {FONT_FAMILIES.map((font) => (
                       <option key={font.value} value={font.value}>
@@ -233,170 +245,70 @@ export function SettingsModal({
                       </option>
                     ))}
                   </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-github-text-primary mb-2">
-                    Theme
-                  </label>
-                  <div className="flex gap-2">
-                    {(['light', 'dark', 'auto'] as const).map((theme) => (
-                      <button
-                        key={theme}
-                        type="button"
-                        onClick={() => handleThemeChange(theme)}
-                        className={`px-3 py-2 text-sm rounded border transition-colors ${
-                          settings.theme === theme
-                            ? 'bg-github-accent text-white border-github-accent'
-                            : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary'
-                        }`}
-                      >
-                        {theme.charAt(0).toUpperCase() + theme.slice(1)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-github-text-primary mb-2">
-                    Palette
-                  </label>
-                  <div className="flex gap-2">
-                    {PALETTES.map((palette) => (
-                      <button
-                        key={palette.id}
-                        type="button"
-                        onClick={() => handlePaletteChange(palette.id)}
-                        aria-pressed={settings.palette === palette.id}
-                        className={`px-3 py-2 text-sm rounded border transition-colors ${
-                          settings.palette === palette.id
-                            ? 'bg-github-accent text-white border-github-accent'
-                            : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary'
-                        }`}
-                      >
-                        {palette.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-github-text-primary mb-2">
-                    Color Vision
-                  </label>
-                  <div className="flex gap-2">
-                    {COLOR_VISION_MODES.map((mode) => {
-                      const isSelected = (settings.colorVision ?? 'normal') === mode.id;
-                      const button = (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => onSettingsChange({ ...settings, colorVision: mode.id })}
-                          className={`px-3 py-2 text-sm rounded border transition-colors ${
-                            isSelected
-                              ? 'bg-github-accent text-white border-github-accent'
-                              : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary'
-                          }`}
-                        >
-                          {mode.label}
-                        </button>
-                      );
-
-                      if (!('tooltip' in mode)) {
-                        return button;
-                      }
-
-                      return (
-                        <Tooltip key={mode.id} content={mode.tooltip}>
-                          {button}
-                        </Tooltip>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-github-text-primary mb-2">
-                    Syntax Highlighting Theme
-                  </label>
+                </Field>
+                <Choices
+                  label="Theme"
+                  choices={THEMES}
+                  selected={settings.theme}
+                  onSelect={changeTheme}
+                />
+                <Choices
+                  label="Palette"
+                  choices={PALETTES}
+                  selected={settings.palette}
+                  onSelect={changePalette}
+                />
+                <Choices
+                  label="Color Vision"
+                  choices={COLOR_VISION_MODES}
+                  selected={settings.colorVision ?? 'normal'}
+                  onSelect={(colorVision) => change({ colorVision })}
+                />
+                <Field label="Syntax Highlighting Theme">
                   <select
                     value={settings.syntaxTheme}
-                    onChange={(e) =>
-                      onSettingsChange({
-                        ...settings,
-                        syntaxTheme: e.target.value,
-                      })
-                    }
-                    className="w-full p-2 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary text-sm"
+                    onChange={(e) => change({ syntaxTheme: e.target.value })}
+                    className={SELECT_CLASS}
                   >
-                    {getAvailableThemes().map((theme) => (
-                      <option key={theme.id} value={theme.id}>
-                        {theme.label}
-                      </option>
-                    ))}
+                    {getThemesForResolvedTheme(resolveThemePreference(settings.theme)).map(
+                      (theme) => (
+                        <option key={theme.id} value={theme.id}>
+                          {theme.label}
+                        </option>
+                      ),
+                    )}
                   </select>
-                </div>
+                </Field>
               </div>
             )}
 
             {activeSection === 'review' && (
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-github-text-primary mb-2">
-                    Diff layout
-                  </label>
-                  <div className="flex gap-2">
-                    {DIFF_MODES.map((mode) => {
-                      const isSelected = diffMode === mode.id;
-                      return (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => onDiffModeChange(mode.id)}
-                          className={`px-3 py-2 text-sm rounded border transition-colors ${
-                            isSelected
-                              ? 'bg-github-accent text-white border-github-accent'
-                              : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary'
-                          }`}
-                        >
-                          {mode.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+              <Choices
+                label="Diff layout"
+                choices={DIFF_MODES}
+                selected={diffMode}
+                onSelect={onDiffModeChange}
+              />
             )}
 
             {activeSection === 'system' && (
-              <div className="space-y-6">
-                <div>
-                  <label
-                    htmlFor="auto-viewed-patterns"
-                    className="block text-sm font-medium text-github-text-primary mb-2"
-                  >
-                    Auto-Mark Viewed Patterns
-                  </label>
-                  <p className="text-sm text-github-text-secondary mb-2">
-                    Files matching these glob patterns are marked as Viewed automatically. Enter one
-                    pattern per line.
-                  </p>
-                  <textarea
-                    id="auto-viewed-patterns"
-                    value={autoViewedPatternsInput}
-                    onChange={(e) => {
-                      setAutoViewedPatternsInput(e.target.value);
-                      onSettingsChange({
-                        ...settings,
-                        autoViewedPatterns: parseAutoViewedPatterns(e.target.value),
-                      });
-                    }}
-                    rows={6}
-                    spellCheck={false}
-                    placeholder={'*.test.ts\n*.stories.tsx\nsrc/generated/**'}
-                    className="w-full p-3 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary text-sm font-mono"
-                  />
-                </div>
+              <div>
+                <label htmlFor="auto-viewed-patterns" className={LABEL_CLASS}>
+                  Auto-Mark Viewed Patterns
+                </label>
+                <p className="text-sm text-github-text-secondary mb-2">
+                  Files matching these glob patterns are marked as Viewed automatically. Enter one
+                  pattern per line.
+                </p>
+                <textarea
+                  id="auto-viewed-patterns"
+                  value={patterns}
+                  onChange={(e) => changePatterns(e.target.value)}
+                  rows={6}
+                  spellCheck={false}
+                  placeholder={'*.test.ts\n*.stories.tsx\nsrc/generated/**'}
+                  className="w-full p-3 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary text-sm font-mono"
+                />
               </div>
             )}
           </div>
