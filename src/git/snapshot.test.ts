@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -72,6 +72,22 @@ describe('snapshotWorkingTree', () => {
     const changes = changesIn(patchBetween(repo, before!, after!));
     expect(changes.map((change) => change.path).toSorted()).toEqual(['a.txt', 'b.txt']);
     expect(git('status', '--porcelain', 'b.txt')).toBe('?? b.txt');
+  });
+
+  it('records an edit made in the same second as the last commit, to a file of the same size', () => {
+    const file = join(repo, 'a.txt');
+    const second = 1_700_000_000;
+    git('config', 'core.trustctime', 'false');
+    utimesSync(file, second, second);
+    git('add', '--renormalize', 'a.txt');
+    git('update-index', '--refresh');
+    utimesSync(join(repo, '.git', 'index'), second, second);
+    writeFileSync(file, 'two\n');
+    utimesSync(file, second, second);
+
+    expect(changesIn(patchBetween(repo, 'HEAD', snapshotWorkingTree(repo)!))).toMatchObject([
+      { path: 'a.txt', added: 1, removed: 1 },
+    ]);
   });
 
   it('counts changed lines that look like patch headers', () => {
