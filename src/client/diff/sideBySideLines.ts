@@ -6,15 +6,9 @@ import {
   type WordLevelDiffResult,
 } from '@/client/diff/wordLevelDiff';
 
-export type SideBySideLine = {
-  oldLine?: DiffLine;
-  newLine?: DiffLine;
-  oldLineNumber?: number;
-  newLineNumber?: number;
-  oldLineOriginalIndex?: number;
-  newLineOriginalIndex?: number;
-  wordLevelDiff?: WordLevelDiffResult;
-};
+type Half = { line: DiffLine; lineNumber: number; index: number };
+
+export type SideBySideLine = { old?: Half; new?: Half; wordLevelDiff?: WordLevelDiffResult };
 
 export function changeRunAt(lines: DiffLine[], start: number) {
   let addStart = start;
@@ -38,65 +32,40 @@ export function wordDiffOf(
   return computeWordLevelDiff(deleted.content, added.content);
 }
 
-function pairChangeRun(
-  run: ReturnType<typeof changeRunAt>,
-  start: { index: number; oldLine: number; newLine: number },
-): SideBySideLine[] {
-  const length = Math.max(run.deleted.length, run.added.length);
-  return Array.from({ length }, (_, k) => {
-    const oldLine = run.deleted[k];
-    const newLine = run.added[k];
-    return {
-      oldLine,
-      newLine,
-      oldLineNumber: oldLine && (oldLine.oldLineNumber ?? start.oldLine + k),
-      newLineNumber: newLine && (newLine.newLineNumber ?? start.newLine + k),
-      oldLineOriginalIndex: oldLine && start.index + k,
-      newLineOriginalIndex: newLine && run.addStart + k,
-      wordLevelDiff: wordDiffOf(oldLine, newLine),
-    };
-  });
-}
-
 export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): SideBySideLine[] {
-  const result: SideBySideLine[] = [];
-  let oldLineNum = oldStart;
-  let newLineNum = newStart;
+  const rows: SideBySideLine[] = [];
+  let nextOld = oldStart;
+  let nextNew = newStart;
+  const oldHalf = (line: DiffLine, index: number): Half => {
+    const lineNumber = line.oldLineNumber ?? nextOld;
+    nextOld++;
+    return { line, lineNumber, index };
+  };
+  const newHalf = (line: DiffLine, index: number): Half => {
+    const lineNumber = line.newLineNumber ?? nextNew;
+    nextNew++;
+    return { line, lineNumber, index };
+  };
 
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
-    if (line?.type === 'delete') {
-      const run = changeRunAt(lines, i);
-      const start = { index: i, oldLine: oldLineNum, newLine: newLineNum };
-      for (const pair of pairChangeRun(run, start)) result.push(pair);
-      oldLineNum += run.deleted.length;
-      newLineNum += run.added.length;
-      i = run.end;
+    if (line?.type === 'normal') {
+      rows.push({ old: oldHalf(line, i), new: newHalf(line, i) });
+      i++;
       continue;
     }
-
-    if (line?.type === 'normal') {
-      result.push({
-        oldLine: line,
-        newLine: { ...line },
-        oldLineNumber: line.oldLineNumber ?? oldLineNum,
-        newLineNumber: line.newLineNumber ?? newLineNum,
-        oldLineOriginalIndex: i,
-        newLineOriginalIndex: i,
+    const { deleted, added, addStart, end } = changeRunAt(lines, i);
+    for (let k = 0; k < Math.max(deleted.length, added.length); k++) {
+      const oldLine = deleted[k];
+      const newLine = added[k];
+      rows.push({
+        old: oldLine && oldHalf(oldLine, i + k),
+        new: newLine && newHalf(newLine, addStart + k),
+        wordLevelDiff: wordDiffOf(oldLine, newLine),
       });
-      oldLineNum++;
-      newLineNum++;
-    } else if (line?.type === 'add') {
-      result.push({
-        newLine: line,
-        newLineNumber: line.newLineNumber ?? newLineNum,
-        newLineOriginalIndex: i,
-      });
-      newLineNum++;
     }
-    i++;
+    i = end;
   }
-
-  return result;
+  return rows;
 }
