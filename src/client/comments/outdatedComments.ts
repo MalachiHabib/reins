@@ -6,30 +6,17 @@ export type FileLineIndex = {
   new: Map<number, string>;
 };
 
-function trimTrailingWhitespace(line: string): string {
-  return line.replace(/[ \t]+$/, '');
-}
-
-function splitSnapshot(content: string): string[] {
-  return content.replaceAll('\r\n', '\n').split('\n').map(trimTrailingWhitespace);
-}
+const trimEnd = (line: string) => line.replace(/[ \t]+$/, '');
 
 export function buildFileLineIndex(file: DiffFile): FileLineIndex {
-  const oldIndex = new Map<number, string>();
-  const newIndex = new Map<number, string>();
-
-  for (const chunk of file.chunks) {
-    for (const line of chunk.lines) {
-      if (line.oldLineNumber !== undefined) {
-        oldIndex.set(line.oldLineNumber, line.content);
-      }
-      if (line.newLineNumber !== undefined) {
-        newIndex.set(line.newLineNumber, line.content);
-      }
-    }
+  const index: FileLineIndex = { old: new Map(), new: new Map() };
+  for (const { content, oldLineNumber, newLineNumber } of file.chunks.flatMap(
+    (chunk) => chunk.lines,
+  )) {
+    if (oldLineNumber !== undefined) index.old.set(oldLineNumber, content);
+    if (newLineNumber !== undefined) index.new.set(newLineNumber, content);
   }
-
-  return { old: oldIndex, new: newIndex };
+  return index;
 }
 
 export function isOutdated(
@@ -40,15 +27,10 @@ export function isOutdated(
   if (code === undefined) return false;
   if (!index) return true;
 
-  const sideIndex = side === 'old' ? index.old : index.new;
-  const snapshotLines = splitSnapshot(code);
-
+  const written = code.replaceAll('\r\n', '\n').split('\n');
   for (let i = 0; i <= end - start; i++) {
-    const current = sideIndex.get(start + i);
-    if (current === undefined) continue;
-    const expected = snapshotLines[i] ?? '';
-    if (trimTrailingWhitespace(current) !== expected) return true;
+    const current = index[side].get(start + i);
+    if (current !== undefined && trimEnd(current) !== trimEnd(written[i] ?? '')) return true;
   }
-
   return false;
 }

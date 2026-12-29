@@ -30,13 +30,10 @@ export function useReviewThreads({
   filesByPath,
   widgetFilePaths,
 }: UseReviewThreadsOptions) {
-  const fileLineIndexByPath = useMemo(() => {
-    const map = new Map<string, ReturnType<typeof buildFileLineIndex>>();
-    navigableFiles.forEach((file) => {
-      map.set(file.path, buildFileLineIndex(file));
-    });
-    return map;
-  }, [navigableFiles]);
+  const fileLineIndexByPath = useMemo(
+    () => new Map(navigableFiles.map((file) => [file.path, buildFileLineIndex(file)])),
+    [navigableFiles],
+  );
 
   const latest = rounds.at(-1)?.n ?? 0;
   const normalizedThreads = useMemo<CommentThread[]>(
@@ -76,14 +73,9 @@ export function useReviewThreads({
   const wholeChangeNotes = useMemo(() => agentNotes(normalizedThreads), [normalizedThreads]);
   const threadsByFile = useMemo(() => {
     const map = new Map<string, CommentThread[]>();
-    normalizedThreads.forEach((thread) => {
-      const entry = map.get(thread.file);
-      if (entry) {
-        entry.push(thread);
-      } else {
-        map.set(thread.file, [thread]);
-      }
-    });
+    for (const thread of normalizedThreads) {
+      map.set(thread.file, [...(map.get(thread.file) ?? []), thread]);
+    }
     return map;
   }, [normalizedThreads]);
 

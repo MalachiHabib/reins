@@ -1,3 +1,4 @@
+import { lineSpan } from '@/utils/lineSpan';
 import type { CommentThread } from '@/client/types';
 import type { DiffFile, DiffLine, DiffSide } from '@/types/diff';
 import type { CursorPosition } from '@/client/keyboard/types';
@@ -13,51 +14,20 @@ function cursorSide(line: DiffLine, side: DiffSide | undefined): CursorPosition[
   return line.newLineNumber ? 'right' : 'left';
 }
 
-function findLinePosition(
-  file: DiffFile,
-  fileIndex: number,
-  targetLineNumber: number,
-  targetSide?: DiffSide,
+export function findCommentPosition(
+  { file: path, line, side }: CommentThread,
+  files: DiffFile[],
 ): CursorPosition | null {
-  for (let chunkIndex = 0; chunkIndex < file.chunks.length; chunkIndex++) {
-    const chunk = file.chunks[chunkIndex];
-    if (!chunk) continue;
+  const fileIndex = files.findIndex((file) => file.path === path);
+  const chunks = files[fileIndex]?.chunks ?? [];
+  const wanted = lineSpan(line)[1];
 
-    for (let lineIndex = 0; lineIndex < chunk.lines.length; lineIndex++) {
-      const line = chunk.lines[lineIndex];
-      if (!line) continue;
-
-      if (lineNumberOn(line, targetSide) === targetLineNumber) {
-        return {
-          fileIndex,
-          chunkIndex,
-          lineIndex,
-          side: cursorSide(line, targetSide),
-        };
-      }
+  for (const wantedSide of [side, 'new', 'old'] as const) {
+    for (const [chunkIndex, { lines }] of chunks.entries()) {
+      const lineIndex = lines.findIndex((each) => lineNumberOn(each, wantedSide) === wanted);
+      const found = lines[lineIndex];
+      if (found) return { fileIndex, chunkIndex, lineIndex, side: cursorSide(found, wantedSide) };
     }
   }
   return null;
-}
-
-export function findCommentPosition(
-  commentThread: CommentThread,
-  files: DiffFile[],
-): CursorPosition | null {
-  const fileIndex = files.findIndex((f) => f.path === commentThread.file);
-  if (fileIndex === -1) return null;
-
-  const file = files[fileIndex];
-  if (!file) return null;
-
-  const targetLineNumber = Array.isArray(commentThread.line)
-    ? commentThread.line[1]
-    : commentThread.line;
-  const targetSide = commentThread.side;
-
-  return (
-    findLinePosition(file, fileIndex, targetLineNumber, targetSide) ??
-    findLinePosition(file, fileIndex, targetLineNumber, 'new') ??
-    findLinePosition(file, fileIndex, targetLineNumber, 'old')
-  );
 }
