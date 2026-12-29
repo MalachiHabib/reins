@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 
 import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '@/types/diff';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
-import type { CursorPosition } from '@/client/keyboard/index';
+import type { CursorPosition } from '@/client/keyboard/types';
 import type { MergedChunk } from '@/client/diff/useExpandedLines';
 
 export type DiffViewerBodyProps = {

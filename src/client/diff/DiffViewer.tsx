@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 
 import type { DiffFile, DiffViewMode, DiffSide, LineNumber } from '@/types/diff';
 import { FileLevelTokensProvider } from '@/client/syntax/FileLevelTokensContext';
-import type { CursorPosition } from '@/client/keyboard/index';
+import type { CursorPosition } from '@/client/keyboard/types';
 import type { MergedChunk } from '@/client/diff/useExpandedLines';
 import { useFileLevelTokens } from '@/client/syntax/useFileLevelTokens';
 import type { WholeFile } from '@/client/diff/fileView';
