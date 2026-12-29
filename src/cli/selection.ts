@@ -20,7 +20,7 @@ export function resolveDiffSelection(
   } else if (isSpecialArg(commitish)) {
     baseCommitish = 'HEAD';
   } else {
-    baseCommitish = commitish + '^';
+    baseCommitish = `${commitish}^`;
   }
 
   return createDiffSelection(baseCommitish, commitish, mergeBase ? 'merge-base' : undefined);
