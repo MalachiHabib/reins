@@ -5,6 +5,7 @@ import type {
   DiffFile,
   DiffChunk,
   DiffLine,
+  ExpandedLine,
   ExpandedLinesState,
   FileExpandedState,
 } from '@/types/diff';
@@ -47,6 +48,59 @@ type UseExpandedLinesResult = {
   getHiddenLinesBefore: (file: DiffFile, chunk: DiffChunk, chunkIndex: number) => number;
   getHiddenLinesAfter: (file: DiffFile, chunk: DiffChunk, chunkIndex: number) => number;
 };
+
+function expandedLines(
+  { oldContent, newContent }: FileExpandedState,
+  start: { old: number; new: number },
+  count: number,
+): ExpandedLine[] {
+  return Array.from({ length: Math.max(0, count) }, (_, i) => {
+    const oldLineNumber = start.old + i;
+    const newLineNumber = start.new + i;
+    return {
+      type: 'normal',
+      content: oldContent?.[oldLineNumber - 1] ?? newContent?.[newLineNumber - 1] ?? '',
+      oldLineNumber,
+      newLineNumber,
+      isExpanded: true,
+    };
+  });
+}
+
+function linesAbove(file: DiffFile, index: number, state: FileExpandedState, wanted: number) {
+  const chunk = file.chunks[index];
+  if (!chunk || wanted === 0) return [];
+  const previous = file.chunks[index - 1];
+  const lastShown = previous ? previous.oldStart + previous.oldLines - 1 : 0;
+  const count = Math.min(wanted, chunk.oldStart - 1 - lastShown);
+  return expandedLines(state, { old: chunk.oldStart - count, new: chunk.newStart - count }, count);
+}
+
+function linesBelow(file: DiffFile, index: number, state: FileExpandedState, wanted: number) {
+  const chunk = file.chunks[index];
+  if (!chunk || wanted === 0) return [];
+  const start = { old: chunk.oldStart + chunk.oldLines, new: chunk.newStart + chunk.newLines };
+  const next = file.chunks[index + 1];
+  const lastHidden = next ? next.oldStart - 1 : state.oldTotalLines || start.old - 1;
+  return expandedLines(state, start, Math.min(wanted, lastHidden - start.old + 1));
+}
+
+function withLines(chunk: DiffChunk, lines: DiffLine[]): DiffChunk {
+  const first = lines[0];
+  const last = lines.at(-1);
+  const oldStart = first?.oldLineNumber ?? chunk.oldStart;
+  const newStart = first?.newLineNumber ?? chunk.newStart;
+  const oldEnd = last?.oldLineNumber ?? chunk.oldStart + chunk.oldLines - 1;
+  const newEnd = last?.newLineNumber ?? chunk.newStart + chunk.newLines - 1;
+  return {
+    ...chunk,
+    lines,
+    oldStart,
+    newStart,
+    oldLines: oldEnd - oldStart + 1,
+    newLines: newEnd - newStart + 1,
+  };
+}
 
 export function useExpandedLines({
   baseCommitish,
@@ -104,7 +158,7 @@ export function useExpandedLines({
 
         const state: FileExpandedState = {
           ...existingState,
-          expandedRanges: existingState?.expandedRanges || [],
+          expandedRanges: existingState?.expandedRanges ?? [],
         };
 
         if (file.status !== 'added' && baseCommitish) {
@@ -160,7 +214,7 @@ export function useExpandedLines({
       file: DiffFile,
       chunkIndex: number,
       direction: 'up' | 'down',
-      count: number = DEFAULT_EXPAND_COUNT,
+      count = DEFAULT_EXPAND_COUNT,
     ) => {
       const revisionGeneration = revisionGenerationRef.current;
       setIsLoading(true);
@@ -172,7 +226,7 @@ export function useExpandedLines({
 
         setExpandedState((prev) => {
           const currentFileState = prev[file.path];
-          const currentRanges = currentFileState?.expandedRanges || fileState.expandedRanges || [];
+          const currentRanges = currentFileState?.expandedRanges ?? fileState.expandedRanges;
 
           const existingRangeIndex = currentRanges.findIndex(
             (r) => r.chunkIndex === chunkIndex && r.direction === direction,
@@ -222,7 +276,7 @@ export function useExpandedLines({
 
         setExpandedState((prev) => {
           const currentFileState = prev[file.path];
-          const currentRanges = currentFileState?.expandedRanges || fileState.expandedRanges || [];
+          const currentRanges = currentFileState?.expandedRanges ?? fileState.expandedRanges;
 
           const newRanges = [...currentRanges];
 
@@ -295,8 +349,8 @@ export function useExpandedLines({
         return;
       }
 
-      const oldRef = file.status !== 'added' ? baseCommitish : undefined;
-      const newRef = file.status !== 'deleted' ? targetCommitish : undefined;
+      const oldRef = file.status === 'added' ? undefined : baseCommitish;
+      const newRef = file.status === 'deleted' ? undefined : targetCommitish;
 
       if (!oldRef && !newRef) return;
 
@@ -321,7 +375,7 @@ export function useExpandedLines({
             ...prev,
             [file.path]: {
               ...current,
-              expandedRanges: current?.expandedRanges || [],
+              expandedRanges: current?.expandedRanges ?? [],
               oldTotalLines: oldLineCount,
               newTotalLines: newLineCount,
             },
@@ -361,14 +415,8 @@ export function useExpandedLines({
       }
 
       const prevChunk = file.chunks[chunkIndex - 1];
-      let hiddenLines: number;
-
-      if (!prevChunk) {
-        hiddenLines = chunk.oldStart - 1;
-      } else {
-        const prevEnd = prevChunk.oldStart + prevChunk.oldLines;
-        hiddenLines = chunk.oldStart - prevEnd;
-      }
+      const hiddenFrom = prevChunk ? prevChunk.oldStart + prevChunk.oldLines : 1;
+      const hiddenLines = chunk.oldStart - hiddenFrom;
 
       const expandedUp = getExpandedCount(file.path, chunkIndex, 'up');
       const expandedDownPrev =
@@ -423,87 +471,11 @@ export function useExpandedLines({
         return chunk;
       }
 
-      const oldContent = fileState.oldContent || [];
-      const newContent = fileState.newContent || [];
-
-      const newLines: DiffLine[] = [];
-
-      if (expandedUp > 0) {
-        const prevChunk = file.chunks[chunkIndex - 1];
-        let startOld: number;
-
-        if (!prevChunk) {
-          startOld = Math.max(0, chunk.oldStart - 1 - expandedUp);
-        } else {
-          const prevEndOld = prevChunk.oldStart + prevChunk.oldLines - 1;
-          startOld = prevEndOld;
-        }
-
-        const endOld = chunk.oldStart - 1;
-        const endNew = chunk.newStart - 1;
-
-        const linesToShowOld = Math.min(expandedUp, endOld - startOld);
-        const actualStartOld = endOld - linesToShowOld;
-        const actualStartNew = endNew - linesToShowOld;
-
-        for (let i = 0; i < linesToShowOld; i++) {
-          const oldLineNum = actualStartOld + i + 1;
-          const newLineNum = actualStartNew + i + 1;
-          const content = oldContent[oldLineNum - 1] ?? newContent[newLineNum - 1] ?? '';
-
-          newLines.push({
-            type: 'normal',
-            content: content,
-            oldLineNumber: oldLineNum,
-            newLineNumber: newLineNum,
-            isExpanded: true,
-          } as DiffLine);
-        }
-      }
-
-      newLines.push(...chunk.lines);
-
-      if (expandedDown > 0) {
-        const chunkEndOld = chunk.oldStart + chunk.oldLines - 1;
-        const chunkEndNew = chunk.newStart + chunk.newLines - 1;
-
-        const nextChunk = file.chunks[chunkIndex + 1];
-        const maxOld = nextChunk ? nextChunk.oldStart - 1 : fileState.oldTotalLines || chunkEndOld;
-
-        const linesToShow = Math.min(expandedDown, maxOld - chunkEndOld);
-
-        for (let i = 0; i < linesToShow; i++) {
-          const oldLineNum = chunkEndOld + i + 1;
-          const newLineNum = chunkEndNew + i + 1;
-          const content = oldContent[oldLineNum - 1] ?? newContent[newLineNum - 1] ?? '';
-
-          newLines.push({
-            type: 'normal',
-            content: content,
-            oldLineNumber: oldLineNum,
-            newLineNumber: newLineNum,
-            isExpanded: true,
-          } as DiffLine);
-        }
-      }
-
-      const firstLine = newLines[0];
-      const lastLine = newLines[newLines.length - 1];
-
-      return {
-        ...chunk,
-        lines: newLines,
-        oldStart: firstLine?.oldLineNumber ?? chunk.oldStart,
-        newStart: firstLine?.newLineNumber ?? chunk.newStart,
-        oldLines:
-          (lastLine?.oldLineNumber ?? chunk.oldStart + chunk.oldLines - 1) -
-          (firstLine?.oldLineNumber ?? chunk.oldStart) +
-          1,
-        newLines:
-          (lastLine?.newLineNumber ?? chunk.newStart + chunk.newLines - 1) -
-          (firstLine?.newLineNumber ?? chunk.newStart) +
-          1,
-      };
+      return withLines(chunk, [
+        ...linesAbove(file, chunkIndex, fileState, expandedUp),
+        ...chunk.lines,
+        ...linesBelow(file, chunkIndex, fileState, expandedDown),
+      ]);
     },
     [expandedState, getExpandedCount],
   );
@@ -520,12 +492,12 @@ export function useExpandedLines({
         const hiddenBefore = getHiddenLinesBefore(file, chunk, i);
         const hiddenAfter = getHiddenLinesAfter(file, chunk, i);
 
-        const lastMerged = mergedChunks[mergedChunks.length - 1];
+        const lastMerged = mergedChunks.at(-1);
         if (lastMerged && hiddenBefore === 0) {
           lastMerged.lines = [...lastMerged.lines, ...expandedChunk.lines];
           lastMerged.originalIndices.push(i);
           lastMerged.hiddenLinesAfter = hiddenAfter;
-          const lastLine = lastMerged.lines[lastMerged.lines.length - 1];
+          const lastLine = lastMerged.lines.at(-1);
           lastMerged.oldLines =
             (lastLine?.oldLineNumber ?? lastMerged.oldStart + lastMerged.oldLines - 1) -
             lastMerged.oldStart +
