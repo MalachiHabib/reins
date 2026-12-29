@@ -185,7 +185,7 @@ function ChangeWindow({
   const changes: Change[] = [];
   const header = isLatest && chunks ? changeAt(chunks, spot.line) : undefined;
   if (chunks && header) {
-    const sources = sourcesOf(header, spot.path, n, contents, histories);
+    const sources = sourcesOf({ change: header, file: spot.path, n, contents, histories });
     changes.push({ round: n, chunks: focusChunks(chunks, header), sources });
   }
   for (const done of isLoading ? [] : addressed) {
@@ -199,7 +199,7 @@ function ChangeWindow({
     });
   }
 
-  const rounds = [...new Set(changes.map((change) => change.round))].sort((a, b) => a - b);
+  const rounds = [...new Set(changes.map((change) => change.round))].toSorted((a, b) => a - b);
   const title =
     rounds.length > 1
       ? `Changed in Rounds ${rounds.join(' and ')}`

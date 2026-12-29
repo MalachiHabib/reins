@@ -48,7 +48,7 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
   const activeIndex = Math.min(selected, plans.length - 1);
   const active = plans[activeIndex];
   const filePath = active ? planThreadPath(active, activeIndex) : '';
-  const threads = [...(comments?.threadsByFile.get(filePath) ?? [])].sort(
+  const threads = [...(comments?.threadsByFile.get(filePath) ?? [])].toSorted(
     (a, b) => threadLine(a) - threadLine(b),
   );
   const commentedLines = threads.map(threadLine).join(',');
@@ -127,7 +127,13 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
                 </blockquote>
                 <CommentForm
                   onSubmit={async (body) => {
-                    await comments.onAddComment(filePath, draft.line, body, draft.snapshot, 'new');
+                    await comments.onAddComment({
+                      file: filePath,
+                      line: draft.line,
+                      body,
+                      codeContent: draft.snapshot,
+                      side: 'new',
+                    });
                     setDraft(null);
                   }}
                   onCancel={() => setDraft(null)}

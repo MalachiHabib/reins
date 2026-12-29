@@ -35,7 +35,7 @@ const getLineClass = (line: DiffLine | ExpandedLine) => {
       return 'bg-diff-addition-bg';
     case 'delete':
       return 'bg-diff-deletion-bg';
-    default:
+    case 'normal':
       return 'bg-transparent';
   }
 };

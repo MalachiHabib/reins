@@ -11,7 +11,7 @@ function trimTrailingWhitespace(line: string): string {
 }
 
 function splitSnapshot(content: string): string[] {
-  return content.replace(/\r\n/g, '\n').split('\n').map(trimTrailingWhitespace);
+  return content.replaceAll('\r\n', '\n').split('\n').map(trimTrailingWhitespace);
 }
 
 export function buildFileLineIndex(file: DiffFile): FileLineIndex {

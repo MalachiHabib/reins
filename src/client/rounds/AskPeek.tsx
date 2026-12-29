@@ -4,6 +4,7 @@ import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode 
 
 import type { DiffChunk, DiffLine } from '@/types/diff';
 import { LookContext } from '@/client/looks/LookContext';
+import { LINE_MARK, LINE_TONE } from '@/client/rounds/AskCode';
 import { lineNow, wholeFileRows } from '@/client/rounds/askReview';
 
 import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
@@ -69,13 +70,9 @@ export function AskPeek(props: Props) {
 
   const isMarked = (line: DiffLine) => {
     if (!mark) return false;
-    const n = gone
-      ? line.type === 'delete'
-        ? line.oldLineNumber
-        : undefined
-      : line.type !== 'delete'
-        ? line.newLineNumber
-        : undefined;
+    const isRemoved = line.type === 'delete';
+    if (isRemoved !== Boolean(gone)) return false;
+    const n = isRemoved ? line.oldLineNumber : line.newLineNumber;
     return n !== undefined && n >= mark.start && n <= mark.end;
   };
 
@@ -135,14 +132,8 @@ export function AskPeek(props: Props) {
                   <div key={index}>
                     <div
                       data-mark={marked ? 'true' : undefined}
-                      data-change={row.type !== 'normal' ? 'true' : undefined}
-                      className={`group flex ${
-                        row.type === 'add'
-                          ? 'bg-diff-addition-bg'
-                          : row.type === 'delete'
-                            ? 'bg-diff-deletion-bg'
-                            : ''
-                      }`}
+                      data-change={row.type === 'normal' ? undefined : 'true'}
+                      className={`group flex ${LINE_TONE[row.type]}`}
                     >
                       <span className="relative w-6 shrink-0 select-none">
                         {target !== undefined && (
@@ -170,7 +161,7 @@ export function AskPeek(props: Props) {
                           row.type === 'add' ? 'text-diff-addition-text' : 'text-github-danger'
                         }`}
                       >
-                        {row.type === 'add' ? '+' : row.type === 'delete' ? '−' : ' '}
+                        {LINE_MARK[row.type]}
                       </span>
                       <EnhancedPrismSyntaxHighlighter
                         code={row.content || ' '}

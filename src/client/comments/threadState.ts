@@ -37,8 +37,7 @@ export function optionAnswer(thread: ThreadMessages): OptionAnswer | undefined {
   const options = parseOptions(ask.body);
   const answer = thread.messages
     .slice(askIndex + 1)
-    .filter((message) => isReviewer(message.author))
-    .at(-1);
+    .findLast((message) => isReviewer(message.author));
   const letter = /^\(?([a-z])\)?(?:\W|$)/i.exec(answer?.body.trim() ?? '')?.[1]?.toLowerCase();
   return {
     ask: ask.body,
@@ -51,5 +50,5 @@ export function optionAnswer(thread: ThreadMessages): OptionAnswer | undefined {
 }
 
 export function firstLine(body: string): string {
-  return (body.split('\n').find((line) => line.trim()) ?? '').replace(/[*`]/g, '').trim();
+  return (body.split('\n').find((line) => line.trim()) ?? '').replaceAll(/[*`]/g, '').trim();
 }

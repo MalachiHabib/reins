@@ -55,7 +55,20 @@ function ThreadMessageItem({
 
   return (
     <div className={isEditing ? '' : 'flex min-w-0 items-start gap-3'} onClick={onClick}>
-      {!isEditing ? (
+      {isEditing ? (
+        <CommentForm
+          onSubmit={handleSaveEdit}
+          onCancel={handleCancelEdit}
+          selectedCode={originalCode}
+          syntaxTheme={syntaxTheme}
+          filename={filename}
+          initialValue={message.body}
+          embedded
+          title="Edit comment"
+          submitLabel="Save"
+          placeholder="Edit your message..."
+        />
+      ) : (
         <>
           <div className="min-w-0 flex-1">
             {(showAuthorHeader || isNew) && (
@@ -99,19 +112,6 @@ function ThreadMessageItem({
             </div>
           )}
         </>
-      ) : (
-        <CommentForm
-          onSubmit={handleSaveEdit}
-          onCancel={handleCancelEdit}
-          selectedCode={originalCode}
-          syntaxTheme={syntaxTheme}
-          filename={filename}
-          initialValue={message.body}
-          embedded={true}
-          title="Edit comment"
-          submitLabel="Save"
-          placeholder="Edit your message..."
-        />
       )}
     </div>
   );
@@ -329,8 +329,8 @@ export function CommentThreadCard({
                   setIsReplying(false);
                   if (answer.chosen?.letter === letter && answer.isPending) return;
                   setHasPickFailed(false);
-                  answerThread(thread, answer, letter, onReplyToThread, onUpdateMessage).catch(() =>
-                    setHasPickFailed(true),
+                  answerThread(thread, answer, letter, { onReplyToThread, onUpdateMessage }).catch(
+                    () => setHasPickFailed(true),
                   );
                 }}
                 onOther={() => {
@@ -357,7 +357,7 @@ export function CommentThreadCard({
               <CommentForm
                 onSubmit={async (body) => {
                   if (isWritingOther && answer) {
-                    await answerThread(thread, answer, body, onReplyToThread, onUpdateMessage);
+                    await answerThread(thread, answer, body, { onReplyToThread, onUpdateMessage });
                   } else {
                     await onReplyToThread(thread.id, body);
                   }
@@ -371,7 +371,7 @@ export function CommentThreadCard({
                 selectedCode={thread.codeContent}
                 syntaxTheme={syntaxTheme}
                 filename={thread.file}
-                embedded={true}
+                embedded
                 title="Reply to thread"
                 submitLabel="Reply"
                 placeholder={isWritingOther ? 'Write your own answer...' : 'Write a reply...'}
@@ -398,13 +398,21 @@ function answerThread(
   thread: CommentThread,
   answer: OptionAnswer,
   body: string,
-  onReplyToThread: (threadId: string, body: string) => Promise<void>,
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>,
+  {
+    onReplyToThread,
+    onUpdateMessage,
+  }: Pick<CommentThreadCardProps, 'onReplyToThread' | 'onUpdateMessage'>,
 ): Promise<void> {
   if (answer.answerId && answer.isPending) {
     return onUpdateMessage(thread.id, answer.answerId, body);
   }
   return onReplyToThread(thread.id, body);
+}
+
+function optionTone(isPicked: boolean, isRecommended: boolean) {
+  if (isPicked) return 'border-github-accent bg-github-accent text-white';
+  const border = isRecommended ? 'border-github-accent' : 'border-github-border';
+  return `${border} bg-github-bg-primary text-github-text-primary hover:bg-github-bg-secondary`;
 }
 
 function OptionButtons({
@@ -436,13 +444,7 @@ function OptionButtons({
             aria-pressed={picked}
             onClick={() => onPick(option.letter)}
             title={option.label}
-            className={`flex max-w-full items-center gap-1.5 truncate rounded-md border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
-              picked
-                ? 'border-github-accent bg-github-accent text-white'
-                : recommended
-                  ? 'border-github-accent bg-github-bg-primary text-github-text-primary hover:bg-github-bg-secondary'
-                  : 'border-github-border bg-github-bg-primary text-github-text-primary hover:bg-github-bg-secondary'
-            } ${isOther ? 'opacity-50 hover:opacity-100' : ''}`}
+            className={`flex max-w-full items-center gap-1.5 truncate rounded-md border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${optionTone(picked, recommended)} ${isOther ? 'opacity-50 hover:opacity-100' : ''}`}
           >
             {picked && <Check size={12} className="shrink-0" />}
             <span className="truncate">
