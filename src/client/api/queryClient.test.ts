@@ -18,7 +18,7 @@ afterEach(() => {
 const load = async () => {
   const outcome = createQueryClient()
     .fetchQuery({ queryKey: ['x'], queryFn: () => api.get('/x') })
-    .catch((error: Error) => error.message);
+    .catch((error: unknown) => (error instanceof Error ? error.message : error));
   await vi.runAllTimersAsync();
   return outcome;
 };

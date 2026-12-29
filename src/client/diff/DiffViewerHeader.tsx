@@ -35,7 +35,7 @@ const getFileIcon = (status: DiffFile['status']) => {
       return <FileX size={16} className="text-github-danger" />;
     case 'renamed':
       return <FilePen size={16} className="text-github-warning" />;
-    default:
+    case 'modified':
       return <FileDiff size={16} className="text-github-text-secondary" />;
   }
 };
@@ -94,7 +94,7 @@ export const DiffViewerHeader = ({
                 setIsCopied(true);
                 setTimeout(() => setIsCopied(false), 2000);
               })
-              .catch((err) => {
+              .catch((err: unknown) => {
                 console.error('Failed to copy file path:', err);
               });
           }}

@@ -3,7 +3,7 @@ function normalizePath(value: string): string {
 }
 
 function escapeRegex(value: string): string {
-  return value.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
+  return value.replaceAll(/[|\\{}()[\]^$+?.]/g, '\\$&');
 }
 
 function normalizePatterns(patterns: string[]): string[] {

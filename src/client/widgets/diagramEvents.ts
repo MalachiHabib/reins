@@ -25,7 +25,7 @@ export function viewsOf(source: string): Map<string, string> {
       else if (source[index] === '}') depth -= 1;
       index += 1;
     }
-    views.set(id, source.slice(match.index, index).replace(/\s+/g, ' ').trim());
+    views.set(id, source.slice(match.index, index).replaceAll(/\s+/g, ' ').trim());
   }
   return views;
 }

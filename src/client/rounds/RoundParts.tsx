@@ -3,7 +3,8 @@ import type { ThreadHistory, ThreadSegment } from '@/client/rounds/rounds';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import type { DiffChunk } from '@/types/diff';
+import type { DiffChunk, DiffLine } from '@/types/diff';
+import { LINE_MARK } from '@/client/rounds/AskCode';
 import { viewsOf } from '@/client/widgets/diagramEvents';
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -11,7 +12,7 @@ export const plural = (count: number, word: string) => `${count} ${word}${count 
 export const PURPLE = 'text-[#a371f7]';
 
 export const firstLine = (messages: Message[]) =>
-  (messages[0]?.body ?? '').replace(/[`*_>#]/g, '').split('\n')[0] ?? '';
+  (messages[0]?.body ?? '').replaceAll(/[`*_>#]/g, '').split('\n')[0] ?? '';
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
@@ -34,6 +35,19 @@ function Fact({ children }: { children: ReactNode }) {
   );
 }
 
+const CHUNK_TONE: Record<DiffLine['type'], string> = {
+  add: 'bg-green-500/10',
+  delete: 'bg-red-500/10',
+  normal: '',
+};
+
+function patchTone(line: string) {
+  if (line.startsWith('@@')) return 'text-github-text-muted';
+  if (line.startsWith('+')) return 'bg-green-500/10 text-green-700 dark:text-green-400';
+  if (line.startsWith('-')) return 'bg-red-500/10 text-red-700 dark:text-red-400';
+  return 'text-github-text-secondary';
+}
+
 function ChunksView({ chunks }: { chunks: DiffChunk[] }) {
   return (
     <div className="overflow-x-auto rounded border border-github-border font-mono text-[12px] leading-5">
@@ -44,31 +58,22 @@ function ChunksView({ chunks }: { chunks: DiffChunk[] }) {
               ⋯
             </div>
           )}
-          {chunk.lines.map((line, lineIndex) => {
-            const tone =
-              line.type === 'add'
-                ? 'bg-green-500/10'
-                : line.type === 'delete'
-                  ? 'bg-red-500/10'
-                  : '';
-            const mark = line.type === 'add' ? '+' : line.type === 'delete' ? '−' : ' ';
-            return (
-              <div key={lineIndex} className={`flex ${tone}`}>
-                <span className="w-10 shrink-0 select-none pr-2 text-right text-github-text-muted">
-                  {line.oldLineNumber ?? ''}
-                </span>
-                <span className="w-10 shrink-0 select-none pr-2 text-right text-github-text-muted">
-                  {line.newLineNumber ?? ''}
-                </span>
-                <span
-                  className={`w-4 shrink-0 select-none ${line.type === 'add' ? 'text-green-600' : 'text-red-500'}`}
-                >
-                  {mark}
-                </span>
-                <span className="whitespace-pre pr-4 text-github-text-primary">{line.content}</span>
-              </div>
-            );
-          })}
+          {chunk.lines.map((line, lineIndex) => (
+            <div key={lineIndex} className={`flex ${CHUNK_TONE[line.type]}`}>
+              <span className="w-10 shrink-0 select-none pr-2 text-right text-github-text-muted">
+                {line.oldLineNumber ?? ''}
+              </span>
+              <span className="w-10 shrink-0 select-none pr-2 text-right text-github-text-muted">
+                {line.newLineNumber ?? ''}
+              </span>
+              <span
+                className={`w-4 shrink-0 select-none ${line.type === 'add' ? 'text-green-600' : 'text-red-500'}`}
+              >
+                {LINE_MARK[line.type]}
+              </span>
+              <span className="whitespace-pre pr-4 text-github-text-primary">{line.content}</span>
+            </div>
+          ))}
         </div>
       ))}
     </div>
@@ -78,20 +83,11 @@ function ChunksView({ chunks }: { chunks: DiffChunk[] }) {
 function PatchView({ patch }: { patch: string }) {
   return (
     <pre className="overflow-x-auto rounded border border-github-border bg-github-bg-secondary py-1 font-mono text-[11px] leading-4">
-      {patch.split('\n').map((line, index) => {
-        const tone = line.startsWith('@@')
-          ? 'text-github-text-muted'
-          : line.startsWith('+')
-            ? 'bg-green-500/10 text-green-700 dark:text-green-400'
-            : line.startsWith('-')
-              ? 'bg-red-500/10 text-red-700 dark:text-red-400'
-              : 'text-github-text-secondary';
-        return (
-          <div key={index} className={`px-2 ${tone}`}>
-            {line || ' '}
-          </div>
-        );
-      })}
+      {patch.split('\n').map((line, index) => (
+        <div key={index} className={`px-2 ${patchTone(line)}`}>
+          {line || ' '}
+        </div>
+      ))}
     </pre>
   );
 }

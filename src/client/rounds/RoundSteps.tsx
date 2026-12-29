@@ -40,7 +40,7 @@ export function useRoundStep(rounds: Round[]) {
   useEffect(() => {
     if (opened.current || rounds.length === 0) return;
     opened.current = true;
-    const ready = [...rounds].reverse().find((round) => isReady(round, rounds));
+    const ready = [...rounds].toReversed().find((round) => isReady(round, rounds));
     setStep(ready?.n ?? null);
   }, [rounds]);
   return [step, setStep] as const;
@@ -124,6 +124,13 @@ export function ArrivalCard({
   );
 }
 
+function stepTone(isPicked: boolean, isReadyToOpen: boolean) {
+  if (isPicked) return 'border-github-accent bg-github-accent font-semibold text-white';
+  return isReadyToOpen
+    ? 'border-github-border bg-github-bg-primary text-github-text-primary hover:border-github-accent'
+    : 'border-dashed border-github-border bg-transparent text-github-text-muted';
+}
+
 export function RoundSteps({
   rounds,
   step,
@@ -145,8 +152,9 @@ export function RoundSteps({
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
     const picked = nav.current?.querySelector<HTMLElement>('[aria-current]');
-    if (nav.current && picked)
+    if (nav.current && picked) {
       nav.current.scrollLeft = picked.offsetLeft - nav.current.offsetLeft - 16;
+    }
   }, [step, rounds.length]);
 
   const steps: (number | null)[] = [null, ...rounds.map((round) => round.n)];
@@ -198,13 +206,7 @@ export function RoundSteps({
               onClick={() => onStep(n)}
               aria-current={isPicked ? 'step' : undefined}
               title={round && !ready ? 'Sent; the agent has not finished it yet' : undefined}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${
-                isPicked
-                  ? 'border-github-accent bg-github-accent font-semibold text-white'
-                  : ready
-                    ? 'border-github-border bg-github-bg-primary text-github-text-primary hover:border-github-accent'
-                    : 'border-dashed border-github-border bg-transparent text-github-text-muted'
-              }`}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${stepTone(isPicked, ready)}`}
             >
               {n === null ? 'Whole change' : `Round ${n}`}
               {round && !ready && (

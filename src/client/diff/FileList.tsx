@@ -81,6 +81,31 @@ function getReviewedDirectoryPaths(node: TreeNode, reviewedFiles: Set<string>): 
   return reviewedDirectoryPaths;
 }
 
+const collapseDirectories = (node: TreeNode): TreeNode => {
+  if (!node.isDirectory || !node.children) {
+    return node;
+  }
+
+  node.children = node.children.map(collapseDirectories);
+
+  if (node.children.length === 1 && node.children[0]?.isDirectory && node.children[0]?.children) {
+    const child = node.children[0];
+    if (child) {
+      if (!node.name) {
+        return node;
+      }
+      return {
+        ...node,
+        name: `${node.name}/${child.name}`,
+        path: child.path,
+        children: child.children,
+      };
+    }
+  }
+
+  return node;
+};
+
 function buildFileTree(files: DiffFile[]): TreeNode {
   const root: TreeNode = {
     name: '',
@@ -100,9 +125,7 @@ function buildFileTree(files: DiffFile[]): TreeNode {
       const isLast = i === parts.length - 1;
       const pathSoFar = parts.slice(0, i + 1).join('/');
 
-      if (!current.children) {
-        current.children = [];
-      }
+      current.children ??= [];
 
       let child = current.children.find((c) => c.name === part && c.isDirectory === !isLast);
 
@@ -121,33 +144,21 @@ function buildFileTree(files: DiffFile[]): TreeNode {
     }
   });
 
-  const collapseDirectories = (node: TreeNode): TreeNode => {
-    if (!node.isDirectory || !node.children) {
-      return node;
-    }
-
-    node.children = node.children.map(collapseDirectories);
-
-    if (node.children.length === 1 && node.children[0]?.isDirectory && node.children[0]?.children) {
-      const child = node.children[0];
-      if (child) {
-        if (!node.name) {
-          return node;
-        }
-        return {
-          ...node,
-          name: `${node.name}/${child.name}`,
-          path: child.path,
-          children: child.children,
-        };
-      }
-    }
-
-    return node;
-  };
-
   return collapseDirectories(root);
 }
+
+const getFileIcon = (status: DiffFile['status']) => {
+  switch (status) {
+    case 'added':
+      return <FilePlus size={16} className="text-diff-addition-text" />;
+    case 'deleted':
+      return <FileX size={16} className="text-github-danger" />;
+    case 'renamed':
+      return <FilePen size={16} className="text-github-warning" />;
+    case 'modified':
+      return <FileDiff size={16} className="text-github-text-secondary" />;
+  }
+};
 
 export const FileList = memo(function FileList({
   files,
@@ -220,7 +231,8 @@ export const FileList = memo(function FileList({
           return { ...node, children: filteredChildren };
         }
         return null;
-      } else if (node.file) {
+      }
+      if (node.file) {
         if (node.file.path.toLowerCase().includes(normalizedFilter)) {
           return node;
         }
@@ -231,25 +243,12 @@ export const FileList = memo(function FileList({
     };
 
     return (
-      filterTreeNode(fileTree) || {
+      filterTreeNode(fileTree) ?? {
         ...fileTree,
         children: [],
       }
     );
   }, [fileTree, filterText]);
-
-  const getFileIcon = (status: DiffFile['status']) => {
-    switch (status) {
-      case 'added':
-        return <FilePlus size={16} className="text-diff-addition-text" />;
-      case 'deleted':
-        return <FileX size={16} className="text-github-danger" />;
-      case 'renamed':
-        return <FilePen size={16} className="text-github-warning" />;
-      default:
-        return <FileDiff size={16} className="text-github-text-secondary" />;
-    }
-  };
 
   const toggleDirectory = (path: string) => {
     setExpandedDirs((prev) => {
@@ -317,7 +316,7 @@ export const FileList = memo(function FileList({
     toggleDirectory(path);
   };
 
-  const renderTreeNode = (node: TreeNode, depth: number = 0): React.ReactNode => {
+  const renderTreeNode = (node: TreeNode, depth = 0): React.ReactNode => {
     if (node.isDirectory && node.children) {
       const isExpanded = expandedDirs.has(node.path);
       const isReviewed = reviewedDirectoryPaths.has(node.path);
@@ -386,7 +385,8 @@ export const FileList = memo(function FileList({
             node.children.map((child) => renderTreeNode(child, node.name ? depth + 1 : depth))}
         </div>
       );
-    } else if (node.file) {
+    }
+    if (node.file) {
       const file = node.file;
       const commentCount = commentCountMap.get(file.path) ?? 0;
       const isReviewed = reviewedFiles.has(file.path);

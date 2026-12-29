@@ -98,7 +98,7 @@ export function frameDiagram(capture: DiagramCapture, backdrop: Backdrop): HTMLC
 export function downloadCanvas(canvas: HTMLCanvasElement, fileName: string): void {
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
-  link.download = `${fileName.replace(/[^\w.-]+/g, '-')}.png`;
+  link.download = `${fileName.replaceAll(/[^\w.-]+/g, '-')}.png`;
   link.click();
 }
 
