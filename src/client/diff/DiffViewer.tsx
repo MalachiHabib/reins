@@ -1,10 +1,10 @@
 import type { CommentThread } from '@/client/types';
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 
-import { type DiffFile, type DiffViewMode, type DiffSide, type LineNumber } from '@/types/diff';
+import type { DiffFile, DiffViewMode, DiffSide, LineNumber } from '@/types/diff';
 import { FileLevelTokensProvider } from '@/client/syntax/FileLevelTokensContext';
-import { type CursorPosition } from '@/client/keyboard/index';
-import { type MergedChunk } from '@/client/diff/useExpandedLines';
+import type { CursorPosition } from '@/client/keyboard/index';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
 import { useFileLevelTokens } from '@/client/syntax/useFileLevelTokens';
 import type { WholeFile } from '@/client/diff/fileView';
 import { isWholeFileHighlightExtension } from '@/client/syntax/languageDetection';
@@ -14,7 +14,7 @@ import type { DiffViewerBodyProps } from '@/client/viewers/types';
 import { DiffViewerHeader } from '@/client/diff/DiffViewerHeader';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-interface DiffViewerProps {
+type DiffViewerProps = {
   file: DiffFile;
   threads: CommentThread[];
   showAuthorBadges?: boolean;
@@ -73,7 +73,7 @@ interface DiffViewerProps {
   wholeFile?: WholeFile;
   wholeFileUnavailableReason?: string;
   onToggleWholeFile?: (path: string) => void;
-}
+};
 
 type LineRange = { start: number; end: number };
 type ChunkRange = LineRange & { index: number };

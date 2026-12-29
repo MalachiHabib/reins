@@ -1,19 +1,19 @@
-import { type DiffLine, type ExpandedLine } from '@/types/diff';
+import type { DiffLine, ExpandedLine } from '@/types/diff';
 import { useFileLevelTokensLookup } from '@/client/syntax/FileLevelTokensContext';
-import { type DiffSegment } from '@/client/diff/wordLevelDiff';
+import type { DiffSegment } from '@/client/diff/wordLevelDiff';
 
 import { EnhancedPrismSyntaxHighlighter } from '@/client/syntax/EnhancedPrismSyntaxHighlighter';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 import { WordLevelDiffHighlighter } from '@/client/diff/WordLevelDiffHighlighter';
 
-interface DiffCodeLineProps {
+type DiffCodeLineProps = {
   line: Pick<DiffLine | ExpandedLine, 'type' | 'content' | 'oldLineNumber' | 'newLineNumber'>;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   filename?: string;
   diffSegments?: DiffSegment[];
   showPrefixBorder?: boolean;
   hidePrefix?: boolean;
-}
+};
 
 const getLinePrefix = (type: DiffLine['type']) => {
   switch (type) {

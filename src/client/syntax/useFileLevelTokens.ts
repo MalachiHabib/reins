@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { normalizeTokens, type Token } from 'prism-react-renderer';
 import { useEffect, useMemo, useState } from 'react';
 
-import { type DiffFile } from '@/types/diff';
+import type { DiffFile } from '@/types/diff';
 import { getPrismLanguageFromFilename } from '@/client/syntax/languageDetection';
 import { loadPrismLanguage } from '@/client/syntax/languageLoader';
 import Prism from '@/client/syntax/prism';
@@ -11,10 +11,10 @@ import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 type LineTokensGetter = (lineNumber: number) => Token[] | null;
 
-export interface FileLevelTokens {
+export type FileLevelTokens = {
   getOldTokens: LineTokensGetter | null;
   getNewTokens: LineTokensGetter | null;
-}
+};
 
 const EMPTY: FileLevelTokens = { getOldTokens: null, getNewTokens: null };
 
@@ -32,13 +32,13 @@ function tokenizeContent(content: string, language: string): Token[][] | null {
   }
 }
 
-interface UseFileLevelTokensParams {
+type UseFileLevelTokensParams = {
   file: DiffFile;
   enabled: boolean;
   baseCommitish?: string;
   targetCommitish?: string;
   reloadKey?: string | number;
-}
+};
 
 export function useFileLevelTokens({
   file,

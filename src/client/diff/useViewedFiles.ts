@@ -1,24 +1,19 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 
-import {
-  type BaseMode,
-  type ViewedFileRecord,
-  type DiffFile,
-  type ViewedHashIndexEntry,
-} from '@/types/diff';
+import type { BaseMode, ViewedFileRecord, DiffFile, ViewedHashIndexEntry } from '@/types/diff';
 import { getDiffSelectionKey } from '@/utils/diffSelection';
 import { storageService, VIEWED_HASH_VERSION } from '@/client/diff/StorageService';
 import { matchesAutoViewedPatterns } from '@/client/diff/autoViewedPatterns';
 import { generateDiffHash, getDiffContentForHashing } from '@/client/diff/diffUtils';
 
-interface UseViewedFilesReturn {
+type UseViewedFilesReturn = {
   viewedFiles: Set<string>;
   changedSinceViewedFiles: Set<string>;
   hasLoadedInitialViewedFiles: boolean;
   toggleFileViewed: (filePath: string, diffFile: DiffFile) => Promise<void>;
   setFilesViewed: (diffFiles: DiffFile[], viewed: boolean) => Promise<void>;
   clearViewedFiles: () => void;
-}
+};
 
 const hashDiffFile = (file: DiffFile) => generateDiffHash(getDiffContentForHashing(file));
 

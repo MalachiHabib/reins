@@ -1,16 +1,16 @@
 import type { CommentThread } from '@/client/types';
 import React, { useState, useMemo, memo } from 'react';
 
-import {
-  type DiffChunk as DiffChunkType,
-  type DiffLine,
-  type DiffSide,
-  type LineNumber,
-  type DiffViewMode,
-  type LineSelection,
+import type {
+  DiffChunk as DiffChunkType,
+  DiffLine,
+  DiffSide,
+  LineNumber,
+  DiffViewMode,
+  LineSelection,
 } from '@/types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
-import { type CursorPosition } from '@/client/keyboard/index';
+import type { CursorPosition } from '@/client/keyboard/index';
 import {
   threadsOnLine,
   useLineCommenting,
@@ -28,7 +28,7 @@ import { DiffLineRow } from '@/client/diff/DiffLineRow';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 import { SideBySideDiffChunk } from '@/client/diff/SideBySideDiffChunk';
 
-interface DiffChunkProps {
+type DiffChunkProps = {
   chunk: DiffChunkType;
   chunkIndex: number;
   threads: CommentThread[];
@@ -57,7 +57,7 @@ interface DiffChunkProps {
   onCommentTriggerHandled?: () => void;
   filename?: string;
   isWholeFile?: boolean;
-}
+};
 
 const placeOf = (line: DiffLine): LineSelection | null => {
   const lineNumber = line.newLineNumber || line.oldLineNumber;

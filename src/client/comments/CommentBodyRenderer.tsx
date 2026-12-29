@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
-import { type DiffLine, type ExpandedLine } from '@/types/diff';
+import type { DiffLine, ExpandedLine } from '@/types/diff';
 import { hasSuggestionBlock, parseSuggestionBlocks } from '@/utils/suggestionUtils';
 import { openDiagram } from '@/client/widgets/diagramEvents';
 import { splitSnippets } from '@/client/comments/snippets';
@@ -169,12 +169,12 @@ const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTh
   ),
 });
 
-interface CommentBodyRendererProps {
+type CommentBodyRendererProps = {
   body: string;
   originalCode?: string;
   filename?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-}
+};
 
 export const DiagramViewsContext = createContext<ReadonlySet<string>>(new Set());
 

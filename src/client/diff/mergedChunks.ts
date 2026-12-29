@@ -1,10 +1,10 @@
-import { type DiffFile } from '@/types/diff';
-import { type MergedChunk } from '@/client/diff/useExpandedLines';
+import type { DiffFile } from '@/types/diff';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
 
-interface MergedChunksState {
+type MergedChunksState = {
   diffVersion: number | null;
   byFile: Map<string, MergedChunk[]>;
-}
+};
 
 export const EMPTY_MERGED_CHUNKS_STATE: MergedChunksState = {
   diffVersion: null,

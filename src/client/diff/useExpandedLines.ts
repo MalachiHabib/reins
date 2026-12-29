@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useRef, useEffect } from 'react';
 
-import {
-  type DiffFile,
-  type DiffChunk,
-  type DiffLine,
-  type ExpandedLinesState,
-  type FileExpandedState,
+import type {
+  DiffFile,
+  DiffChunk,
+  DiffLine,
+  ExpandedLinesState,
+  FileExpandedState,
 } from '@/types/diff';
 import { fileService, fileTextQuery } from '@/client/api/fileService';
 import { useReviewAddress } from '@/client/page/ReviewAddressContext';
@@ -14,19 +14,19 @@ import { splitFileLines } from '@/client/diff/fileView';
 
 const DEFAULT_EXPAND_COUNT = 20;
 
-interface UseExpandedLinesOptions {
+type UseExpandedLinesOptions = {
   baseCommitish?: string;
   targetCommitish?: string;
   diffIdentity?: string | number;
-}
+};
 
-export interface MergedChunk extends DiffChunk {
+export type MergedChunk = {
   originalIndices: number[];
   hiddenLinesBefore: number;
   hiddenLinesAfter: number;
-}
+} & DiffChunk;
 
-interface UseExpandedLinesResult {
+type UseExpandedLinesResult = {
   expandedState: ExpandedLinesState;
   isLoading: boolean;
   lastUpdatedFilePath: string | null;
@@ -46,7 +46,7 @@ interface UseExpandedLinesResult {
   getMergedChunks: (file: DiffFile) => MergedChunk[];
   getHiddenLinesBefore: (file: DiffFile, chunk: DiffChunk, chunkIndex: number) => number;
   getHiddenLinesAfter: (file: DiffFile, chunk: DiffChunk, chunkIndex: number) => number;
-}
+};
 
 export function useExpandedLines({
   baseCommitish,

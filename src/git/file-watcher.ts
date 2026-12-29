@@ -4,17 +4,17 @@ import { simpleGit, type SimpleGit } from 'simple-git';
 
 import { DiffMode } from '@/types/watch';
 
-interface FileWatcherConfig {
+type FileWatcherConfig = {
   watchPath: string;
   diffMode: DiffMode;
   debounceMs: number;
   onChange: () => void;
-}
+};
 
-interface ModeWatchConfig {
+type ModeWatchConfig = {
   watchPaths: string[];
   ignore: string[];
-}
+};
 
 const MODE_WATCH_CONFIGS: Record<DiffMode, ModeWatchConfig> = {
   [DiffMode.DEFAULT]: {
@@ -47,7 +47,7 @@ const MODE_WATCH_CONFIGS: Record<DiffMode, ModeWatchConfig> = {
 };
 
 export class FileWatcherService {
-  private subscriptions: Array<{ unsubscribe: () => Promise<void> }> = [];
+  private subscriptions: { unsubscribe: () => Promise<void> }[] = [];
   private debounceTimer: NodeJS.Timeout | null = null;
   private config: FileWatcherConfig | null = null;
   private git: SimpleGit | null = null;

@@ -1,13 +1,7 @@
 import { simpleGit, type SimpleGit } from 'simple-git';
 import { resolve, sep } from 'path';
 
-import {
-  type DiffChunk,
-  type DiffFile,
-  type DiffLine,
-  type DiffResponse,
-  type DiffSelection,
-} from '@/types/diff';
+import type { DiffChunk, DiffFile, DiffLine, DiffResponse, DiffSelection } from '@/types/diff';
 import { shortHash, validateDiffArguments } from '@/utils/commitish';
 import { getMergeBaseTargetRef, normalizeBaseMode } from '@/utils/diffSelection';
 

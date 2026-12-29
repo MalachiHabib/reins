@@ -21,14 +21,14 @@ import {
 import { centered, FloatingWindow } from '@/client/shared/FloatingWindow';
 import { Tooltip } from '@/client/shared/Tooltip';
 
-interface SettingsModalProps {
+type SettingsModalProps = {
   isOpen: boolean;
   onClose: () => void;
   settings: AppearanceSettings;
   onSettingsChange: (settings: AppearanceSettings) => void;
   diffMode: DiffViewMode;
   onDiffModeChange: (mode: DiffViewMode) => void;
-}
+};
 
 type SettingsSection = 'appearance' | 'review' | 'system';
 

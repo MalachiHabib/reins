@@ -1,14 +1,14 @@
 import { diffWords, diffWordsWithSpace } from 'diff';
 
-export interface DiffSegment {
+export type DiffSegment = {
   value: string;
   type: 'unchanged' | 'added' | 'removed';
-}
+};
 
-export interface WordLevelDiffResult {
+export type WordLevelDiffResult = {
   oldSegments: DiffSegment[];
   newSegments: DiffSegment[];
-}
+};
 
 export function computeWordLevelDiff(oldContent: string, newContent: string): WordLevelDiffResult {
   const changes = diffWordsWithSpace(oldContent, newContent);

@@ -1,9 +1,9 @@
-import {
-  type BaseMode,
-  type ViewedFileRecord,
-  type DiffContextStorage,
-  type ViewedHashIndex,
-  type ViewedHashIndexEntry,
+import type {
+  BaseMode,
+  ViewedFileRecord,
+  DiffContextStorage,
+  ViewedHashIndex,
+  ViewedHashIndexEntry,
 } from '@/types/diff';
 import { normalizeBaseMode } from '@/utils/diffSelection';
 
@@ -294,7 +294,7 @@ export class StorageService {
 
   removeViewedHashes(
     repositoryId: string | undefined,
-    entries: Array<{ filePath: string; diffContentHash: string }>,
+    entries: { filePath: string; diffContentHash: string }[],
   ): void {
     if (entries.length === 0) return;
     const index = this.getViewedHashIndex(repositoryId);

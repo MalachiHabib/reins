@@ -1,11 +1,11 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import {
-  type DiffFile,
-  type ViewedFileRecord,
-  type ViewedHashIndex,
-  type ViewedHashIndexEntry,
+import type {
+  DiffFile,
+  ViewedFileRecord,
+  ViewedHashIndex,
+  ViewedHashIndexEntry,
 } from '@/types/diff';
 
 import { useViewedFiles } from '@/client/diff/useViewedFiles';
@@ -25,7 +25,7 @@ const mockRecordViewedHashes = vi.fn(
 const mockRemoveViewedHashes = vi.fn(
   (
     _repositoryId: string | undefined,
-    _entries: Array<{ filePath: string; diffContentHash: string }>,
+    _entries: { filePath: string; diffContentHash: string }[],
   ) => {},
 );
 const mockClearViewedHashIndex = vi.fn((_repositoryId?: string) => {});
@@ -40,7 +40,7 @@ vi.mock('@/client/diff/StorageService', () => ({
       mockRecordViewedHashes(repositoryId, entries),
     removeViewedHashes: (
       repositoryId: string | undefined,
-      entries: Array<{ filePath: string; diffContentHash: string }>,
+      entries: { filePath: string; diffContentHash: string }[],
     ) => mockRemoveViewedHashes(repositoryId, entries),
     clearViewedHashIndex: (repositoryId?: string) => mockClearViewedHashIndex(repositoryId),
   },

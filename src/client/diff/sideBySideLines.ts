@@ -6,7 +6,7 @@ import {
   type WordLevelDiffResult,
 } from '@/client/diff/wordLevelDiff';
 
-export interface SideBySideLine {
+export type SideBySideLine = {
   oldLine?: DiffLine;
   newLine?: DiffLine;
   oldLineNumber?: number;
@@ -14,7 +14,7 @@ export interface SideBySideLine {
   oldLineOriginalIndex?: number;
   newLineOriginalIndex?: number;
   wordLevelDiff?: WordLevelDiffResult;
-}
+};
 
 export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): SideBySideLine[] {
   const result: SideBySideLine[] = [];
