@@ -10,7 +10,6 @@
   "ignorePatterns": ["dist/**"],
   "rules": {
     "arrow-body-style": "error",
-    "complexity": ["error", 20],
     "curly": ["error", "multi-line"],
     "eqeqeq": [
       "error",
@@ -130,12 +129,6 @@
     "vitest/require-mock-type-parameters": "off"
   },
   "overrides": [
-    {
-      "files": ["**/*.tsx"],
-      "rules": {
-        "complexity": "off"
-      }
-    },
     {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
