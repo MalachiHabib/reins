@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import type { DiffFile } from '@/types/diff';
+import type { DiffFile, DiffViewMode } from '@/types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
 import { type CursorLine, cursorLineAt, findCursorLine } from '@/client/keyboard/cursorLine';
 import { fixSide, getElementId, hasContentOnSide, lineAt } from '@/client/keyboard/lineHelpers';
@@ -13,31 +13,10 @@ import { hasCommandKey, SHORTCUT_SCOPE } from '@/client/keyboard/shortcutScope';
 import type { CursorPosition, UseKeyboardNavigationProps } from '@/client/keyboard/types';
 import { useGoKeys } from '@/client/keyboard/useGoKeys';
 
-function closestToCenter(positions: CursorPosition[], idOf: (position: CursorPosition) => string) {
-  const container = findScrollContainer()?.getBoundingClientRect();
-  if (!container) return null;
-  const center = container.top + container.height / 2;
+const CONTROLS = 'button, a, summary, [role="button"], [role="checkbox"]';
+const START_SIDE = { split: 'left', unified: 'right' } as const;
 
-  let closest: { position: CursorPosition; distance: number } | null = null;
-  for (const position of positions) {
-    const rect = document.getElementById(idOf(position))?.getBoundingClientRect();
-    if (!rect || rect.top >= container.bottom || rect.bottom <= container.top) continue;
-    const distance = Math.abs(rect.top + rect.height / 2 - center);
-    if (!closest || distance < closest.distance) closest = { position, distance };
-  }
-  return closest?.position ?? null;
-}
-
-const allPositions = (files: DiffFile[], sides: CursorPosition['side'][]) =>
-  files.flatMap(({ chunks }, fileIndex) =>
-    chunks.flatMap(({ lines }, chunkIndex) =>
-      lines.flatMap((_, lineIndex) =>
-        sides.map((side): CursorPosition => ({ fileIndex, chunkIndex, lineIndex, side })),
-      ),
-    ),
-  );
-
-const hasLines = (file: DiffFile | undefined) => file?.chunks[0]?.lines[0] !== undefined;
+type Direction = 'next' | 'prev';
 
 export function useKeyboardNavigation({
   files,
@@ -60,7 +39,9 @@ export function useKeyboardNavigation({
 
   const lastCursorRef = useRef<CursorPosition | null>(null);
   useEffect(() => {
-    if (cursor) lastCursorRef.current = cursor;
+    if (cursor) {
+      lastCursorRef.current = cursor;
+    }
   }, [cursor]);
 
   const moveTo = useCallback(
@@ -77,16 +58,18 @@ export function useKeyboardNavigation({
       cursorLineRef.current = null;
       return;
     }
+
     const known = cursorLineRef.current;
-    if (known?.cursor === cursor) {
-      const found = findCursorLine(known.line, cursor, files);
-      const hasMoved =
-        found && (found.chunkIndex !== cursor.chunkIndex || found.lineIndex !== cursor.lineIndex);
-      if (hasMoved) moveTo(fixSide(found, files));
+    if (known === null || known.cursor !== cursor) {
+      const line = cursorLineAt(cursor, files);
+      cursorLineRef.current = line && { cursor, line };
       return;
     }
-    const line = cursorLineAt(cursor, files);
-    cursorLineRef.current = line && { cursor, line };
+
+    const found = findCursorLine(known.line, cursor, files);
+    if (found !== null && !isSameLine(found, cursor)) {
+      moveTo(fixSide(found, files));
+    }
   }, [cursor, files, moveTo]);
 
   const filters = useMemo(
@@ -94,62 +77,93 @@ export function useKeyboardNavigation({
     [files, comments, viewMode, reviewedFiles],
   );
 
-  const navigate = (kind: keyof typeof filters, direction: 'next' | 'prev') => () => {
-    const start = cursor ?? lastCursorRef.current ?? BEFORE_FIRST_LINE;
-    const position = findNextMatchingPosition({ start, direction, filter: filters[kind], files });
-    if (position) moveTo(position);
-  };
+  function navigate(kind: keyof typeof filters, direction: Direction): () => void {
+    return () => {
+      const start = cursor ?? lastCursorRef.current ?? BEFORE_FIRST_LINE;
+      const position = findNextMatchingPosition({ start, direction, filter: filters[kind], files });
+      if (position) {
+        moveTo(position);
+      }
+    };
+  }
 
-  const switchSide = (side: CursorPosition['side']) => () => {
-    const position = cursor && positionOnSide(cursor, side, files);
-    if (position) moveTo(position);
-  };
+  function switchSide(side: CursorPosition['side']): () => void {
+    return () => {
+      const position = cursor && positionOnSide(cursor, side, files);
+      if (position) {
+        moveTo(position);
+      }
+    };
+  }
 
-  const moveToCenterOfViewport = () => {
-    const shown = isSplit
-      ? allPositions(files, ['left', 'right']).filter((at) => hasContentOnSide(at, files))
-      : allPositions(files, ['right']);
-    const position = closestToCenter(shown, (at) => getElementId(at, viewMode));
-    if (position) setCursor(position);
-  };
+  function moveToCenterOfViewport(): void {
+    const position = closestToCenter(shownPositions(files, viewMode), viewMode);
+    if (position) {
+      setCursor(position);
+    }
+  }
 
   const setCursorPosition = useCallback(
     (position: CursorPosition | null) => {
-      if (position) moveTo(fixSide(position, files));
-      else setCursor(null);
+      if (position) {
+        moveTo(fixSide(position, files));
+      } else {
+        setCursor(null);
+      }
     },
     [files, moveTo],
   );
 
-  const goToEdge = (edge: 'top' | 'bottom') => () => {
-    const pane = findShownPane();
-    if (pane) pane.scrollTop = edge === 'top' ? 0 : pane.scrollHeight;
-    if (!isShowingFiles) return;
+  function moveToFirstLineFrom(direction: Direction): void {
+    const side = cursor?.side ?? BEFORE_FIRST_LINE.side;
+    const start = { ...BEFORE_FIRST_LINE, side };
+    const position = findNextMatchingPosition({ start, direction, filter: filters.line, files });
+    if (position) {
+      moveTo(position);
+    }
+  }
 
-    const position = findNextMatchingPosition({
-      start: { ...BEFORE_FIRST_LINE, side: cursor?.side ?? BEFORE_FIRST_LINE.side },
-      direction: edge === 'top' ? 'next' : 'prev',
-      filter: filters.line,
-      files,
-    });
-    if (position) moveTo(position);
-  };
-
-  const scrollHalfPage = (direction: 1 | -1) => () => {
+  function goToTop(): void {
     const pane = findShownPane();
-    if (!pane) return;
-    pane.scrollTop += (direction * pane.clientHeight) / 2;
-    if (isShowingFiles) moveToCenterOfViewport();
-  };
+    if (pane) {
+      pane.scrollTop = 0;
+    }
+    if (isShowingFiles) {
+      moveToFirstLineFrom('next');
+    }
+  }
+
+  function goToBottom(): void {
+    const pane = findShownPane();
+    if (pane) {
+      pane.scrollTop = pane.scrollHeight;
+    }
+    if (isShowingFiles) {
+      moveToFirstLineFrom('prev');
+    }
+  }
+
+  function scrollHalfPage(direction: 1 | -1): () => void {
+    return () => {
+      const pane = findShownPane();
+      if (!pane) {
+        return;
+      }
+      pane.scrollTop += (direction * pane.clientHeight) / 2;
+      if (isShowingFiles) {
+        moveToCenterOfViewport();
+      }
+    };
+  }
 
   const startOfFile = useCallback(
     (fileIndex: number): CursorPosition => ({
       fileIndex,
       chunkIndex: 0,
       lineIndex: 0,
-      side: isSplit ? 'left' : 'right',
+      side: START_SIDE[viewMode],
     }),
-    [isSplit],
+    [viewMode],
   );
 
   const rememberFilePosition = useCallback(
@@ -161,18 +175,107 @@ export function useKeyboardNavigation({
     [files, startOfFile],
   );
 
-  const focusNextUnviewedFile = (afterIndex: number) => {
+  function focusNextUnviewedFile(afterIndex: number): void {
     const next = files
       .map((_, index) => (afterIndex + 1 + index) % files.length)
-      .find((index) => {
-        const file = files[index];
-        return index !== afterIndex && file && hasLines(file) && !reviewedFiles.has(file.path);
-      });
-    if (next !== undefined) moveTo(fixSide(startOfFile(next), files));
-  };
+      .filter((index) => index !== afterIndex)
+      .find((index) => isUnviewedWithLines(files[index]));
+    if (next !== undefined) {
+      moveTo(fixSide(startOfFile(next), files));
+    }
+  }
 
-  const currentFileIndex = () => cursor?.fileIndex ?? getHoveredFileIndex?.() ?? null;
-  const fileAt = (index: number | null) => (index === null ? undefined : files[index]);
+  function isUnviewedWithLines(file: DiffFile | undefined): boolean {
+    return file !== undefined && hasLines(file) && !reviewedFiles.has(file.path);
+  }
+
+  function currentFileIndex(): number | null {
+    return cursor?.fileIndex ?? getHoveredFileIndex?.() ?? null;
+  }
+
+  function fileAt(index: number | null): DiffFile | undefined {
+    if (index === null) {
+      return undefined;
+    }
+    return files[index];
+  }
+
+  function handleFirstFile(): void {
+    if (files.length > 0) {
+      moveTo(startOfFile(0));
+    }
+  }
+
+  function handleLastFile(): void {
+    const last = files.at(-1);
+    if (last !== undefined && last.chunks.length > 0) {
+      moveTo(startOfFile(files.length - 1));
+    }
+  }
+
+  function handleToggleReviewed(): void {
+    const file = fileAt(currentFileIndex());
+    if (file) {
+      onToggleReviewed(file.path);
+    }
+  }
+
+  function handleToggleWholeFile(event: KeyboardEvent): void {
+    const file = fileAt(currentFileIndex());
+    if (!file || !onToggleWholeFile || isOnFocusedControl(event.target)) {
+      return;
+    }
+
+    event.preventDefault();
+    if (!event.repeat) {
+      onToggleWholeFile(file.path);
+    }
+  }
+
+  function handleReviewAndGoToNext(): void {
+    const fileIndex = currentFileIndex() ?? lastCursorRef.current?.fileIndex ?? null;
+    const file = fileAt(fileIndex);
+    if (fileIndex === null || !file) {
+      return;
+    }
+
+    if (!reviewedFiles.has(file.path)) {
+      onToggleReviewed(file.path);
+    }
+    focusNextUnviewedFile(fileIndex);
+  }
+
+  function handleRefresh(): void {
+    onRefresh?.();
+  }
+
+  function handleCreateComment(): void {
+    const line = cursor && lineAt(cursor, files);
+    if (line && line.type !== 'delete') {
+      onCreateComment?.();
+    }
+  }
+
+  function handleLook(): void {
+    const file = cursor && files[cursor.fileIndex];
+    const line = cursor && lineAt(cursor, files);
+    if (file && line?.newLineNumber && line.type !== 'delete') {
+      onLook?.(file.path, line.newLineNumber);
+    }
+  }
+
+  function handleOpenHelp(): void {
+    setIsHelpOpen(true);
+  }
+
+  function handleMoveToCenter(event: KeyboardEvent): void {
+    const hasModifier = event.ctrlKey || event.altKey || event.shiftKey || event.metaKey;
+    if (hasModifier) {
+      return;
+    }
+    moveToCenterOfViewport();
+    event.preventDefault();
+  }
 
   const pageOptions = {
     enabled,
@@ -185,8 +288,8 @@ export function useKeyboardNavigation({
   const symbolOptions = { ...fileOptions, useKey: true, ignoreEventWhen: hasCommandKey };
   const bracketOptions = { ...symbolOptions, enabled: fileOptions.enabled && bracketsStepFiles };
 
-  useGoKeys({ g: goToEdge('top') }, enabled);
-  useHotkeys('shift+g', goToEdge('bottom'), pageOptions);
+  useGoKeys({ g: goToTop }, enabled);
+  useHotkeys('shift+g', goToBottom, pageOptions);
   useHotkeys('ctrl+d', scrollHalfPage(1), pageOptions);
   useHotkeys('ctrl+u', scrollHalfPage(-1), pageOptions);
 
@@ -198,86 +301,82 @@ export function useKeyboardNavigation({
   useHotkeys('shift+p', navigate('comment', 'prev'), fileOptions);
   useHotkeys(']', navigate('file', 'next'), bracketOptions);
   useHotkeys('[', navigate('file', 'prev'), bracketOptions);
-  useHotkeys('{', () => files.length > 0 && moveTo(startOfFile(0)), symbolOptions);
-  useHotkeys(
-    '}',
-    () => files.at(-1)?.chunks.length && moveTo(startOfFile(files.length - 1)),
-    symbolOptions,
-  );
+  useHotkeys('{', handleFirstFile, symbolOptions);
+  useHotkeys('}', handleLastFile, symbolOptions);
   useHotkeys('h, left', switchSide('left'), splitOptions);
   useHotkeys('l, right', switchSide('right'), splitOptions);
 
-  useHotkeys(
-    'v',
-    () => {
-      const file = fileAt(currentFileIndex());
-      if (file) onToggleReviewed(file.path);
-    },
-    fileOptions,
-  );
-
-  useHotkeys(
-    'space',
-    (event) => {
-      const control =
-        event.target instanceof Element &&
-        event.target.closest('button, a, summary, [role="button"], [role="checkbox"]');
-      if (control && control.matches(':focus-visible')) return;
-
-      const file = fileAt(currentFileIndex());
-      if (!file || !onToggleWholeFile) return;
-      event.preventDefault();
-      if (!event.repeat) onToggleWholeFile(file.path);
-    },
-    { ...fileOptions, preventDefault: false },
-  );
-
-  useHotkeys(
-    'shift+v',
-    () => {
-      const fileIndex = currentFileIndex() ?? lastCursorRef.current?.fileIndex ?? null;
-      const file = fileAt(fileIndex);
-      if (fileIndex === null || !file) return;
-      if (!reviewedFiles.has(file.path)) onToggleReviewed(file.path);
-      focusNextUnviewedFile(fileIndex);
-    },
-    fileOptions,
-  );
-
-  useHotkeys('shift+r', () => onRefresh?.(), pageOptions);
-
-  useHotkeys(
-    'c',
-    () => {
-      const line = cursor && lineAt(cursor, files);
-      if (line && line.type !== 'delete') onCreateComment?.();
-    },
-    fileOptions,
-  );
-
-  useHotkeys(
-    'd',
-    () => {
-      const file = cursor && files[cursor.fileIndex];
-      const line = cursor && lineAt(cursor, files);
-      if (file && line?.newLineNumber && line.type !== 'delete') {
-        onLook?.(file.path, line.newLineNumber);
-      }
-    },
-    fileOptions,
-  );
-
-  useHotkeys('?', () => setIsHelpOpen(true), { ...symbolOptions, enabled });
-
-  useHotkeys(
-    '.',
-    (event) => {
-      if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
-      moveToCenterOfViewport();
-      event.preventDefault();
-    },
-    { ...fileOptions, useKey: true, preventDefault: false },
-  );
+  useHotkeys('v', handleToggleReviewed, fileOptions);
+  useHotkeys('shift+v', handleReviewAndGoToNext, fileOptions);
+  useHotkeys('space', handleToggleWholeFile, { ...fileOptions, preventDefault: false });
+  useHotkeys('shift+r', handleRefresh, pageOptions);
+  useHotkeys('c', handleCreateComment, fileOptions);
+  useHotkeys('d', handleLook, fileOptions);
+  useHotkeys('?', handleOpenHelp, { ...symbolOptions, enabled });
+  useHotkeys('.', handleMoveToCenter, { ...fileOptions, useKey: true, preventDefault: false });
 
   return { cursor, isHelpOpen, setIsHelpOpen, setCursorPosition, rememberFilePosition };
+}
+
+function isSameLine(found: Omit<CursorPosition, 'fileIndex'>, cursor: CursorPosition): boolean {
+  return found.chunkIndex === cursor.chunkIndex && found.lineIndex === cursor.lineIndex;
+}
+
+function isOnFocusedControl(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  const control = target.closest(CONTROLS);
+  return control !== null && control.matches(':focus-visible');
+}
+
+function hasLines(file: DiffFile | undefined): boolean {
+  return file?.chunks[0]?.lines[0] !== undefined;
+}
+
+function shownPositions(files: DiffFile[], viewMode: DiffViewMode): CursorPosition[] {
+  if (viewMode === 'unified') {
+    return allPositions(files, ['right']);
+  }
+  const positions = allPositions(files, ['left', 'right']);
+  return positions.filter((position) => hasContentOnSide(position, files));
+}
+
+function allPositions(files: DiffFile[], sides: CursorPosition['side'][]): CursorPosition[] {
+  return files.flatMap((file, fileIndex) =>
+    file.chunks.flatMap((chunk, chunkIndex) =>
+      chunk.lines.flatMap((_, lineIndex) =>
+        sides.map((side) => ({ fileIndex, chunkIndex, lineIndex, side })),
+      ),
+    ),
+  );
+}
+
+function closestToCenter(
+  positions: CursorPosition[],
+  viewMode: DiffViewMode,
+): CursorPosition | null {
+  const container = findScrollContainer()?.getBoundingClientRect();
+  if (container === undefined) {
+    return null;
+  }
+
+  const center = container.top + container.height / 2;
+  let closest: CursorPosition | null = null;
+  let closestDistance = Infinity;
+  positions.forEach((position) => {
+    const element = document.getElementById(getElementId(position, viewMode));
+    if (element === null) {
+      return;
+    }
+
+    const rect = element.getBoundingClientRect();
+    const isOnScreen = rect.top < container.bottom && rect.bottom > container.top;
+    const distance = Math.abs(rect.top + rect.height / 2 - center);
+    if (isOnScreen && distance < closestDistance) {
+      closest = position;
+      closestDistance = distance;
+    }
+  });
+  return closest;
 }
