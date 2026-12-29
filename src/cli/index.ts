@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 import open from 'open';
 
-import type { CodeView, ReviewWidget } from '@/types/diff';
+import type { CodeView } from '@/types/diff';
 import type { ReviewOptions } from '@/types/reviews';
 import { parseCodeView } from '@/utils/codeView';
 import { validateDiffArguments } from '@/utils/commitish';
@@ -109,73 +109,31 @@ program
   .option('--description <text>', 'a short summary of the change, shown in the banner at the top')
   .action(async (commitish: string, compareWith: string | undefined, options: CliOptions) => {
     try {
-      let stdinDiff: string | undefined;
-      let comments: unknown[] = [];
-      let widgets: ReviewWidget[] = [];
-
-      if (
-        options.context !== undefined &&
-        (!Number.isInteger(options.context) || options.context < 0)
-      ) {
-        console.error('Error: --context must be a non-negative integer');
-        process.exit(1);
+      const { context } = options;
+      if (context !== undefined && (!Number.isInteger(context) || context < 0)) {
+        fail('--context must be a non-negative integer');
       }
 
-      let view: CodeView | undefined;
-      if (options.view !== undefined) {
-        try {
-          view = parseCodeView(options.view);
-        } catch (error) {
-          console.error(
-            `Error: ${error instanceof Error ? error.message : 'Invalid --view value'}`,
-          );
-          process.exit(1);
-        }
-      }
-
-      try {
-        comments = options.comment.flatMap(parseCommentJson);
-      } catch (error) {
-        console.error(
-          `Error: ${error instanceof Error ? error.message : 'Invalid --comment value'}`,
-        );
-        process.exit(1);
-      }
-
-      try {
-        widgets = parseWidgetOptions(options.widget);
+      const { view: wantedView } = options;
+      const view =
+        wantedView === undefined
+          ? undefined
+          : readOption(() => parseCodeView(wantedView), 'Invalid --view value');
+      const comments = readOption(
+        () => options.comment.flatMap(parseCommentJson),
+        'Invalid --comment value',
+      );
+      const widgets = readOption(() => {
+        const parsed = parseWidgetOptions(options.widget);
         loadWidgetFiles(options.widgetFile);
-      } catch (error) {
-        console.error(
-          `Error: ${error instanceof Error ? error.message : 'Invalid --widget value'}`,
-        );
-        process.exit(1);
-      }
+        return parsed;
+      }, 'Invalid --widget value');
 
-      const readFromStdin = shouldReadStdin({
+      const isPiped = shouldReadStdin({
         commitish,
         hasPositionalArgs: program.args.length > 0,
       });
-
-      if (readFromStdin) {
-        if (options.context !== undefined) {
-          console.error('Error: --context option cannot be used with stdin diff');
-          process.exit(1);
-        }
-        if (options.mergeBase) {
-          console.error('Error: --merge-base option cannot be used with stdin diff');
-          process.exit(1);
-        }
-        if (view === 'file') {
-          console.error('Error: --view file cannot be used with stdin diff (there are no files)');
-          process.exit(1);
-        }
-        stdinDiff = await readStdin();
-        if (!stdinDiff.trim()) {
-          console.error('Error: No diff content received from stdin');
-          process.exit(1);
-        }
-      }
+      const stdinDiff = isPiped ? await readStdinDiff(options, view) : undefined;
 
       const shared: ReviewOptions = {
         clearComments: options.clean,
@@ -200,10 +158,9 @@ program
       const selection = resolveDiffSelection(commitish, compareWith, options.mergeBase);
 
       if (options.mergeBase && isSpecialArg(selection.baseCommitish)) {
-        console.error(
-          `Error: --merge-base requires a commit-ish base, but resolved base was "${selection.baseCommitish}"`,
+        fail(
+          `--merge-base requires a commit-ish base, but resolved base was "${selection.baseCommitish}"`,
         );
-        process.exit(1);
       }
 
       if (selection.targetCommitish === 'working' || selection.targetCommitish === '.') {
@@ -214,10 +171,7 @@ program
       }
 
       const validation = validateDiffArguments(selection.targetCommitish, compareWith);
-      if (!validation.valid) {
-        console.error(`Error: ${validation.error}`);
-        process.exit(1);
-      }
+      if (!validation.valid) fail(validation.error ?? 'Invalid arguments');
 
       await launch(
         {
@@ -232,12 +186,38 @@ program
         options,
       );
     } catch (error) {
-      console.error('Error:', error instanceof Error ? error.message : 'Unknown error');
-      process.exit(1);
+      fail(messageOf(error, 'Unknown error'));
     }
   });
 
 void program.parseAsync();
+
+function fail(message: string): never {
+  console.error(`Error: ${message}`);
+  process.exit(1);
+}
+
+const messageOf = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
+
+function readOption<T>(read: () => T, fallback: string): T {
+  try {
+    return read();
+  } catch (error) {
+    return fail(messageOf(error, fallback));
+  }
+}
+
+async function readStdinDiff(options: CliOptions, view: CodeView | undefined): Promise<string> {
+  if (options.context !== undefined) fail('--context option cannot be used with stdin diff');
+  if (options.mergeBase) fail('--merge-base option cannot be used with stdin diff');
+  if (view === 'file') {
+    fail('--view file cannot be used with stdin diff (there are no files)');
+  }
+  const diff = await readStdin();
+  if (!diff.trim()) fail('No diff content received from stdin');
+  return diff;
+}
 
 async function launch(review: ReviewOptions, label: string, options: CliOptions): Promise<void> {
   const { id, isEmpty, warnings } = await openReview(review);
@@ -290,7 +270,7 @@ async function promptUserToIncludeUntracked(files: string[]): Promise<boolean> {
     console.log(`    - ${file}`);
   }
 
-  return await promptUser(
+  return promptUser(
     '\n❓ Would you like to include these untracked files in the diff review? (Y/n): ',
   );
 }
