@@ -128,7 +128,7 @@ export type FileExpandedState = {
   newTotalLines?: number;
 };
 
-type ExpandedRange = {
+export type ExpandedRange = {
   chunkIndex: number;
   direction: 'up' | 'down';
   count: number;

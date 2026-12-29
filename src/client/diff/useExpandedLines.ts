@@ -7,6 +7,7 @@ import type {
   DiffLine,
   ExpandedLine,
   ExpandedLinesState,
+  ExpandedRange,
   FileExpandedState,
 } from '@/types/diff';
 import { fileService, fileTextQuery } from '@/client/api/fileService';
@@ -14,6 +15,9 @@ import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 import { splitFileLines } from '@/client/diff/fileView';
 
 const DEFAULT_EXPAND_COUNT = 20;
+const NOTHING_EXPANDED: FileExpandedState = { expandedRanges: [] };
+
+type Direction = ExpandedRange['direction'];
 
 type UseExpandedLinesOptions = {
   baseCommitish?: string;
@@ -26,28 +30,6 @@ export type MergedChunk = {
   hiddenLinesBefore: number;
   hiddenLinesAfter: number;
 } & DiffChunk;
-
-type UseExpandedLinesResult = {
-  expandedState: ExpandedLinesState;
-  isLoading: boolean;
-  lastUpdatedFilePath: string | null;
-  lastUpdatedAt: number;
-  expandLines: (
-    file: DiffFile,
-    chunkIndex: number,
-    direction: 'up' | 'down',
-    count?: number,
-  ) => Promise<void>;
-  expandAllBetweenChunks: (
-    file: DiffFile,
-    chunkIndex: number,
-    hiddenLines: number,
-  ) => Promise<void>;
-  prefetchFileContent: (file: DiffFile) => Promise<void>;
-  getMergedChunks: (file: DiffFile) => MergedChunk[];
-  getHiddenLinesBefore: (file: DiffFile, chunk: DiffChunk, chunkIndex: number) => number;
-  getHiddenLinesAfter: (file: DiffFile, chunk: DiffChunk, chunkIndex: number) => number;
-};
 
 function expandedLines(
   { oldContent, newContent }: FileExpandedState,
@@ -85,7 +67,7 @@ function linesBelow(file: DiffFile, index: number, state: FileExpandedState, wan
   return expandedLines(state, start, Math.min(wanted, lastHidden - start.old + 1));
 }
 
-function withLines(chunk: DiffChunk, lines: DiffLine[]): DiffChunk {
+function withLines<T extends DiffChunk>(chunk: T, lines: DiffLine[]): T {
   const first = lines[0];
   const last = lines.at(-1);
   const oldStart = first?.oldLineNumber ?? chunk.oldStart;
@@ -102,258 +84,179 @@ function withLines(chunk: DiffChunk, lines: DiffLine[]): DiffChunk {
   };
 }
 
+const expandedCount = (ranges: ExpandedRange[], chunkIndex: number, direction: Direction) =>
+  ranges.find((range) => range.chunkIndex === chunkIndex && range.direction === direction)?.count ??
+  0;
+
+function withRange(ranges: ExpandedRange[], range: ExpandedRange): ExpandedRange[] {
+  const { chunkIndex, direction } = range;
+  const others = ranges.filter(
+    (other) => other.chunkIndex !== chunkIndex || other.direction !== direction,
+  );
+  return [...others, range];
+}
+
+function hiddenLines(file: DiffFile, index: number, state: FileExpandedState) {
+  const chunk = file.chunks[index];
+  const isOneSided = file.status === 'added' || file.status === 'deleted';
+  if (!chunk || isOneSided) return { before: 0, after: 0 };
+  const expanded = (chunkIndex: number, direction: Direction) =>
+    expandedCount(state.expandedRanges, chunkIndex, direction);
+
+  const previous = file.chunks[index - 1];
+  const hiddenFrom = previous ? previous.oldStart + previous.oldLines : 1;
+  const shownBefore = expanded(index, 'up') + expanded(index - 1, 'down');
+  const before = Math.max(0, chunk.oldStart - hiddenFrom - shownBefore);
+  if (file.chunks[index + 1]) return { before, after: 0 };
+
+  const total = state.oldTotalLines || state.newTotalLines || 0;
+  const end = chunk.oldStart + chunk.oldLines - 1;
+  return { before, after: Math.max(0, total - end - expanded(index, 'down')) };
+}
+
+function mergeChunks(file: DiffFile, state: FileExpandedState): MergedChunk[] {
+  const merged: MergedChunk[] = [];
+  for (const [index, chunk] of file.chunks.entries()) {
+    const up = expandedCount(state.expandedRanges, index, 'up');
+    const down = expandedCount(state.expandedRanges, index, 'down');
+    const lines = [
+      ...linesAbove(file, index, state, up),
+      ...chunk.lines,
+      ...linesBelow(file, index, state, down),
+    ];
+    const { before, after } = hiddenLines(file, index, state);
+    const previous = merged.at(-1);
+    if (previous && before === 0) {
+      merged[merged.length - 1] = {
+        ...withLines(previous, [...previous.lines, ...lines]),
+        originalIndices: [...previous.originalIndices, index],
+        hiddenLinesAfter: after,
+      };
+    } else {
+      merged.push({
+        ...(up || down ? withLines(chunk, lines) : chunk),
+        originalIndices: [index],
+        hiddenLinesBefore: before,
+        hiddenLinesAfter: after,
+      });
+    }
+  }
+  return merged;
+}
+
 export function useExpandedLines({
   baseCommitish,
   targetCommitish,
   diffIdentity,
-}: UseExpandedLinesOptions): UseExpandedLinesResult {
+}: UseExpandedLinesOptions) {
   const review = useReviewAddress();
   const queryClient = useQueryClient();
   const isStdinDiff = baseCommitish === 'stdin' || targetCommitish === 'stdin';
   const [expandedState, setExpandedState] = useState<ExpandedLinesState>({});
   const [isLoading, setIsLoading] = useState(false);
-  const [lastUpdatedFilePath, setLastUpdatedFilePath] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState(0);
-  const pendingFetchesRef = useRef<Map<string, Promise<FileExpandedState | null>>>(new Map());
   const expandedStateRef = useRef<ExpandedLinesState>({});
   expandedStateRef.current = expandedState;
-  const revisionGenerationRef = useRef(0);
+  const revisionRef = useRef(0);
 
   useEffect(() => {
-    revisionGenerationRef.current += 1;
-    pendingFetchesRef.current.clear();
+    revisionRef.current += 1;
     expandedStateRef.current = {};
     setExpandedState({});
     setIsLoading(false);
-    setLastUpdatedFilePath(null);
     setLastUpdatedAt(0);
   }, [baseCommitish, targetCommitish, diffIdentity]);
 
-  const readLines = useCallback(
-    async (path: string, ref: string) =>
-      splitFileLines(await queryClient.fetchQuery(fileTextQuery(review, path, ref, diffIdentity))),
-    [queryClient, review, diffIdentity],
-  );
+  const loadContent = useCallback(
+    async (file: DiffFile): Promise<FileExpandedState> => {
+      const known = expandedStateRef.current[file.path] ?? NOTHING_EXPANDED;
+      if (known.oldContent && known.newContent) return known;
 
-  const ensureFileContent = useCallback(
-    async (file: DiffFile): Promise<FileExpandedState | null> => {
-      if (isStdinDiff) {
-        return null;
-      }
-
-      const revisionGeneration = revisionGenerationRef.current;
-      const pendingFetchKey = `${revisionGeneration}:${file.path}`;
-
-      const pendingFetch = pendingFetchesRef.current.get(pendingFetchKey);
-      if (pendingFetch) {
-        return pendingFetch;
-      }
-
-      const fetchPromise = (async (): Promise<FileExpandedState | null> => {
-        const existingState = expandedStateRef.current[file.path];
-
-        if (existingState?.oldContent && existingState?.newContent) {
-          return existingState;
-        }
-
-        const state: FileExpandedState = {
-          ...existingState,
-          expandedRanges: existingState?.expandedRanges ?? [],
-        };
-
-        if (file.status !== 'added' && baseCommitish) {
-          const oldPath = file.oldPath || file.path;
-          try {
-            const lines = await readLines(oldPath, baseCommitish);
-            if (revisionGenerationRef.current !== revisionGeneration) {
-              return null;
-            }
-            state.oldContent = lines;
-            state.oldTotalLines = lines.length;
-          } catch {
-            state.oldContent = [];
-            state.oldTotalLines = 0;
-          }
-        }
-
-        if (file.status !== 'deleted' && targetCommitish) {
-          try {
-            const lines = await readLines(file.path, targetCommitish);
-            if (revisionGenerationRef.current !== revisionGeneration) {
-              return null;
-            }
-            state.newContent = lines;
-            state.newTotalLines = lines.length;
-          } catch {
-            state.newContent = [];
-            state.newTotalLines = 0;
-          }
-        }
-
-        return state;
-      })();
-
-      pendingFetchesRef.current.set(pendingFetchKey, fetchPromise);
-
-      try {
-        return await fetchPromise;
-      } finally {
-        pendingFetchesRef.current.delete(pendingFetchKey);
-      }
+      const read = async (path: string, ref: string | undefined) => {
+        if (!ref) return undefined;
+        const query = fileTextQuery(review, path, ref, diffIdentity);
+        return queryClient.fetchQuery(query).then(splitFileLines, () => []);
+      };
+      const [oldContent, newContent] = await Promise.all([
+        file.status === 'added' ? undefined : read(file.oldPath || file.path, baseCommitish),
+        file.status === 'deleted' ? undefined : read(file.path, targetCommitish),
+      ]);
+      return {
+        expandedRanges: known.expandedRanges,
+        oldContent: oldContent ?? known.oldContent,
+        newContent: newContent ?? known.newContent,
+        oldTotalLines: oldContent?.length ?? known.oldTotalLines,
+        newTotalLines: newContent?.length ?? known.newTotalLines,
+      };
     },
-    [baseCommitish, targetCommitish, isStdinDiff, readLines],
+    [baseCommitish, targetCommitish, diffIdentity, queryClient, review],
   );
 
-  const markFileUpdated = useCallback((filePath: string) => {
-    setLastUpdatedFilePath(filePath);
-    setLastUpdatedAt((prev) => prev + 1);
-  }, []);
-
-  const expandLines = useCallback(
-    async (
-      file: DiffFile,
-      chunkIndex: number,
-      direction: 'up' | 'down',
-      count = DEFAULT_EXPAND_COUNT,
-    ) => {
-      const revisionGeneration = revisionGenerationRef.current;
+  const changeRanges = useCallback(
+    async (file: DiffFile, change: (ranges: ExpandedRange[]) => ExpandedRange[]) => {
+      const revision = revisionRef.current;
       setIsLoading(true);
       try {
-        const fileState = await ensureFileContent(file);
-        if (!fileState || revisionGenerationRef.current !== revisionGeneration) {
-          return;
-        }
+        const loaded = isStdinDiff ? null : await loadContent(file);
+        if (!loaded || revisionRef.current !== revision) return;
 
         setExpandedState((prev) => {
-          const currentFileState = prev[file.path];
-          const currentRanges = currentFileState?.expandedRanges ?? fileState.expandedRanges;
-
-          const existingRangeIndex = currentRanges.findIndex(
-            (r) => r.chunkIndex === chunkIndex && r.direction === direction,
-          );
-
-          const newRanges = [...currentRanges];
-
-          if (existingRangeIndex >= 0 && newRanges[existingRangeIndex]) {
-            const existingRange = newRanges[existingRangeIndex];
-            newRanges[existingRangeIndex] = {
-              chunkIndex: existingRange.chunkIndex,
-              direction: existingRange.direction,
-              count: existingRange.count + count,
-            };
-          } else {
-            newRanges.push({ chunkIndex, direction, count });
-          }
-
+          const current = prev[file.path];
           return {
             ...prev,
             [file.path]: {
-              oldContent: currentFileState?.oldContent ?? fileState.oldContent,
-              newContent: currentFileState?.newContent ?? fileState.newContent,
-              oldTotalLines: currentFileState?.oldTotalLines ?? fileState.oldTotalLines,
-              newTotalLines: currentFileState?.newTotalLines ?? fileState.newTotalLines,
-              expandedRanges: newRanges,
+              oldContent: current?.oldContent ?? loaded.oldContent,
+              newContent: current?.newContent ?? loaded.newContent,
+              oldTotalLines: current?.oldTotalLines ?? loaded.oldTotalLines,
+              newTotalLines: current?.newTotalLines ?? loaded.newTotalLines,
+              expandedRanges: change(current?.expandedRanges ?? loaded.expandedRanges),
             },
           };
         });
-        markFileUpdated(file.path);
+        setLastUpdatedAt((prev) => prev + 1);
       } finally {
         setIsLoading(false);
       }
     },
-    [ensureFileContent, markFileUpdated],
+    [isStdinDiff, loadContent],
+  );
+
+  const expandLines = useCallback(
+    (file: DiffFile, chunkIndex: number, direction: Direction, count = DEFAULT_EXPAND_COUNT) =>
+      changeRanges(file, (ranges) =>
+        withRange(ranges, {
+          chunkIndex,
+          direction,
+          count: expandedCount(ranges, chunkIndex, direction) + count,
+        }),
+      ),
+    [changeRanges],
   );
 
   const expandAllBetweenChunks = useCallback(
-    async (file: DiffFile, chunkIndex: number, hiddenLines: number) => {
-      const revisionGeneration = revisionGenerationRef.current;
-      setIsLoading(true);
-      try {
-        const fileState = await ensureFileContent(file);
-        if (!fileState || revisionGenerationRef.current !== revisionGeneration) {
-          return;
-        }
-
-        setExpandedState((prev) => {
-          const currentFileState = prev[file.path];
-          const currentRanges = currentFileState?.expandedRanges ?? fileState.expandedRanges;
-
-          const newRanges = [...currentRanges];
-
-          const existingUpIndex = newRanges.findIndex(
-            (r) => r.chunkIndex === chunkIndex && r.direction === 'up',
-          );
-
-          const existingDownPrevIndex = newRanges.findIndex(
-            (r) => r.chunkIndex === chunkIndex - 1 && r.direction === 'down',
-          );
-
-          let alreadyExpandedUp = 0;
-          let alreadyExpandedDownPrev = 0;
-
-          if (existingUpIndex >= 0 && newRanges[existingUpIndex]) {
-            alreadyExpandedUp = newRanges[existingUpIndex].count;
-          }
-          if (existingDownPrevIndex >= 0 && newRanges[existingDownPrevIndex]) {
-            alreadyExpandedDownPrev = newRanges[existingDownPrevIndex].count;
-          }
-
-          const totalToExpand = alreadyExpandedUp + alreadyExpandedDownPrev + hiddenLines;
-
-          const filteredRanges = newRanges.filter(
-            (r) => !(r.chunkIndex === chunkIndex - 1 && r.direction === 'down'),
-          );
-
-          const upIndexInFiltered = filteredRanges.findIndex(
-            (r) => r.chunkIndex === chunkIndex && r.direction === 'up',
-          );
-
-          if (upIndexInFiltered >= 0 && filteredRanges[upIndexInFiltered]) {
-            filteredRanges[upIndexInFiltered] = {
-              chunkIndex,
-              direction: 'up',
-              count: totalToExpand,
-            };
-          } else {
-            filteredRanges.push({ chunkIndex, direction: 'up', count: totalToExpand });
-          }
-
-          return {
-            ...prev,
-            [file.path]: {
-              oldContent: currentFileState?.oldContent ?? fileState.oldContent,
-              newContent: currentFileState?.newContent ?? fileState.newContent,
-              oldTotalLines: currentFileState?.oldTotalLines ?? fileState.oldTotalLines,
-              newTotalLines: currentFileState?.newTotalLines ?? fileState.newTotalLines,
-              expandedRanges: filteredRanges,
-            },
-          };
-        });
-        markFileUpdated(file.path);
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [ensureFileContent, markFileUpdated],
+    (file: DiffFile, chunkIndex: number, hidden: number) =>
+      changeRanges(file, (ranges) => {
+        const up = expandedCount(ranges, chunkIndex, 'up');
+        const downFromPrevious = expandedCount(ranges, chunkIndex - 1, 'down');
+        const count = up + downFromPrevious + hidden;
+        const others = ranges.filter(
+          (range) => range.chunkIndex !== chunkIndex - 1 || range.direction !== 'down',
+        );
+        return withRange(others, { chunkIndex, direction: 'up', count });
+      }),
+    [changeRanges],
   );
 
   const prefetchFileContent = useCallback(
     async (file: DiffFile) => {
-      if (isStdinDiff) {
-        return;
-      }
-
-      const revisionGeneration = revisionGenerationRef.current;
-      const existing = expandedStateRef.current[file.path];
-      if (existing?.oldTotalLines !== undefined || existing?.newTotalLines !== undefined) {
-        return;
-      }
-
+      const isCounted = (state: FileExpandedState | undefined) =>
+        state?.oldTotalLines !== undefined || state?.newTotalLines !== undefined;
       const oldRef = file.status === 'added' ? undefined : baseCommitish;
       const newRef = file.status === 'deleted' ? undefined : targetCommitish;
-
+      if (isStdinDiff || isCounted(expandedStateRef.current[file.path])) return;
       if (!oldRef && !newRef) return;
 
+      const revision = revisionRef.current;
       try {
         const { oldLineCount, newLineCount } = await queryClient.fetchQuery({
           queryKey: ['line-count', review, file.path, oldRef, newRef, file.oldPath, diffIdentity],
@@ -362,175 +265,32 @@ export function useExpandedLines({
           staleTime: 0,
           gcTime: 0,
         });
-        if (revisionGenerationRef.current !== revisionGeneration) {
-          return;
-        }
+        if (revisionRef.current !== revision) return;
 
         setExpandedState((prev) => {
-          const current = prev[file.path];
-          if (current?.oldTotalLines !== undefined || current?.newTotalLines !== undefined) {
-            return prev;
-          }
-          return {
-            ...prev,
-            [file.path]: {
-              ...current,
-              expandedRanges: current?.expandedRanges ?? [],
-              oldTotalLines: oldLineCount,
-              newTotalLines: newLineCount,
-            },
-          };
+          const current = prev[file.path] ?? NOTHING_EXPANDED;
+          if (isCounted(current)) return prev;
+          const counted = { ...current, oldTotalLines: oldLineCount, newTotalLines: newLineCount };
+          return { ...prev, [file.path]: counted };
         });
-        markFileUpdated(file.path);
+        setLastUpdatedAt((prev) => prev + 1);
       } catch {}
     },
-    [
-      baseCommitish,
-      targetCommitish,
-      isStdinDiff,
-      markFileUpdated,
-      queryClient,
-      review,
-      diffIdentity,
-    ],
-  );
-
-  const getExpandedCount = useCallback(
-    (filePath: string, chunkIndex: number, direction: 'up' | 'down'): number => {
-      const fileState = expandedState[filePath];
-      if (!fileState) return 0;
-
-      const range = fileState.expandedRanges.find(
-        (r) => r.chunkIndex === chunkIndex && r.direction === direction,
-      );
-      return range?.count || 0;
-    },
-    [expandedState],
-  );
-
-  const getHiddenLinesBefore = useCallback(
-    (file: DiffFile, chunk: DiffChunk, chunkIndex: number): number => {
-      if (file.status === 'added' || file.status === 'deleted') {
-        return 0;
-      }
-
-      const prevChunk = file.chunks[chunkIndex - 1];
-      const hiddenFrom = prevChunk ? prevChunk.oldStart + prevChunk.oldLines : 1;
-      const hiddenLines = chunk.oldStart - hiddenFrom;
-
-      const expandedUp = getExpandedCount(file.path, chunkIndex, 'up');
-      const expandedDownPrev =
-        chunkIndex > 0 ? getExpandedCount(file.path, chunkIndex - 1, 'down') : 0;
-
-      return Math.max(0, hiddenLines - expandedUp - expandedDownPrev);
-    },
-    [getExpandedCount],
-  );
-
-  const getHiddenLinesAfter = useCallback(
-    (file: DiffFile, chunk: DiffChunk, chunkIndex: number): number => {
-      if (file.status === 'added' || file.status === 'deleted') {
-        return 0;
-      }
-
-      const fileState = expandedState[file.path];
-      const totalLines = fileState?.oldTotalLines || fileState?.newTotalLines;
-
-      if (totalLines === undefined) {
-        const nextChunk = file.chunks[chunkIndex + 1];
-        if (!nextChunk) {
-          return -1;
-        }
-        return 0;
-      }
-
-      const nextChunk = file.chunks[chunkIndex + 1];
-      if (nextChunk) {
-        return 0;
-      }
-
-      const chunkEnd = chunk.oldStart + chunk.oldLines - 1;
-      const hiddenLines = totalLines - chunkEnd;
-
-      const expandedDown = getExpandedCount(file.path, chunkIndex, 'down');
-
-      return Math.max(0, hiddenLines - expandedDown);
-    },
-    [expandedState, getExpandedCount],
-  );
-
-  const getExpandedChunk = useCallback(
-    (file: DiffFile, chunk: DiffChunk, chunkIndex: number): DiffChunk => {
-      const fileState = expandedState[file.path];
-      if (!fileState) return chunk;
-
-      const expandedUp = getExpandedCount(file.path, chunkIndex, 'up');
-      const expandedDown = getExpandedCount(file.path, chunkIndex, 'down');
-
-      if (expandedUp === 0 && expandedDown === 0) {
-        return chunk;
-      }
-
-      return withLines(chunk, [
-        ...linesAbove(file, chunkIndex, fileState, expandedUp),
-        ...chunk.lines,
-        ...linesBelow(file, chunkIndex, fileState, expandedDown),
-      ]);
-    },
-    [expandedState, getExpandedCount],
+    [baseCommitish, targetCommitish, isStdinDiff, queryClient, review, diffIdentity],
   );
 
   const getMergedChunks = useCallback(
-    (file: DiffFile): MergedChunk[] => {
-      const mergedChunks: MergedChunk[] = [];
-
-      for (let i = 0; i < file.chunks.length; i++) {
-        const chunk = file.chunks[i];
-        if (!chunk) continue;
-
-        const expandedChunk = getExpandedChunk(file, chunk, i);
-        const hiddenBefore = getHiddenLinesBefore(file, chunk, i);
-        const hiddenAfter = getHiddenLinesAfter(file, chunk, i);
-
-        const lastMerged = mergedChunks.at(-1);
-        if (lastMerged && hiddenBefore === 0) {
-          lastMerged.lines = [...lastMerged.lines, ...expandedChunk.lines];
-          lastMerged.originalIndices.push(i);
-          lastMerged.hiddenLinesAfter = hiddenAfter;
-          const lastLine = lastMerged.lines.at(-1);
-          lastMerged.oldLines =
-            (lastLine?.oldLineNumber ?? lastMerged.oldStart + lastMerged.oldLines - 1) -
-            lastMerged.oldStart +
-            1;
-          lastMerged.newLines =
-            (lastLine?.newLineNumber ?? lastMerged.newStart + lastMerged.newLines - 1) -
-            lastMerged.newStart +
-            1;
-        } else {
-          mergedChunks.push({
-            ...expandedChunk,
-            originalIndices: [i],
-            hiddenLinesBefore: hiddenBefore,
-            hiddenLinesAfter: hiddenAfter,
-          });
-        }
-      }
-
-      return mergedChunks;
-    },
-    [getExpandedChunk, getHiddenLinesBefore, getHiddenLinesAfter],
+    (file: DiffFile) => mergeChunks(file, expandedState[file.path] ?? NOTHING_EXPANDED),
+    [expandedState],
   );
 
   return {
     expandedState,
     isLoading,
-    lastUpdatedFilePath,
     lastUpdatedAt,
     expandLines,
     expandAllBetweenChunks,
     prefetchFileContent,
     getMergedChunks,
-    getHiddenLinesBefore,
-    getHiddenLinesAfter,
   };
 }
