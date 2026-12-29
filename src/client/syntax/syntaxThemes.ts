@@ -2,14 +2,6 @@ import { type PrismTheme, themes } from 'prism-react-renderer';
 
 import { zedGruvboxDark, zedGruvboxLight } from '@/client/settings/zedPalette';
 
-const removeBackgrounds = (theme: PrismTheme) => ({
-  ...theme,
-  styles: theme.styles.map((entry) => ({
-    ...entry,
-    style: { ...entry.style, background: undefined, backgroundColor: undefined },
-  })),
-});
-
 const THEMES: Record<string, PrismTheme> = {
   github: themes.github,
   vsLight: themes.vsLight,
@@ -26,5 +18,20 @@ const THEMES: Record<string, PrismTheme> = {
   zedGruvboxDark,
 };
 
-export const getSyntaxTheme = (syntaxTheme: string) =>
-  removeBackgrounds(THEMES[syntaxTheme] ?? themes.vsDark);
+export function getSyntaxTheme(syntaxTheme: string): PrismTheme {
+  const theme = THEMES[syntaxTheme];
+  if (theme === undefined) {
+    return removeBackgrounds(themes.vsDark);
+  }
+  return removeBackgrounds(theme);
+}
+
+function removeBackgrounds(theme: PrismTheme): PrismTheme {
+  return {
+    ...theme,
+    styles: theme.styles.map((entry) => ({
+      ...entry,
+      style: { ...entry.style, background: undefined, backgroundColor: undefined },
+    })),
+  };
+}
