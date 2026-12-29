@@ -1,20 +1,47 @@
 import type { RoundContent, ThreadHistory } from '@/client/rounds/rounds';
-import type { Message } from '@/review/model';
 import { Check, Maximize2, Reply, ScanSearch, Undo2 } from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
 
 import { useAskChunks } from '@/client/rounds/useAskChunks';
-import { lensViewsFor, viewsNamed, type Ask, type FollowUp } from '@/client/rounds/askReview';
-import { isAgentStarted } from '@/client/comments/threadTurn';
+import {
+  lensViewsFor,
+  viewsNamed,
+  type Ask,
+  type AskMark,
+  type FollowUp,
+} from '@/client/rounds/askReview';
 
 import { AskCode } from '@/client/rounds/AskCode';
 import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
 import { CommentForm } from '@/client/comments/CommentForm';
-import { DeleteButton } from '@/client/shared/DeleteButton';
-import { Kbd, PURPLE, viewIdsOf } from '@/client/rounds/RoundParts';
+import { SaidInRound } from '@/client/rounds/Said';
+import { Kbd, viewIdsOf } from '@/client/rounds/RoundParts';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 const InlineDiagram = lazy(() => import('@/client/widgets/InlineDiagram'));
+
+type VerdictProps = {
+  mark: AskMark | undefined;
+  followUp: FollowUp | undefined;
+  isReplying: boolean;
+  onLooksRight: () => void;
+  onFollowUp: () => void;
+  onCancelReply: () => void;
+  onReply: (body: string) => Promise<void>;
+  onUndo: () => void;
+};
+
+type AskPaneProps = VerdictProps & {
+  ask: Ask;
+  onPeek: () => void;
+  onLook: (() => void) | undefined;
+  content: RoundContent;
+  history: ThreadHistory | undefined;
+  diagramSource: string;
+  isCurrentSource: boolean;
+  syntaxTheme?: AppearanceSettings['syntaxTheme'];
+  onRemoveMessage: (messageId: string) => void;
+};
 
 export function AskPane({
   ask,
@@ -25,45 +52,17 @@ export function AskPane({
   diagramSource,
   isCurrentSource,
   syntaxTheme,
-  mark,
-  followUp,
-  isReplying,
-  onLooksRight,
-  onFollowUp,
-  onCancelReply,
-  onReply,
   onRemoveMessage,
-  onUndo,
-}: {
-  ask: Ask;
-  onPeek: () => void;
-  onLook: (() => void) | undefined;
-  content: RoundContent;
-  history: ThreadHistory | undefined;
-  diagramSource: string;
-  isCurrentSource: boolean;
-  syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  mark: 'ok' | 'follow' | undefined;
-  followUp: FollowUp | undefined;
-  isReplying: boolean;
-  onLooksRight: () => void;
-  onFollowUp: () => void;
-  onCancelReply: () => void;
-  onReply: (body: string) => Promise<void>;
-  onRemoveMessage: (messageId: string) => void;
-  onUndo: () => void;
-}) {
+  ...verdict
+}: AskPaneProps) {
   const { part } = ask;
   const file = part.thread.file;
   const { chunks, place } = useAskChunks(ask, content, history);
-  const earlier = part.thread.messages[0];
-  const startedEarlier = earlier !== undefined && !part.sent.some((m) => m.id === earlier.id);
-  const said = { syntaxTheme, rootId: earlier?.id, onDelete: onRemoveMessage };
   const known = viewIdsOf(diagramSource);
-  const views = [
+  const views = new Set([
     ...lensViewsFor(diagramSource, file, place.range),
     ...part.replies.flatMap((reply) => viewsNamed(reply.body, known)),
-  ].filter((id, i, all) => all.indexOf(id) === i);
+  ]);
 
   return (
     <article className="mx-auto max-w-[1180px] space-y-6 px-8 pb-28 pt-6">
@@ -90,16 +89,7 @@ export function AskPane({
       </header>
 
       <div className="space-y-3">
-        {startedEarlier && (
-          <Said
-            who={isAgentStarted(part.thread) ? 'Agent, earlier' : 'You, earlier'}
-            messages={[earlier]}
-            {...said}
-            muted
-          />
-        )}
-        <Said who="You" messages={part.sent} {...said} />
-        {part.replies.length > 0 && <Said who="Agent" messages={part.replies} {...said} />}
+        <SaidInRound part={part} syntaxTheme={syntaxTheme} onDelete={onRemoveMessage} />
       </div>
 
       {chunks && chunks.length > 0 && (
@@ -112,10 +102,10 @@ export function AskPane({
           />
         </Peekable>
       )}
-      {views.length > 0 && diagramSource && (
+      {views.size > 0 && diagramSource && (
         <section className="space-y-2">
           <Suspense fallback={null}>
-            {views.slice(0, 2).map((viewId) => (
+            {[...views].slice(0, 2).map((viewId) => (
               <InlineDiagram
                 key={viewId}
                 source={diagramSource}
@@ -127,60 +117,8 @@ export function AskPane({
         </section>
       )}
 
-      <Verdict
-        mark={mark}
-        followUp={followUp}
-        isReplying={isReplying}
-        onLooksRight={onLooksRight}
-        onFollowUp={onFollowUp}
-        onCancelReply={onCancelReply}
-        onReply={onReply}
-        onUndo={onUndo}
-      />
+      <Verdict {...verdict} />
     </article>
-  );
-}
-
-function Said({
-  who,
-  messages,
-  syntaxTheme,
-  muted,
-  rootId,
-  onDelete,
-}: {
-  who: string;
-  messages: Message[];
-  syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  muted?: boolean;
-  rootId: string | undefined;
-  onDelete: (messageId: string) => void;
-}) {
-  const agent = who.startsWith('Agent');
-  return (
-    <div
-      className={`border-l-2 pl-3 ${agent ? 'border-[#a371f7]' : 'border-github-text-muted/40'} ${muted ? 'opacity-70' : ''}`}
-    >
-      <div
-        className={`text-[10px] font-semibold uppercase tracking-wide ${agent ? PURPLE : 'text-github-text-muted'}`}
-      >
-        {who}
-      </div>
-      <div className={`${muted ? 'text-sm' : 'text-[15px]'} text-github-text-primary`}>
-        {messages.map((message) => (
-          <div key={message.id} className="flex items-start gap-3">
-            <div className="min-w-0 flex-1">
-              <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
-            </div>
-            <DeleteButton
-              label="Delete comment"
-              question={message.id === rootId ? 'Delete the whole thread?' : 'Delete?'}
-              onDelete={() => onDelete(message.id)}
-            />
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -193,16 +131,7 @@ function Verdict({
   onCancelReply,
   onReply,
   onUndo,
-}: {
-  mark: 'ok' | 'follow' | undefined;
-  followUp: FollowUp | undefined;
-  isReplying: boolean;
-  onLooksRight: () => void;
-  onFollowUp: () => void;
-  onCancelReply: () => void;
-  onReply: (body: string) => Promise<void>;
-  onUndo: () => void;
-}) {
+}: VerdictProps) {
   if (isReplying) {
     return (
       <div className="rounded-lg border border-github-warning/50 bg-github-bg-secondary p-3">

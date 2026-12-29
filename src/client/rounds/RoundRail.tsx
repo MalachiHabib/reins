@@ -1,8 +1,14 @@
 import type { ThreadHistory } from '@/client/rounds/rounds';
 import { Check, CircleDashed, Equal, GitCompare, MessageSquare, Reply, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
-import { askPlace, type Ask, type AskOutcome, type FollowUp } from '@/client/rounds/askReview';
+import {
+  askPlace,
+  type Ask,
+  type AskMark,
+  type AskOutcome,
+  type FollowUp,
+} from '@/client/rounds/askReview';
 
 import { firstLine, Kbd } from '@/client/rounds/RoundParts';
 
@@ -14,6 +20,22 @@ const OUTCOMES: Record<AskOutcome, { icon: typeof Check; tone: string; short: st
   answered: { icon: MessageSquare, tone: 'text-github-text-secondary', short: 'answered' },
 };
 
+const rowTone = (isCurrent: boolean) =>
+  isCurrent
+    ? 'bg-github-bg-primary shadow-[inset_2px_0_var(--color-github-accent)] ring-1 ring-github-border'
+    : 'hover:bg-github-bg-tertiary';
+
+type RailAskProps = {
+  ask: Ask;
+  index: number;
+  n: number;
+  history: ThreadHistory | undefined;
+  isCurrent: boolean;
+  mark: AskMark | undefined;
+  followUp: FollowUp | undefined;
+  onClick: () => void;
+};
+
 export function RailAsk({
   ask,
   index,
@@ -23,16 +45,7 @@ export function RailAsk({
   mark,
   followUp,
   onClick,
-}: {
-  ask: Ask;
-  index: number;
-  n: number;
-  history: ThreadHistory | undefined;
-  isCurrent: boolean;
-  mark: 'ok' | 'follow' | undefined;
-  followUp: FollowUp | undefined;
-  onClick: () => void;
-}) {
+}: RailAskProps) {
   const { icon: Icon, tone, short } = OUTCOMES[ask.outcome];
   const place = askPlace(ask.part.thread.file, history, n, true);
   const settled = mark !== undefined || followUp !== undefined;
@@ -43,13 +56,7 @@ export function RailAsk({
         type="button"
         onClick={onClick}
         aria-current={isCurrent ? 'true' : undefined}
-        className={`group flex w-full items-start gap-2 rounded-md px-2.5 text-left transition-colors ${
-          settled ? 'py-1' : 'py-2'
-        } ${
-          isCurrent
-            ? 'bg-github-bg-primary shadow-[inset_2px_0_var(--color-github-accent)] ring-1 ring-github-border'
-            : 'hover:bg-github-bg-tertiary'
-        }`}
+        className={`group flex w-full items-start gap-2 rounded-md px-2.5 text-left transition-colors ${settled ? 'py-1' : 'py-2'} ${rowTone(isCurrent)}`}
       >
         <span className="mt-0.5 shrink-0" title={short}>
           {!settled && <Icon size={13} className={tone} />}
@@ -92,11 +99,7 @@ export function RailItem({
       type="button"
       onClick={onClick}
       aria-current={isCurrent ? 'true' : undefined}
-      className={`flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left ${
-        isCurrent
-          ? 'bg-github-bg-primary shadow-[inset_2px_0_var(--color-github-accent)] ring-1 ring-github-border'
-          : 'hover:bg-github-bg-tertiary'
-      }`}
+      className={`flex w-full items-start gap-2 rounded-md px-2.5 py-1.5 text-left ${rowTone(isCurrent)}`}
     >
       <span className="mt-0.5 shrink-0">{icon}</span>
       <span className="min-w-0 flex-1">
@@ -106,30 +109,29 @@ export function RailItem({
   );
 }
 
+const KEY_HINTS = [
+  { keys: ['j', 'k'], does: 'move' },
+  { keys: ['y'], does: 'looks right' },
+  { keys: ['f'], does: 'follow up' },
+  { keys: ['space'], does: 'whole file' },
+  { keys: ['d'], does: 'look closer' },
+  { keys: ['[', ']'], does: 'rounds' },
+  { keys: ['?'], does: 'all keys' },
+];
+
 export function KeyHints() {
   return (
     <div className="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-github-border px-4 py-2 text-[10.5px] text-github-text-muted">
-      <span>
-        <Kbd>j</Kbd> <Kbd>k</Kbd> move
-      </span>
-      <span>
-        <Kbd>y</Kbd> looks right
-      </span>
-      <span>
-        <Kbd>f</Kbd> follow up
-      </span>
-      <span>
-        <Kbd>space</Kbd> whole file
-      </span>
-      <span>
-        <Kbd>d</Kbd> look closer
-      </span>
-      <span>
-        <Kbd>[</Kbd> <Kbd>]</Kbd> rounds
-      </span>
-      <span>
-        <Kbd>?</Kbd> all keys
-      </span>
+      {KEY_HINTS.map(({ keys, does }) => (
+        <span key={does}>
+          {keys.map((key) => (
+            <Fragment key={key}>
+              <Kbd>{key}</Kbd>{' '}
+            </Fragment>
+          ))}
+          {does}
+        </span>
+      ))}
     </div>
   );
 }

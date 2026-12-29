@@ -3,36 +3,17 @@ import { ChevronLeft, ChevronRight, CornerDownLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { hasCommandKey, useAreShortcutsOn } from '@/client/keyboard/shortcutScope';
+import { isWithin, useWindowKeys } from '@/client/keyboard/useWindowKeys';
+import { useStoredForReview } from '@/client/shared/useStoredForReview';
 import { FloatingWindow } from '@/client/shared/FloatingWindow';
 
-const SEEN_KEY = 'reins.roundsSeen';
+const TEXT_FIELDS = 'input, textarea, [contenteditable="true"]';
 
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 const isReady = (round: Round, rounds: Round[]) =>
   round.doneAt !== undefined || rounds.some((other) => other.n > round.n);
-
-function useSeenRounds(reviewKey: string) {
-  const [seen, setSeen] = useState<number[]>(() => {
-    try {
-      const all = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, number[]>;
-      return all[reviewKey] ?? [];
-    } catch {
-      return [];
-    }
-  });
-  const markSeen = (n: number) => {
-    if (seen.includes(n)) return;
-    const next = [...seen, n];
-    setSeen(next);
-    try {
-      const all = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, number[]>;
-      localStorage.setItem(SEEN_KEY, JSON.stringify({ ...all, [reviewKey]: next }));
-    } catch {}
-  };
-  return { seen, markSeen };
-}
 
 export function useRoundStep(rounds: Round[]) {
   const [step, setStep] = useState<number | null>(null);
@@ -80,20 +61,14 @@ export function ArrivalCard({
   onOpen: () => void;
   onDismiss: () => void;
 }) {
-  const areShortcutsOn = useAreShortcutsOn();
-  useEffect(() => {
-    if (!areShortcutsOn) return;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
-      if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
-        event.preventDefault();
-        onOpen();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onOpen, areShortcutsOn]);
+  const handleKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || event.metaKey || event.ctrlKey) return;
+    if (isWithin(event.target, TEXT_FIELDS)) return;
+    event.preventDefault();
+    onOpen();
+  };
+  useWindowKeys(handleKey, { isOn: useAreShortcutsOn() });
+
   return (
     <FloatingWindow
       label={`Round ${round.n} is ready`}
@@ -142,12 +117,12 @@ export function RoundSteps({
   onStep: (step: number | null) => void;
   reviewKey: string;
 }) {
-  const { seen, markSeen } = useSeenRounds(reviewKey);
+  const [seen, updateSeen] = useStoredForReview<number[]>('reins.roundsSeen', reviewKey, []);
   const current = rounds.find((round) => round.n === step);
-  const currentReady = current ? isReady(current, rounds) : false;
+  const isUnread = current !== undefined && isReady(current, rounds) && !seen.includes(current.n);
   useEffect(() => {
-    if (current && currentReady) markSeen(current.n);
-  });
+    if (isUnread) updateSeen((all) => [...all, current.n]);
+  }, [isUnread, current, updateSeen]);
 
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -163,19 +138,12 @@ export function RoundSteps({
     const next = steps[index + offset];
     if (next !== undefined) onStep(next);
   };
-  const areShortcutsOn = useAreShortcutsOn();
-  useEffect(() => {
-    if (!areShortcutsOn) return;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
-      if (hasCommandKey(event)) return;
-      if (event.key === '[') go(-1);
-      if (event.key === ']') go(1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  const handleKey = (event: KeyboardEvent) => {
+    if (hasCommandKey(event) || isWithin(event.target, TEXT_FIELDS)) return;
+    if (event.key === '[') go(-1);
+    if (event.key === ']') go(1);
+  };
+  useWindowKeys(handleKey, { isOn: useAreShortcutsOn() });
 
   return (
     <nav

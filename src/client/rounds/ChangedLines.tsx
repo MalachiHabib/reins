@@ -1,5 +1,4 @@
 import type { RoundContent, ThreadHistory } from '@/client/rounds/rounds';
-import type { Message } from '@/review/model';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -12,12 +11,12 @@ import {
   type Addressed,
   type ChangeSource,
 } from '@/client/rounds/askReview';
-import { isAgentStarted } from '@/client/comments/threadTurn';
 
 import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 import { AskCode } from '@/client/rounds/AskCode';
 import { roundDiffQuery } from '@/client/rounds/useRounds';
-import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
+import { Said, SaidInRound } from '@/client/rounds/Said';
+import { isWithin, useWindowKeys } from '@/client/keyboard/useWindowKeys';
 import { FloatingWindow } from '@/client/shared/FloatingWindow';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
@@ -94,17 +93,10 @@ export function ChangedLines(props: Props) {
     return () => document.removeEventListener('click', onClick, true);
   }, [marks]);
 
-  const isOpen = open !== null;
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (event.target instanceof Element && event.target.closest('input, textarea')) return;
-      setOpen(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen]);
+  const handleKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !isWithin(event.target, 'input, textarea')) setOpen(null);
+  };
+  useWindowKeys(handleKey, { isOn: open !== null });
 
   if (css === null) return null;
   return (
@@ -260,49 +252,17 @@ function ChangeWindow({
 }
 
 function Conversation({ source, link }: { source: ChangeSource; link: ReactNode }) {
-  const { thread, sent, replies } = source.part;
-  const root = thread.messages.slice(0, 1);
-  const startedEarlier = !sent.some(({ id }) => id === root[0]?.id);
+  const { part, item } = source;
   return (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1 space-y-2">
-        {source.item === 'agent' ? (
-          <Words who="Agent" messages={root} />
+        {item === 'agent' ? (
+          <Said who="Agent" messages={part.thread.messages.slice(0, 1)} isSmall />
         ) : (
-          <>
-            {startedEarlier && (
-              <Words
-                who={isAgentStarted(thread) ? 'Agent, earlier' : 'You, earlier'}
-                messages={root}
-              />
-            )}
-            <Words who="You" messages={sent} />
-            <Words who="Agent" messages={replies} />
-          </>
+          <SaidInRound part={part} isSmall />
         )}
       </div>
       {link}
-    </div>
-  );
-}
-
-function Words({ who, messages }: { who: string; messages: Message[] }) {
-  if (messages.length === 0) return null;
-  const isAgent = who.startsWith('Agent');
-  return (
-    <div
-      className={`border-l-2 pl-3 ${isAgent ? 'border-[#a371f7]' : 'border-github-text-muted/40'}`}
-    >
-      <div
-        className={`text-[10px] font-semibold uppercase tracking-wide ${isAgent ? 'text-[#a371f7]' : 'text-github-text-muted'}`}
-      >
-        {who}
-      </div>
-      <div className="text-sm text-github-text-primary">
-        {messages.map((message) => (
-          <CommentBodyRenderer key={message.id} body={message.body} />
-        ))}
-      </div>
     </div>
   );
 }

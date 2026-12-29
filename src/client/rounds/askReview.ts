@@ -9,6 +9,8 @@ import { WHOLE_REVIEW } from '@/review/comments';
 import { diffLines } from 'diff';
 
 import type { DiffChunk, DiffLine } from '@/types/diff';
+import { codeChunk, splitFileLines } from '@/client/diff/fileView';
+import { changeRunAt } from '@/client/diff/sideBySideLines';
 import { optionAnswer } from '@/client/comments/threadState';
 
 export type AskOutcome = 'changed' | 'unchanged' | 'removed' | 'silent' | 'answered';
@@ -86,62 +88,39 @@ function hunkRanges(patch: string): HunkRange[] {
   return patch.split('\n').flatMap((text) => {
     const match = HUNK.exec(text);
     if (!match) return [];
-    const oldStart = Number(match[1]);
-    const newStart = Number(match[3]);
-    const oldCount = match[2] === undefined ? 1 : Number(match[2]);
-    const newCount = match[4] === undefined ? 1 : Number(match[4]);
-    return [
-      {
-        oldStart,
-        oldEnd: oldStart + oldCount - 1,
-        newStart,
-        newEnd: newStart + newCount - 1,
-      },
-    ];
+    const [oldStart, oldCount, newStart, newCount] = match
+      .slice(1)
+      .map((number) => Number(number ?? 1)) as [number, number, number, number];
+    const oldEnd = oldStart + oldCount - 1;
+    return [{ oldStart, oldEnd, newStart, newEnd: newStart + newCount - 1 }];
   });
 }
+
+const isBetween = (n: number | undefined, start: number, end: number) =>
+  n !== undefined && n >= start && n <= end;
 
 export function focusChunks(chunks: DiffChunk[], patch: string, context = 3): DiffChunk[] {
   const ranges = hunkRanges(patch);
   if (ranges.length === 0) return chunks;
-  const within = (
-    n: number | undefined,
-    from: (r: HunkRange) => number,
-    to: (r: HunkRange) => number,
-  ) => n !== undefined && ranges.some((r) => n >= from(r) && n <= to(r));
-  const isOwn = (line: DiffLine) =>
-    (line.type === 'delete' &&
-      within(
-        line.oldLineNumber,
-        (r) => r.oldStart,
-        (r) => r.oldEnd,
-      )) ||
-    (line.type === 'add' &&
-      within(
-        line.newLineNumber,
-        (r) => r.newStart,
-        (r) => r.newEnd,
-      ));
-  const result: DiffChunk[] = [];
-  let found = false;
-  for (const chunk of chunks) {
-    const own = chunk.lines.map(isOwn);
-    if (own.some(Boolean)) found = true;
-    const keep = chunk.lines.map((_, index) =>
-      own.some((isIt, other) => isIt && Math.abs(other - index) <= context),
+  const isOwn = ({ type, oldLineNumber, newLineNumber }: DiffLine) =>
+    ranges.some(
+      (range) =>
+        (type === 'delete' && isBetween(oldLineNumber, range.oldStart, range.oldEnd)) ||
+        (type === 'add' && isBetween(newLineNumber, range.newStart, range.newEnd)),
     );
-    let run: DiffLine[] = [];
-    const close = () => {
-      if (run.length > 0) result.push(chunkOf(run));
-      run = [];
-    };
-    chunk.lines.forEach((line, index) => {
-      if (keep[index]) run.push(line);
-      else close();
-    });
-    close();
-  }
-  return found ? result : chunks;
+  const focused = chunks.flatMap(({ lines }) => {
+    const own = lines.flatMap((line, index) => (isOwn(line) ? [index] : []));
+    const runs: DiffLine[][] = [];
+    let last = -Infinity;
+    for (const [index, line] of lines.entries()) {
+      if (!own.some((at) => Math.abs(at - index) <= context)) continue;
+      if (index === last + 1) runs.at(-1)?.push(line);
+      else runs.push([line]);
+      last = index;
+    }
+    return runs.map(chunkOf);
+  });
+  return focused.length > 0 ? focused : chunks;
 }
 
 export function changeAt(chunks: DiffChunk[], line: number): string | undefined {
@@ -195,14 +174,16 @@ export function sourcesOf({
   histories: Record<string, ThreadHistory>;
 }): ChangeSource[] {
   const own = hunkRanges(change);
-  const touches = (threadId: string) =>
-    hunkRanges(histories[threadId]?.segments.find((s) => s.round === n)?.patch ?? '').some((a) =>
+  const touches = (threadId: string) => {
+    const patch = histories[threadId]?.segments.find((s) => s.round === n)?.patch ?? '';
+    return hunkRanges(patch).some((a) =>
       own.some(
         (b) =>
           (a.oldStart <= b.oldEnd && b.oldStart <= a.oldEnd) ||
           (a.newStart <= b.newEnd && b.newStart <= a.newEnd),
       ),
     );
+  };
   const sources = new Map<string, ChangeSource>();
   for (const { round, threads, fromAgent } of [...contents].toReversed()) {
     for (const part of threads) {
@@ -263,27 +244,20 @@ export type SideRow = { left?: DiffLine; right?: DiffLine };
 
 export function sideBySide(lines: DiffLine[]): SideRow[] {
   const rows: SideRow[] = [];
-  let deletes: DiffLine[] = [];
-  let adds: DiffLine[] = [];
-  const flush = () => {
-    for (let i = 0; i < Math.max(deletes.length, adds.length); i += 1) {
-      rows.push({ left: deletes[i], right: adds[i] });
-    }
-    deletes = [];
-    adds = [];
-  };
-  for (const line of lines) {
-    if (line.type === 'delete') {
-      if (adds.length > 0) flush();
-      deletes.push(line);
-    } else if (line.type === 'add') {
-      adds.push(line);
-    } else {
-      flush();
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line?.type === 'normal') {
       rows.push({ left: line, right: line });
+      i++;
+      continue;
     }
+    const { deleted, added, end } = changeRunAt(lines, i);
+    for (let k = 0; k < Math.max(deleted.length, added.length); k++) {
+      rows.push({ left: deleted[k], right: added[k] });
+    }
+    i = end;
   }
-  flush();
   return rows;
 }
 
@@ -292,22 +266,9 @@ export function contextChunk(
   range: { start: number; end: number },
   context = 3,
 ): DiffChunk {
-  const all = text.split('\n');
-  if (all.at(-1) === '') all.pop();
+  const all = splitFileLines(text);
   const from = Math.max(1, range.start - context);
-  const to = Math.min(all.length, range.end + context);
-  const lines: DiffLine[] = [];
-  for (let n = from; n <= to; n += 1) {
-    lines.push({ type: 'normal', content: all[n - 1] ?? '', oldLineNumber: n, newLineNumber: n });
-  }
-  return {
-    header: '',
-    oldStart: from,
-    oldLines: lines.length,
-    newStart: from,
-    newLines: lines.length,
-    lines,
-  };
+  return codeChunk(all.slice(from - 1, range.end + context), from);
 }
 
 export function lensViewsFor(
@@ -316,24 +277,18 @@ export function lensViewsFor(
   range: { start: number; end: number } | undefined,
 ): string[] {
   if (!source || !range) return [];
-  const ids: string[] = [];
-  for (const text of source.split('\n')) {
-    const match = /^\s*\/\/\s*lens\s+(\w+)\s*:\s*(\S+):(\d+)-(\d+)/.exec(text);
-    if (!match) continue;
-    const [, id, path, from, to] = match;
-    if (path !== file || !id) continue;
-    if (Number(from) <= range.end && Number(to) >= range.start && !ids.includes(id)) ids.push(id);
-  }
-  return ids;
+  const ids = source.split('\n').flatMap((text) => {
+    const [, id, path, from, to] =
+      /^\s*\/\/\s*lens\s+(\w+)\s*:\s*(\S+):(\d+)-(\d+)/.exec(text) ?? [];
+    const isHere = path === file && Number(from) <= range.end && Number(to) >= range.start;
+    return id && isHere ? [id] : [];
+  });
+  return [...new Set(ids)];
 }
 
 export function viewsNamed(body: string, known: ReadonlySet<string>): string[] {
-  const ids: string[] = [];
-  for (const match of body.matchAll(/`(\w+)`/g)) {
-    const id = match[1];
-    if (id && known.has(id) && !ids.includes(id)) ids.push(id);
-  }
-  return ids;
+  const ids = [...body.matchAll(/`(\w+)`/g)].flatMap((match) => match[1] ?? []);
+  return [...new Set(ids)].filter((id) => known.has(id));
 }
 
 export type FollowUp = {
@@ -374,8 +329,7 @@ export function nextOpen(ids: string[], isSettled: (id: string) => boolean, from
 }
 
 export function wholeFileRows(text: string, chunks: DiffChunk[]): DiffLine[] {
-  const all = text.split('\n');
-  if (all.at(-1) === '') all.pop();
+  const all = splitFileLines(text);
   const added = new Set<number>();
   const removedBefore = new Map<number, DiffLine[]>();
   for (const chunk of chunks) {

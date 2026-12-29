@@ -3,7 +3,7 @@ import type { RoundThread } from '@/client/rounds/rounds';
 import { WHOLE_REVIEW } from '@/review/comments';
 import type { CommentThread } from '@/client/types';
 import { ChevronUp, GitCommitHorizontal, MessageSquare, ScanSearch, Send, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { Look } from '@/review/model';
 import { isWaiting } from '@/review/looks';
@@ -11,6 +11,8 @@ import { useCommit } from '@/client/rounds/useCommit';
 import { draftSummary } from '@/client/rounds/askReview';
 
 import { useAreShortcutsOn } from '@/client/keyboard/shortcutScope';
+import { isWithin, useWindowKeys } from '@/client/keyboard/useWindowKeys';
+import { useClickOutside } from '@/client/shared/useClickOutside';
 import { CommentForm } from '@/client/comments/CommentForm';
 import { commitHeading, CommitSteps } from '@/client/rounds/CommitSteps';
 
@@ -53,28 +55,14 @@ export function SendBar(props: Props) {
       setIsSending(false);
     }
   };
-  const sendRef = useRef(send);
-  sendRef.current = send;
-  const areShortcutsOn = useAreShortcutsOn();
-  useEffect(() => {
-    if (!areShortcutsOn) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
-      if (event.target instanceof Element && event.target.closest('input, textarea')) return;
-      event.preventDefault();
-      void sendRef.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [areShortcutsOn]);
-  useEffect(() => {
-    if (open !== 'list') return;
-    const onDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !bar.current?.contains(event.target)) setPanel(null);
-    };
-    window.addEventListener('pointerdown', onDown);
-    return () => window.removeEventListener('pointerdown', onDown);
-  }, [open]);
+  const handleKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+    if (isWithin(event.target, 'input, textarea')) return;
+    event.preventDefault();
+    void send();
+  };
+  useWindowKeys(handleKey, { isOn: useAreShortcutsOn() });
+  useClickOutside(bar, () => setPanel(null), open === 'list');
 
   return (
     <div

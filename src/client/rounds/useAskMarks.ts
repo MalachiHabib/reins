@@ -1,55 +1,40 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 
 import type { AskMark } from '@/client/rounds/askReview';
-
-const MARKS_KEY = 'reins.askMarks';
-const COMMENTS_KEY = 'reins.askComments';
-
-function readAll<T extends string>(key: string): Record<string, Record<string, T>> {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, Record<string, T>>;
-  } catch {
-    return {};
-  }
-}
-
-function useReviewMap<T extends string>(key: string, reviewKey: string) {
-  const [map, setMap] = useState<Record<string, T>>(() => readAll<T>(key)[reviewKey] ?? {});
-  const set = useCallback(
-    (name: string, value: T | null) => {
-      setMap((current) => {
-        const next = { ...current };
-        if (value) next[name] = value;
-        else delete next[name];
-        try {
-          localStorage.setItem(key, JSON.stringify({ ...readAll(key), [reviewKey]: next }));
-        } catch {}
-        return next;
-      });
-    },
-    [key, reviewKey],
-  );
-  return [map, set] as const;
-}
+import { useStoredForReview } from '@/client/shared/useStoredForReview';
 
 const askKey = (round: number, threadId: string) => `${round}:${threadId}`;
 
 export function useAskMarks(reviewKey: string) {
-  const [marks, putMark] = useReviewMap<AskMark>(MARKS_KEY, reviewKey);
-  const [asks, putAsk] = useReviewMap<string>(COMMENTS_KEY, reviewKey);
+  const [marks, updateMarks] = useStoredForReview<Record<string, AskMark>>(
+    'reins.askMarks',
+    reviewKey,
+    {},
+  );
+  const [asks, updateAsks] = useStoredForReview<Record<string, string>>(
+    'reins.askComments',
+    reviewKey,
+    {},
+  );
   const setMark = useCallback(
     (round: number, threadId: string, mark: AskMark | null) =>
-      putMark(askKey(round, threadId), mark),
-    [putMark],
+      updateMarks((current) => {
+        const { [askKey(round, threadId)]: _was, ...others } = current;
+        return mark ? { ...others, [askKey(round, threadId)]: mark } : others;
+      }),
+    [updateMarks],
   );
-  const markOf = (round: number, threadId: string): AskMark | undefined =>
-    marks[askKey(round, threadId)];
   const linkComment = useCallback(
     (commentId: string, round: number, threadId: string) =>
-      putAsk(commentId, askKey(round, threadId)),
-    [putAsk],
+      updateAsks((current) => ({ ...current, [commentId]: askKey(round, threadId) })),
+    [updateAsks],
   );
-  const isLinked = (commentId: string, round: number, threadId: string) =>
-    asks[commentId] === askKey(round, threadId);
-  return { markOf, setMark, linkComment, isLinked };
+  return {
+    markOf: (round: number, threadId: string): AskMark | undefined =>
+      marks[askKey(round, threadId)],
+    setMark,
+    linkComment,
+    isLinked: (commentId: string, round: number, threadId: string) =>
+      asks[commentId] === askKey(round, threadId),
+  };
 }

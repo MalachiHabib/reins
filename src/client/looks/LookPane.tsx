@@ -9,8 +9,9 @@ import { LookContext, type OpenLook } from '@/client/looks/LookContext';
 import type { LookView } from '@/client/api/lookService';
 import { useLookView } from '@/client/looks/useLookView';
 
+import { isWithin, useWindowKeys } from '@/client/keyboard/useWindowKeys';
 import { AskCode } from '@/client/rounds/AskCode';
-import { codeChunk } from '@/client/comments/CodeSnippet';
+import { codeChunk } from '@/client/diff/fileView';
 import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
@@ -33,9 +34,6 @@ function whereIs(place: LookPlace, shownFile: string) {
   if (place.name === shortName(place.file)) return `line ${place.line}`;
   return place.file === shownFile ? 'this file' : shortName(place.file);
 }
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof Element && target.closest('input, textarea, select') !== null;
 
 export function LookPane(props: LookPaneProps) {
   const { spot, look, onClose } = props;
@@ -63,26 +61,20 @@ export function LookPane(props: LookPaneProps) {
   );
   const back = () => setTrail(trail.slice(0, -1));
 
-  const keyRef = useRef({ back, onClose, hasTrail: false, hasDraft });
-  keyRef.current = { back, onClose, hasTrail: trail.length > 0, hasDraft };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (keyRef.current.hasDraft) setHasTriedEscape(true);
-        else keyRef.current.onClose();
-        return;
-      }
-      if (isTyping(event.target)) return;
-      if (event.key === 'Backspace' && keyRef.current.hasTrail) keyRef.current.back();
-      const isControl = event.target instanceof Element && event.target.closest('button, a');
-      if (!isControl) event.stopImmediatePropagation();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
+  const handleKey = (event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (hasDraft) setHasTriedEscape(true);
+      else onClose();
+      return;
+    }
+    if (isWithin(event.target, 'input, textarea, select')) return;
+    if (event.key === 'Backspace' && trail.length > 0) back();
+    if (!isWithin(event.target, 'button, a')) event.stopImmediatePropagation();
+  };
+  useWindowKeys(handleKey, { isFirst: true });
 
   const title = view?.name ?? shortName(at?.file ?? spot.file);
   return (

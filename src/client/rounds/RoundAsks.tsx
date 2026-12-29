@@ -13,6 +13,7 @@ import { Check, MessageSquare, Shapes, Sparkles } from 'lucide-react';
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useAreShortcutsOn } from '@/client/keyboard/shortcutScope';
+import { isWithin, useWindowKeys } from '@/client/keyboard/useWindowKeys';
 import { LookContext } from '@/client/looks/LookContext';
 import { useAskMarks } from '@/client/rounds/useAskMarks';
 import { askPlace, asksOf, followUpOn, nextOpen } from '@/client/rounds/askReview';
@@ -26,13 +27,7 @@ import { PURPLE } from '@/client/rounds/RoundParts';
 import { KeyHints, RailAsk, RailItem } from '@/client/rounds/RoundRail';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-type Item = string;
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof Element &&
-  target.closest('input, textarea, select, [contenteditable="true"], [data-own-keys]') !== null;
-
-const lastLine = (line: CommentThread['line']) => lineSpan(line)[1];
+const OWN_KEYS = 'input, textarea, select, [contenteditable="true"], [data-own-keys]';
 
 type Props = {
   n: number;
@@ -81,15 +76,29 @@ export function RoundAsks(props: Props) {
   const fromAgent = content?.fromAgent ?? [];
 
   const ids = asks.map((ask) => ask.part.thread.id);
-  const items: Item[] = [
-    ...ids,
-    ...(fromAgent.length > 0 ? ['agent' as const] : []),
-    ...(also.length > 0 ? ['also' as const] : []),
-    ...(diagrams.length > 0 ? ['diagrams' as const] : []),
-    'done',
-  ];
+  const extras = [
+    {
+      item: 'agent',
+      label: 'From the agent',
+      icon: <MessageSquare size={13} className={PURPLE} />,
+      isThere: fromAgent.length > 0,
+    },
+    {
+      item: 'also',
+      label: 'Also changed',
+      icon: <Sparkles size={13} className="text-github-warning" />,
+      isThere: also.length > 0,
+    },
+    {
+      item: 'diagrams',
+      label: 'Diagrams',
+      icon: <Shapes size={13} className={PURPLE} />,
+      isThere: diagrams.length > 0,
+    },
+  ].filter(({ isThere }) => isThere);
+  const items = [...ids, ...extras.map(({ item }) => item), 'done'];
 
-  const [selected, setSelected] = useState<Item | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [peek, setPeek] = useState<Peek | null>(null);
   const [openedFor, setOpenedFor] = useState<number | null>(null);
@@ -99,8 +108,7 @@ export function RoundAsks(props: Props) {
     setReplyingTo(null);
     setPeek(null);
   }
-  const current: Item =
-    selected !== null && items.includes(selected) ? selected : (items[0] ?? 'done');
+  const current = selected !== null && items.includes(selected) ? selected : (items[0] ?? 'done');
   const currentAsk = asks.find((ask) => ask.part.thread.id === current);
 
   const { focus, onFocused } = props;
@@ -113,7 +121,7 @@ export function RoundAsks(props: Props) {
   }, [focus, onFocused]);
 
   const pane = useRef<HTMLDivElement>(null);
-  const go = (item: Item) => {
+  const go = (item: string) => {
     setSelected(item);
     setReplyingTo(null);
     setPeek(null);
@@ -133,56 +141,6 @@ export function RoundAsks(props: Props) {
   };
   const canPeek = currentAsk !== undefined && currentAsk.part.thread.file !== WHOLE_REVIEW;
 
-  const keyState = { current, currentAsk, items, peek, canPeek };
-  const keyRef = useRef(keyState);
-  const lookRef = useRef<(() => void) | undefined>(undefined);
-  keyRef.current = keyState;
-  const areShortcutsOn = useAreShortcutsOn();
-  useEffect(() => {
-    if (!areShortcutsOn) return;
-    const onKey = (event: KeyboardEvent) => {
-      const {
-        current: at,
-        currentAsk: ask,
-        items: list,
-        peek: open,
-        canPeek: can,
-      } = keyRef.current;
-      if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (open) {
-        if (event.key === ' ' || event.key === 'Escape') {
-          event.preventDefault();
-          setPeek(null);
-        }
-        return;
-      }
-      if (event.key === ' ' && can) {
-        event.preventDefault();
-        setPeek({ kind: 'ask' });
-        return;
-      }
-      const index = list.indexOf(at);
-      const move = (offset: number) => {
-        const next = list[index + offset];
-        if (next !== undefined) go(next);
-      };
-      const actions: Record<string, () => void> = {
-        j: () => move(1),
-        k: () => move(-1),
-        ...(!event.shiftKey && { ArrowDown: () => move(1), ArrowUp: () => move(-1) }),
-        y: () => ask && looksRight(ask.part.thread.id),
-        f: () => ask && followUp(ask.part.thread.id),
-        d: () => lookRef.current?.(),
-      };
-      const action = actions[event.key];
-      if (!action) return;
-      event.preventDefault();
-      action();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   const openLook = useContext(LookContext);
   const askHistory = currentAsk && histories[currentAsk.part.thread.id];
   const look =
@@ -194,7 +152,30 @@ export function RoundAsks(props: Props) {
             end: askHistory.end,
           })
       : undefined;
-  lookRef.current = look;
+
+  const move = (offset: number) => {
+    const next = items[items.indexOf(current) + offset];
+    if (next !== undefined) go(next);
+  };
+  const actions: Record<string, () => void> = peek
+    ? { ' ': () => setPeek(null), Escape: () => setPeek(null) }
+    : {
+        ...(canPeek && { ' ': () => setPeek({ kind: 'ask' }) }),
+        j: () => move(1),
+        k: () => move(-1),
+        y: () => currentAsk && looksRight(currentAsk.part.thread.id),
+        f: () => currentAsk && followUp(currentAsk.part.thread.id),
+        d: () => look?.(),
+      };
+  const handleKey = (event: KeyboardEvent) => {
+    if (isWithin(event.target, OWN_KEYS) || event.metaKey || event.ctrlKey || event.altKey) return;
+    const arrow = !event.shiftKey && !peek && { ArrowDown: 'j', ArrowUp: 'k' }[event.key];
+    const action = actions[arrow || event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
+  };
+  useWindowKeys(handleKey, { isOn: useAreShortcutsOn() });
 
   if (!content) return null;
 
@@ -248,32 +229,17 @@ export function RoundAsks(props: Props) {
               />
             ))}
           </ol>
-          {(fromAgent.length > 0 || also.length > 0 || diagrams.length > 0) && (
+          {extras.length > 0 && (
             <div className="space-y-0.5 border-t border-github-border px-1.5 py-2">
-              {fromAgent.length > 0 && (
+              {extras.map(({ item, label, icon }) => (
                 <RailItem
-                  isCurrent={current === 'agent'}
-                  onClick={() => go('agent')}
-                  icon={<MessageSquare size={13} className={PURPLE} />}
-                  label="From the agent"
+                  key={item}
+                  isCurrent={current === item}
+                  onClick={() => go(item)}
+                  icon={icon}
+                  label={label}
                 />
-              )}
-              {also.length > 0 && (
-                <RailItem
-                  isCurrent={current === 'also'}
-                  onClick={() => go('also')}
-                  icon={<Sparkles size={13} className="text-github-warning" />}
-                  label="Also changed"
-                />
-              )}
-              {diagrams.length > 0 && (
-                <RailItem
-                  isCurrent={current === 'diagrams'}
-                  onClick={() => go('diagrams')}
-                  icon={<Shapes size={13} className={PURPLE} />}
-                  label="Diagrams"
-                />
-              )}
+              ))}
             </div>
           )}
           <div className="space-y-0.5 border-t border-github-border px-1.5 py-2">
@@ -377,7 +343,7 @@ export function RoundAsks(props: Props) {
               .filter((d) => d.thread.file === peekFile && d.thread.side !== 'old')
               .map((d) => ({
                 id: d.thread.id,
-                line: histories[d.thread.id]?.end ?? lastLine(d.thread.line),
+                line: histories[d.thread.id]?.end ?? lineSpan(d.thread.line)[1],
                 body: d.sent.at(-1)?.body ?? '',
               }))}
             syntaxTheme={props.syntaxTheme}

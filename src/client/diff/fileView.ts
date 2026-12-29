@@ -1,4 +1,4 @@
-import type { DiffFile, DiffLine } from '@/types/diff';
+import type { DiffChunk, DiffFile, DiffLine } from '@/types/diff';
 import type { MergedChunk } from '@/client/diff/useExpandedLines';
 
 import { isImageFile } from '@/client/shared/imageUtils';
@@ -14,6 +14,22 @@ export function splitFileLines(text: string): string[] {
     lines.pop();
   }
   return lines;
+}
+
+export function codeChunk(lines: string[], start: number): DiffChunk {
+  return {
+    header: `L${start}`,
+    oldStart: start,
+    oldLines: lines.length,
+    newStart: start,
+    newLines: lines.length,
+    lines: lines.map((content, index) => ({
+      type: 'normal',
+      content,
+      oldLineNumber: start + index,
+      newLineNumber: start + index,
+    })),
+  };
 }
 
 export function looksBinary(text: string): boolean {
