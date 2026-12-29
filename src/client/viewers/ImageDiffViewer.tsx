@@ -1,26 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-
-import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
+import { type ReactNode, type SyntheticEvent, useState } from 'react';
 
 import type { DiffViewerBodyProps } from '@/client/viewers/types';
-import type { DiffFile } from '@/types/diff';
 import { fileService } from '@/client/api/fileService';
 import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 type ImageInfo = { width: number; height: number; size: number };
 
-const formatFileSize = (bytes: number): string => {
-  if (!bytes) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
-
-const describeImage = ({ width, height, size }: ImageInfo): string =>
-  [width && height ? `W: ${width}px | H: ${height}px` : '', formatFileSize(size)]
-    .filter(Boolean)
-    .join(' | ');
+const BYTES_PER_KB = 1024;
+const BYTES_PER_MB = BYTES_PER_KB * 1024;
 
 const checkerboardStyle = {
   backgroundImage: `
@@ -32,68 +20,6 @@ const checkerboardStyle = {
   backgroundColor: 'white',
 };
 
-function ImagePanel({
-  src,
-  alt,
-  caption,
-  fillsColumn = false,
-}: {
-  src: string;
-  alt: string;
-  caption: string;
-  fillsColumn?: boolean;
-}) {
-  const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
-  const [hasFailed, setHasFailed] = useState(false);
-
-  const { data: size } = useQuery({
-    queryKey: ['image-size', src],
-    queryFn: async () => (await fileService.blob(src)).size,
-    enabled: dimensions !== null,
-    staleTime: 0,
-    gcTime: 0,
-  });
-  const info: ImageInfo | null = dimensions && size !== undefined ? { ...dimensions, size } : null;
-
-  return (
-    <div className="text-center">
-      <div
-        className={`${fillsColumn ? '' : 'inline-block '}border border-github-border rounded-md p-4 bg-github-bg-secondary`}
-      >
-        <div className="text-github-text-muted mb-2" style={{ fontSize: '14px' }}>
-          {caption}
-        </div>
-        <img
-          src={src}
-          alt={alt}
-          className="max-w-full max-h-96 border border-github-border rounded mx-auto"
-          style={{ ...checkerboardStyle, ...(hasFailed && { display: 'none' }) }}
-          onLoad={({ currentTarget: { naturalWidth: width, naturalHeight: height } }) =>
-            setDimensions({ width, height })
-          }
-          onError={() => setHasFailed(true)}
-        />
-        {hasFailed && (
-          <div className="text-github-text-muted text-sm mt-2">Image could not be loaded</div>
-        )}
-        {info && (info.width > 0 || info.size > 0) && (
-          <div className="text-github-text-muted mt-2" style={{ fontSize: '14px' }}>
-            {describeImage(info)}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-type Heading = { text: string; tone: string };
-
-const MODIFIED: Heading = { text: 'Modified Image', tone: 'text-github-text-primary' };
-const HEADINGS: Partial<Record<DiffFile['status'], Heading>> = {
-  deleted: { text: 'Deleted Image', tone: 'text-github-danger' },
-  added: { text: 'Added Image', tone: 'text-diff-addition-text' },
-};
-
 export function ImageDiffViewer({
   file,
   diffMode,
@@ -101,41 +27,161 @@ export function ImageDiffViewer({
   targetCommitish,
 }: DiffViewerBodyProps) {
   const review = useReviewAddress();
-  const isSplit = (diffMode ?? DEFAULT_DIFF_VIEW_MODE) === 'split';
   const oldPath = file.oldPath || file.path;
-  const oldSrc = fileService.url(review, oldPath, baseCommitish || 'HEAD~1');
-  const newSrc = fileService.url(review, file.path, targetCommitish || 'HEAD');
+  const oldSource = fileService.url(review, oldPath, baseCommitish || 'HEAD~1');
+  const newSource = fileService.url(review, file.path, targetCommitish || 'HEAD');
 
-  const heading = HEADINGS[file.status] ?? MODIFIED;
-  const isOnlyOne = heading !== MODIFIED;
-  const previous = (
-    <ImagePanel
-      key={`old:${oldSrc}`}
-      src={oldSrc}
-      alt={`Previous version of ${oldPath}`}
-      caption="Previous version:"
-      fillsColumn={isSplit && !isOnlyOne}
-    />
-  );
-  const current = (
-    <ImagePanel
-      key={`new:${newSrc}`}
-      src={newSrc}
-      alt={isOnlyOne ? `New image ${file.path}` : `Current version of ${file.path}`}
-      caption={isOnlyOne ? 'New file:' : 'Current version:'}
-      fillsColumn={isSplit && !isOnlyOne}
-    />
-  );
+  if (file.status === 'deleted') {
+    return (
+      <SingleImage title="Deleted Image" tone="text-github-danger">
+        <ImagePanel
+          key={oldSource}
+          source={oldSource}
+          alt={`Previous version of ${oldPath}`}
+          caption="Previous version:"
+        />
+      </SingleImage>
+    );
+  }
 
+  if (file.status === 'added') {
+    return (
+      <SingleImage title="Added Image" tone="text-diff-addition-text">
+        <ImagePanel
+          key={newSource}
+          source={newSource}
+          alt={`New image ${file.path}`}
+          caption="New file:"
+        />
+      </SingleImage>
+    );
+  }
+
+  const isSplit = diffMode === 'split';
+  const layoutClass = isSplit ? 'grid grid-cols-2 gap-4' : 'space-y-6';
   return (
     <div className="bg-github-bg-primary p-4">
-      <div className={`text-center ${isOnlyOne ? 'mb-2' : 'mb-4'}`}>
-        <span className={`font-medium ${heading.tone}`}>{heading.text}</span>
+      <div className="text-center mb-4">
+        <span className="font-medium text-github-text-primary">Modified Image</span>
       </div>
-      <div className={isSplit && !isOnlyOne ? 'grid grid-cols-2 gap-4' : 'space-y-6'}>
-        {file.status !== 'added' && previous}
-        {file.status !== 'deleted' && current}
+      <div className={layoutClass}>
+        <ImagePanel
+          key={`old:${oldSource}`}
+          source={oldSource}
+          alt={`Previous version of ${oldPath}`}
+          caption="Previous version:"
+          isInColumn={isSplit}
+        />
+        <ImagePanel
+          key={`new:${newSource}`}
+          source={newSource}
+          alt={`Current version of ${file.path}`}
+          caption="Current version:"
+          isInColumn={isSplit}
+        />
       </div>
     </div>
   );
+}
+
+function SingleImage({
+  title,
+  tone,
+  children,
+}: {
+  title: string;
+  tone: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="bg-github-bg-primary p-4">
+      <div className="text-center mb-2">
+        <span className={`font-medium ${tone}`}>{title}</span>
+      </div>
+      <div className="space-y-6">{children}</div>
+    </div>
+  );
+}
+
+function ImagePanel({
+  source,
+  alt,
+  caption,
+  isInColumn = false,
+}: {
+  source: string;
+  alt: string;
+  caption: string;
+  isInColumn?: boolean;
+}) {
+  const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  const { data: size } = useQuery({
+    queryKey: ['image-size', source],
+    queryFn: async () => (await fileService.blob(source)).size,
+    enabled: dimensions !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const hasLoaded = dimensions !== null && size !== undefined;
+  const widthClass = isInColumn ? '' : 'inline-block ';
+
+  function handleLoad(event: SyntheticEvent<HTMLImageElement>): void {
+    const image = event.currentTarget;
+    setDimensions({ width: image.naturalWidth, height: image.naturalHeight });
+  }
+
+  function handleError(): void {
+    setHasFailed(true);
+  }
+
+  return (
+    <div className="text-center">
+      <div
+        className={`${widthClass}border border-github-border rounded-md p-4 bg-github-bg-secondary`}
+      >
+        <div className="text-github-text-muted mb-2" style={{ fontSize: '14px' }}>
+          {caption}
+        </div>
+        <img
+          src={source}
+          alt={alt}
+          className="max-w-full max-h-96 border border-github-border rounded mx-auto"
+          style={{ ...checkerboardStyle, ...(hasFailed && { display: 'none' }) }}
+          onLoad={handleLoad}
+          onError={handleError}
+        />
+        {hasFailed && (
+          <div className="text-github-text-muted text-sm mt-2">Image could not be loaded</div>
+        )}
+        {hasLoaded && (dimensions.width > 0 || size > 0) && (
+          <div className="text-github-text-muted mt-2" style={{ fontSize: '14px' }}>
+            {describeImage({ ...dimensions, size })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function describeImage(image: ImageInfo): string {
+  const parts: string[] = [];
+  if (image.width > 0 && image.height > 0) {
+    parts.push(`W: ${image.width}px | H: ${image.height}px`);
+  }
+  if (image.size > 0) {
+    parts.push(formatFileSize(image.size));
+  }
+  return parts.join(' | ');
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < BYTES_PER_KB) {
+    return `${bytes} B`;
+  }
+  if (bytes < BYTES_PER_MB) {
+    return `${(bytes / BYTES_PER_KB).toFixed(1)} KB`;
+  }
+  return `${(bytes / BYTES_PER_MB).toFixed(1)} MB`;
 }
