@@ -197,9 +197,8 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+const messageOf = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
 
 function readOption<T>(read: () => T, fallback: string): T {
   try {
