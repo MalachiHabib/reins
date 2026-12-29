@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import type { DiffFile } from '../../types/diff';
-import { fileTextQuery } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import type { DiffFile } from '@/types/diff';
+import { fileTextQuery } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 function useSide(path: string, ref: string | undefined, isThere: boolean) {
   const review = useReviewAddress();

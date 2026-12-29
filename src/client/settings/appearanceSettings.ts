@@ -1,4 +1,4 @@
-import type { ColorVisionMode, Palette } from './appearanceTheme';
+import type { ColorVisionMode, Palette } from '@/client/settings/appearanceTheme';
 
 export interface AppearanceSettings {
   fontSize: number;

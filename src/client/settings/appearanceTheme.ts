@@ -1,4 +1,4 @@
-import { ZED_DARK_VALUES, ZED_LIGHT_VALUES } from './zedPalette';
+import { ZED_DARK_VALUES, ZED_LIGHT_VALUES } from '@/client/settings/zedPalette';
 
 type ThemePreference = 'light' | 'dark' | 'auto';
 

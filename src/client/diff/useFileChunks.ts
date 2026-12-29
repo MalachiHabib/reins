@@ -1,17 +1,17 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { DiffFile, DiffResponse } from '../../types/diff';
-import { wholeFileUnavailableReason } from './fileView';
+import type { DiffFile, DiffResponse } from '@/types/diff';
+import { wholeFileUnavailableReason } from '@/client/diff/fileView';
 import {
   EMPTY_MERGED_CHUNKS_STATE,
   buildMergedChunksState,
   expansionFor,
   getMergedChunksForVersion,
-} from './mergedChunks';
-import { useCodeView } from './useCodeView';
-import { useExpandedLines, type MergedChunk } from './useExpandedLines';
-import { useWholeFiles } from './useWholeFiles';
+} from '@/client/diff/mergedChunks';
+import { useCodeView } from '@/client/diff/useCodeView';
+import { useExpandedLines, type MergedChunk } from '@/client/diff/useExpandedLines';
+import { useWholeFiles } from '@/client/diff/useWholeFiles';
 
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
 

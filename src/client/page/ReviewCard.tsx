@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 
-import type { ReviewSummary } from '../../types/reviews';
-import { reviewHue } from './reviewHue';
+import type { ReviewSummary } from '@/types/reviews';
+import { reviewHue } from '@/client/page/reviewHue';
 
 type ReviewCardProps = {
   review: ReviewSummary;

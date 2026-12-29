@@ -3,16 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PageState, ReviewSummary } from '../../types/reviews';
-import { useReviewAddress } from './ReviewAddressContext';
-import { resetClientSettingsForTests } from '../settings/userSettings';
+import type { PageState, ReviewSummary } from '@/types/reviews';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
+import { resetClientSettingsForTests } from '@/client/settings/userSettings';
 
-import { render } from '../api/testing';
-import { Page } from './Page';
+import { render } from '@/client/api/testing';
+import { Page } from '@/client/page/Page';
 
 const mounted = vi.fn();
 
-vi.mock('../App', () => ({
+vi.mock('@/client/App', () => ({
   default: function FakeReview() {
     const address = useReviewAddress();
     useEffect(() => mounted(), []);

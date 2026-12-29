@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { ReviewBanner } from './ReviewBanner';
+import { ReviewBanner } from '@/client/shared/ReviewBanner';
 
 describe('ReviewBanner', () => {
   it('shows only the branch', () => {

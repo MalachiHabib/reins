@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PageScroll, ZoomPane } from './DiagramZoom';
+import { PageScroll, ZoomPane } from '@/client/widgets/DiagramZoom';
 
 const wheel = (target: Element, deltaY: number, key?: 'ctrlKey' | 'metaKey') => {
   const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });

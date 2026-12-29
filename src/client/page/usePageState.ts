@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
 
-import type { PageState } from '../../types/reviews';
-import { createId } from '../../utils/createId';
-import { stateService } from '../api/stateService';
+import type { PageState } from '@/types/reviews';
+import { createId } from '@/utils/createId';
+import { stateService } from '@/client/api/stateService';
 
 const POLL_MS = 2000;
 const PAGE_ID = createId();

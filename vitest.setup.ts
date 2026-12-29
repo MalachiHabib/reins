@@ -11,13 +11,3 @@ Object.defineProperty(window, 'getComputedStyle', {
     getPropertyValue: () => '',
   }),
 });
-
-export const mockFetch = (response: any) => {
-  (global.fetch as any).mockImplementation(() => {
-    return Promise.resolve(Response.json(response));
-  });
-};
-
-export const mockFetchError = (error: string) => {
-  (global.fetch as any).mockRejectedValue(new Error(error));
-};

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { api } from './api';
-import { createQueryClient } from './queryClient';
-import './testing';
+import { api } from '@/client/api/api';
+import { createQueryClient } from '@/client/api/queryClient';
+import '@/client/api/testing';
 
 const fetchMock = vi.fn<typeof fetch>();
 

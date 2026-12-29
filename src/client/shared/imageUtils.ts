@@ -1,4 +1,4 @@
-import { getFileExtension } from '../../utils/fileUtils';
+import { getFileExtension } from '@/utils/fileUtils';
 
 const IMAGE_EXTENSIONS = [
   'jpg',

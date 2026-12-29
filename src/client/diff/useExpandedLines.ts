@@ -7,10 +7,10 @@ import {
   type DiffLine,
   type ExpandedLinesState,
   type FileExpandedState,
-} from '../../types/diff';
-import { fileService, fileTextQuery } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
-import { splitFileLines } from './fileView';
+} from '@/types/diff';
+import { fileService, fileTextQuery } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
+import { splitFileLines } from '@/client/diff/fileView';
 
 const DEFAULT_EXPAND_COUNT = 20;
 

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { DiffViewMode } from '../../types/diff';
-import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../diff/diffMode';
-import { saveClientSettings, useFirstClientSettings } from './userSettings';
+import type { DiffViewMode } from '@/types/diff';
+import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '@/client/diff/diffMode';
+import { saveClientSettings, useFirstClientSettings } from '@/client/settings/userSettings';
 
 const DIFF_VIEW_MODE_STORAGE_KEY = 'reins.diffViewMode';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'reins.sidebarWidth';

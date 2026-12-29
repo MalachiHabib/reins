@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ExpandButton } from './ExpandButton';
+import { ExpandButton } from '@/client/diff/ExpandButton';
 
 describe('ExpandButton', () => {
   it.each([3, 50])('says %i lines are hidden without a button when they cannot be read', (n) => {

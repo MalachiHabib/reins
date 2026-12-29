@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import { usePauseShortcuts } from '../keyboard/shortcutScope';
-import { centered, FloatingWindow } from './FloatingWindow';
+import { usePauseShortcuts } from '@/client/keyboard/shortcutScope';
+import { centered, FloatingWindow } from '@/client/shared/FloatingWindow';
 
 interface HelpModalProps {
   isOpen: boolean;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DiffChunk, DiffFile, DiffLine, DiffResponse } from '../../types/diff';
+import type { DiffChunk, DiffFile, DiffLine, DiffResponse } from '@/types/diff';
 
-import { filterNoise, isImportOnlyHunk, matchesAnyPattern } from './noiseFilter';
+import { filterNoise, isImportOnlyHunk, matchesAnyPattern } from '@/client/diff/noiseFilter';
 
 const chunk = (...lines: [DiffLine['type'], string][]): DiffChunk => ({
   header: '@@',

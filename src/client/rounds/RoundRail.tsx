@@ -1,10 +1,10 @@
-import type { ThreadHistory } from './rounds';
+import type { ThreadHistory } from '@/client/rounds/rounds';
 import { Check, CircleDashed, Equal, GitCompare, MessageSquare, Reply, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { askPlace, type Ask, type AskOutcome, type FollowUp } from './askReview';
+import { askPlace, type Ask, type AskOutcome, type FollowUp } from '@/client/rounds/askReview';
 
-import { firstLine, Kbd } from './RoundParts';
+import { firstLine, Kbd } from '@/client/rounds/RoundParts';
 
 const OUTCOMES: Record<AskOutcome, { icon: typeof Check; tone: string; short: string }> = {
   changed: { icon: GitCompare, tone: 'text-github-accent', short: 'changed' },

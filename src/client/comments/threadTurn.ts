@@ -1,6 +1,6 @@
-import { WHOLE_REVIEW } from '../../review/comments';
-import type { CommentThread } from '../types';
-import { isReviewer } from '../../utils/reviewProtocol';
+import { WHOLE_REVIEW } from '@/review/comments';
+import type { CommentThread } from '@/client/types';
+import { isReviewer } from '@/utils/reviewProtocol';
 
 export function isAgentStarted(thread: CommentThread): boolean {
   const root = thread.messages[0];

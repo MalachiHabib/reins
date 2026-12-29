@@ -1,5 +1,5 @@
-import type { DiffSide } from '../../types/diff';
-import type { CursorPosition, ViewMode } from './types';
+import type { DiffSide } from '@/types/diff';
+import type { CursorPosition, ViewMode } from '@/client/keyboard/types';
 
 export function getElementId(position: CursorPosition, viewMode: ViewMode): string {
   const baseId = `file-${position.fileIndex}-chunk-${position.chunkIndex}-line-${position.lineIndex}`;

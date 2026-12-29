@@ -2,10 +2,10 @@ import { LikeC4ModelProvider, ReactLikeC4, type OnInitialized } from '@likec4/di
 import { Maximize2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { PageScroll, ZoomButtons } from './DiagramZoom';
-import { openDiagram } from './diagramEvents';
+import { PageScroll, ZoomButtons } from '@/client/widgets/DiagramZoom';
+import { openDiagram } from '@/client/widgets/diagramEvents';
 
-import { useLikeC4Model, useResolvedTheme } from './likec4';
+import { useLikeC4Model, useResolvedTheme } from '@/client/widgets/likec4';
 
 export default function InlineDiagram({
   source,

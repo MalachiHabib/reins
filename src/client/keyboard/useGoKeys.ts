@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import { SHORTCUT_SCOPE } from './shortcutScope';
+import { SHORTCUT_SCOPE } from '@/client/keyboard/shortcutScope';
 
 const GO_TIMEOUT_MS = 1000;
 

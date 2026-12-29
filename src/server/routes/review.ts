@@ -1,11 +1,11 @@
 import { type NextFunction, type Request, type Response, Router } from 'express';
 
-import { nameAt } from '../../git/lookAround';
-import type { ReviewedDiff } from '../../git/reviewedDiff';
-import { parseComments } from '../../review/commentInput';
-import { type LookSpot, ReviewError } from '../../review/model';
-import type { Review } from '../../review/review';
-import type { RoundChanges } from '../../review/roundChanges';
+import { nameAt } from '@/git/lookAround';
+import type { ReviewedDiff } from '@/git/reviewedDiff';
+import { parseComments } from '@/review/commentInput';
+import { type LookSpot, ReviewError } from '@/review/model';
+import type { Review } from '@/review/review';
+import type { RoundChanges } from '@/review/roundChanges';
 
 type Options = { review: Review; changes: RoundChanges; diff: ReviewedDiff };
 

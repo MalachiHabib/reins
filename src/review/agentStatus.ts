@@ -1,5 +1,5 @@
-import type { CommitAsk } from './commitRequest';
-import type { Comment, Look, LookSpot } from './model';
+import type { CommitAsk } from '@/review/commitRequest';
+import type { Comment, Look, LookSpot } from '@/review/model';
 
 export type AgentState = 'working' | 'listening' | 'away';
 

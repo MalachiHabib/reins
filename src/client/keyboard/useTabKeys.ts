@@ -1,7 +1,7 @@
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import { SHORTCUT_SCOPE } from './shortcutScope';
-import { useGoKeys } from './useGoKeys';
+import { SHORTCUT_SCOPE } from '@/client/keyboard/shortcutScope';
+import { useGoKeys } from '@/client/keyboard/useGoKeys';
 
 export function stepTab<Tab>(tabs: readonly Tab[], current: Tab, offset: 1 | -1): Tab {
   const index = tabs.indexOf(current) + offset;

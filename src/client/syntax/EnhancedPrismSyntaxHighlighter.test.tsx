@@ -2,11 +2,11 @@ import { render, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { WordHighlightProvider } from './WordHighlightContext';
+import { WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
 
-import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
+import { EnhancedPrismSyntaxHighlighter } from '@/client/syntax/EnhancedPrismSyntaxHighlighter';
 
-vi.mock('./PrismSyntaxHighlighter', () => ({
+vi.mock('@/client/syntax/PrismSyntaxHighlighter', () => ({
   PrismSyntaxHighlighter: ({ code, className, renderToken, onMouseOver, onMouseOut }: any) => {
     const tokens = [{ content: code, types: ['test-token'] }];
     return (
@@ -25,7 +25,7 @@ vi.mock('./PrismSyntaxHighlighter', () => ({
 }));
 
 const mockUseWordHighlight = vi.fn();
-vi.mock('./WordHighlightContext', () => ({
+vi.mock('@/client/syntax/WordHighlightContext', () => ({
   WordHighlightProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useWordHighlight: () => mockUseWordHighlight(),
 }));

@@ -1,5 +1,5 @@
-import type { Message } from '../../review/model';
-import { isReviewer } from '../../utils/reviewProtocol';
+import type { Message } from '@/review/model';
+import { isReviewer } from '@/utils/reviewProtocol';
 
 export const getNewMessageIds = (messages: Message[], latest: number): string[] =>
   latest === 0

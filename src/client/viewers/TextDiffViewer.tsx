@@ -1,9 +1,9 @@
 import React from 'react';
 
-import { DiffChunk } from '../diff/DiffChunk';
-import { ExpandButton } from '../diff/ExpandButton';
+import { DiffChunk } from '@/client/diff/DiffChunk';
+import { ExpandButton } from '@/client/diff/ExpandButton';
 
-import type { DiffViewerBodyProps } from './types';
+import type { DiffViewerBodyProps } from '@/client/viewers/types';
 
 export function TextDiffViewer({
   file,

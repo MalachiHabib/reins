@@ -1,13 +1,13 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import { DEFAULT_DIFF_VIEW_MODE } from '../diff/diffMode';
-import { NAVIGATION_SELECTORS } from './selectors';
-import { type CursorLine, cursorLineAt, findCursorLine } from './cursorLine';
-import { getElementId, getCommentKey } from './domHelpers';
-import { fixSide, hasContentOnSide } from './lineHelpers';
-import { hasCommandKey, SHORTCUT_SCOPE } from './shortcutScope';
-import { useGoKeys } from './useGoKeys';
+import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
+import { NAVIGATION_SELECTORS } from '@/client/keyboard/selectors';
+import { type CursorLine, cursorLineAt, findCursorLine } from '@/client/keyboard/cursorLine';
+import { getElementId, getCommentKey } from '@/client/keyboard/domHelpers';
+import { fixSide, hasContentOnSide } from '@/client/keyboard/lineHelpers';
+import { hasCommandKey, SHORTCUT_SCOPE } from '@/client/keyboard/shortcutScope';
+import { useGoKeys } from '@/client/keyboard/useGoKeys';
 
 import {
   type CursorPosition,
@@ -18,9 +18,9 @@ import {
   type UseKeyboardNavigationReturn,
   createNavigationFilters,
   createScrollToElement,
-} from './index';
-import type { CommentNavigationItem } from './types';
-import { getStartPosition, findNextMatchingPosition } from './navigationCore';
+} from '@/client/keyboard/index';
+import type { CommentNavigationItem } from '@/client/keyboard/types';
+import { getStartPosition, findNextMatchingPosition } from '@/client/keyboard/navigationCore';
 
 export function useKeyboardNavigation({
   files,

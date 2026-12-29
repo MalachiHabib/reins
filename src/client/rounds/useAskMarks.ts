@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import type { AskMark } from './askReview';
+import type { AskMark } from '@/client/rounds/askReview';
 
 const MARKS_KEY = 'reins.askMarks';
 const COMMENTS_KEY = 'reins.askComments';

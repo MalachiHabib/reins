@@ -1,10 +1,10 @@
-import type { Message } from '../../review/model';
-import type { ThreadHistory, ThreadSegment } from './rounds';
+import type { Message } from '@/review/model';
+import type { ThreadHistory, ThreadSegment } from '@/client/rounds/rounds';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import type { DiffChunk } from '../../types/diff';
-import { viewsOf } from '../widgets/diagramEvents';
+import type { DiffChunk } from '@/types/diff';
+import { viewsOf } from '@/client/widgets/diagramEvents';
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 

@@ -1,5 +1,5 @@
-import type { CommentPlace } from '../../review/model';
-import type { DiffFile } from '../../types/diff';
+import type { CommentPlace } from '@/review/model';
+import type { DiffFile } from '@/types/diff';
 
 export interface FileLineIndex {
   old: Map<number, string>;

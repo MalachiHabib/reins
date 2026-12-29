@@ -13,6 +13,7 @@ export default defineConfig({
     emptyOutDir: true,
   },
   resolve: {
+    tsconfigPaths: true,
     alias: {
       'node:events': resolve(__dirname, 'node_modules/events/events.js'),
     },

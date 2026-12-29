@@ -1,8 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { commitService, type CommitStep } from '../api/commitService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import { commitService, type CommitStep } from '@/client/api/commitService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 export function useCommit(enabled: boolean, version: string) {
   const review = useReviewAddress();

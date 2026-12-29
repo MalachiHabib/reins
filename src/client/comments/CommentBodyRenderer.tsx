@@ -3,21 +3,21 @@ import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
-import { type DiffLine, type ExpandedLine } from '../../types/diff';
-import { hasSuggestionBlock, parseSuggestionBlocks } from '../../utils/suggestionUtils';
-import { openDiagram } from '../widgets/diagramEvents';
-import { splitSnippets } from './snippets';
-import { extractMarkdownText, isSafeUrl } from '../markdown/markdownUtils';
+import { type DiffLine, type ExpandedLine } from '@/types/diff';
+import { hasSuggestionBlock, parseSuggestionBlocks } from '@/utils/suggestionUtils';
+import { openDiagram } from '@/client/widgets/diagramEvents';
+import { splitSnippets } from '@/client/comments/snippets';
+import { extractMarkdownText, isSafeUrl } from '@/client/markdown/markdownUtils';
 
-import { CodeSnippet } from './CodeSnippet';
-import { DiffCodeLine } from '../diff/DiffCodeLine';
+import { CodeSnippet } from '@/client/comments/CodeSnippet';
+import { DiffCodeLine } from '@/client/diff/DiffCodeLine';
 import {
   MarkdownCodeBlock,
   readCodeBlock,
   sharedMarkdownElements,
-} from '../markdown/markdownElements';
-import { MermaidDiagram } from '../widgets/MermaidDiagram';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+} from '@/client/markdown/markdownElements';
+import { MermaidDiagram } from '@/client/widgets/MermaidDiagram';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 const COMMENT_REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 

@@ -2,14 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { ScanSearch } from 'lucide-react';
 import { useContext } from 'react';
 
-import type { DiffChunk } from '../../types/diff';
-import type { LookSpot } from '../../review/model';
-import { LookContext } from '../looks/LookContext';
+import type { DiffChunk } from '@/types/diff';
+import type { LookSpot } from '@/review/model';
+import { LookContext } from '@/client/looks/LookContext';
 
-import { AskCode } from '../rounds/AskCode';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { fileTextQuery } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import { AskCode } from '@/client/rounds/AskCode';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { fileTextQuery } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 export function codeChunk(lines: string[], start: number): DiffChunk {
   return {

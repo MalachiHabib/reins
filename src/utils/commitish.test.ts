@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateCommitish, validateDiffArguments } from './commitish';
+import { validateCommitish, validateDiffArguments } from '@/utils/commitish';
 
 describe('commitish', () => {
   describe('validateCommitish', () => {

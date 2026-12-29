@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { WordHighlightProvider } from '../syntax/WordHighlightContext';
+import { WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
 
-import { render } from '../api/testing';
-import { CommentBodyRenderer } from './CommentBodyRenderer';
+import { render } from '@/client/api/testing';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
 
 describe('CommentBodyRenderer', () => {
   it('keeps single newlines as line breaks', () => {

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { MarkdownWidget } from './MarkdownWidget';
+import { MarkdownWidget } from '@/client/widgets/MarkdownWidget';
 
 describe('MarkdownWidget', () => {
   it('renders headings, text and code blocks', () => {

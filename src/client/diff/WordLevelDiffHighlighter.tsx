@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 
-import { type DiffSegment } from './wordLevelDiff';
+import { type DiffSegment } from '@/client/diff/wordLevelDiff';
 
 interface WordLevelDiffHighlighterProps {
   segments: DiffSegment[];

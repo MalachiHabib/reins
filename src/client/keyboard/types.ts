@@ -1,4 +1,4 @@
-import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '../../types/diff';
+import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '@/types/diff';
 
 export interface CursorPosition {
   fileIndex: number;

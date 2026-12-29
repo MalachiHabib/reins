@@ -1,6 +1,6 @@
-import type { CommentThread } from '../types';
-import type { DiffFile, DiffSide } from '../../types/diff';
-import type { CursorPosition } from '../keyboard/types';
+import type { CommentThread } from '@/client/types';
+import type { DiffFile, DiffSide } from '@/types/diff';
+import type { CursorPosition } from '@/client/keyboard/types';
 
 function findLinePosition(
   file: DiffFile,

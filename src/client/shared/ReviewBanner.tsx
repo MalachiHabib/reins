@@ -1,7 +1,7 @@
 import { GitBranch } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { reviewHue } from '../page/reviewHue';
+import { reviewHue } from '@/client/page/reviewHue';
 
 type ReviewBannerProps = {
   repoName?: string;

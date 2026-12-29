@@ -1,7 +1,7 @@
-import type { LookAround } from '../../git/lookAround';
-import type { Look, LookSpot } from '../../review/model';
-import { api } from './api';
-import type { SavedReview } from './reviewService';
+import type { LookAround } from '@/git/lookAround';
+import type { Look, LookSpot } from '@/review/model';
+import { api } from '@/client/api/api';
+import type { SavedReview } from '@/client/api/reviewService';
 
 export type Question = LookSpot & { id?: string; viewing?: string; body: string };
 

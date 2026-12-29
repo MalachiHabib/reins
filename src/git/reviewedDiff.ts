@@ -4,11 +4,11 @@ import type {
   DiffSelection,
   DiffSide,
   GeneratedStatusResponse,
-} from '../types/diff';
-import type { ReviewOptions } from '../types/reviews';
-import { createDiffSelection } from '../utils/diffSelection';
+} from '@/types/diff';
+import type { ReviewOptions } from '@/types/reviews';
+import { createDiffSelection } from '@/utils/diffSelection';
 
-import { GitDiffParser } from './git-diff';
+import { GitDiffParser } from '@/git/git-diff';
 
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
 const WORKING_TREE_TARGETS = new Set(['working', 'staged', '.']);

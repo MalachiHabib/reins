@@ -1,7 +1,7 @@
 import { Keyboard } from 'lucide-react';
 import type { ComponentProps, MouseEvent } from 'react';
 
-import { FileList } from '../diff/FileList';
+import { FileList } from '@/client/diff/FileList';
 
 interface ReviewSidebarProps extends ComponentProps<typeof FileList> {
   isHidden: boolean;

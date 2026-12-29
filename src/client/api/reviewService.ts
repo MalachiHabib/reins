@@ -1,5 +1,5 @@
-import type { ReviewContents } from '../../review/model';
-import { api } from './api';
+import type { ReviewContents } from '@/review/model';
+import { api } from '@/client/api/api';
 
 export type SavedReview = ReviewContents & { version: number };
 

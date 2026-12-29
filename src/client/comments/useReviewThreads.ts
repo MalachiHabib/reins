@@ -1,17 +1,17 @@
 import { useMemo } from 'react';
 
-import { WHOLE_REVIEW } from '../../review/comments';
-import { isPlanPath } from '../../review/commentText';
-import type { Comment, Round } from '../../review/model';
-import type { DiffFile } from '../../types/diff';
-import type { CommentThread } from '../types';
-import { addressedComments, askPlace } from '../rounds/askReview';
-import { hasMultipleCommentAuthors } from './commentAuthors';
-import { getNewMessageIds, isUnsent } from './commentFreshness';
-import { buildFileLineIndex, isOutdated } from './outdatedComments';
-import { splitRounds } from '../rounds/rounds';
-import { agentNotes } from './threadTurn';
-import type { useThreadHistories } from '../rounds/useRounds';
+import { WHOLE_REVIEW } from '@/review/comments';
+import { isPlanPath } from '@/review/commentText';
+import type { Comment, Round } from '@/review/model';
+import type { DiffFile } from '@/types/diff';
+import type { CommentThread } from '@/client/types';
+import { addressedComments, askPlace } from '@/client/rounds/askReview';
+import { hasMultipleCommentAuthors } from '@/client/comments/commentAuthors';
+import { getNewMessageIds, isUnsent } from '@/client/comments/commentFreshness';
+import { buildFileLineIndex, isOutdated } from '@/client/comments/outdatedComments';
+import { splitRounds } from '@/client/rounds/rounds';
+import { agentNotes } from '@/client/comments/threadTurn';
+import type { useThreadHistories } from '@/client/rounds/useRounds';
 
 interface UseReviewThreadsOptions {
   comments: Comment[];

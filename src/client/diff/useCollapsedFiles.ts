@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { DiffFile, DiffResponse } from '../../types/diff';
+import type { DiffFile, DiffResponse } from '@/types/diff';
 
 interface UseCollapsedFilesOptions {
   diffData: DiffResponse | null;

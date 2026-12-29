@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
-import type { FileLevelTokens } from './useFileLevelTokens';
+import type { FileLevelTokens } from '@/client/syntax/useFileLevelTokens';
 
 const FileLevelTokensContext = createContext<FileLevelTokens>({
   getOldTokens: null,

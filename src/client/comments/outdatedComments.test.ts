@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DiffFile, DiffLine } from '../../types/diff';
+import type { DiffFile, DiffLine } from '@/types/diff';
 
-import { buildFileLineIndex, isOutdated } from './outdatedComments';
+import { buildFileLineIndex, isOutdated } from '@/client/comments/outdatedComments';
 
 const buildFile = (lines: DiffLine[]): DiffFile => ({
   path: 'src/app.ts',

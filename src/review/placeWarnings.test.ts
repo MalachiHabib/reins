@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DiffFile } from '../types/diff';
+import type { DiffFile } from '@/types/diff';
 
-import { parseComments } from './commentInput';
-import { findPlaceWarnings, type ReviewedFiles } from './placeWarnings';
+import { parseComments } from '@/review/commentInput';
+import { findPlaceWarnings, type ReviewedFiles } from '@/review/placeWarnings';
 
 const file = (path: string, more: Partial<DiffFile> = {}): DiffFile => ({
   path,

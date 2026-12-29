@@ -4,9 +4,9 @@ import type React from 'react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import type { DiffFile } from '../../types/diff';
+import type { DiffFile } from '@/types/diff';
 
-import { useKeyboardNavigation } from './useKeyboardNavigation';
+import { useKeyboardNavigation } from '@/client/keyboard/useKeyboardNavigation';
 
 Element.prototype.scrollIntoView = vi.fn();
 const mockGetElementById = vi.spyOn(document, 'getElementById');

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { copyTextToClipboard } from './clipboard';
+import { copyTextToClipboard } from '@/client/shared/clipboard';
 
 describe('copyTextToClipboard', () => {
   afterEach(() => {

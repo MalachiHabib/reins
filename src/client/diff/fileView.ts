@@ -1,7 +1,7 @@
-import type { DiffFile, DiffLine } from '../../types/diff';
-import type { MergedChunk } from './useExpandedLines';
+import type { DiffFile, DiffLine } from '@/types/diff';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
 
-import { isImageFile } from '../shared/imageUtils';
+import { isImageFile } from '@/client/shared/imageUtils';
 
 export type WholeFile =
   | { status: 'loading' }

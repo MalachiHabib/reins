@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 
-import type { FrontmatterDiffEntry } from './frontmatterDiff';
+import type { FrontmatterDiffEntry } from '@/client/markdown/frontmatterDiff';
 
 type FrontmatterSnapshotProps = {
   mode: 'snapshot';

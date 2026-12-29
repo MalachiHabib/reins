@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { getFileExtension } from '../../utils/fileUtils';
+import { getFileExtension } from '@/utils/fileUtils';
 
 const MARKDOWN_EXTENSIONS = ['md', 'markdown'];
 

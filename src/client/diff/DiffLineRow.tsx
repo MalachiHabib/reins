@@ -1,11 +1,11 @@
 import React from 'react';
 
-import { type DiffLine, type ExpandedLine } from '../../types/diff';
-import { type DiffSegment } from './wordLevelDiff';
+import { type DiffLine, type ExpandedLine } from '@/types/diff';
+import { type DiffSegment } from '@/client/diff/wordLevelDiff';
 
-import { CommentButton } from '../comments/CommentButton';
-import { DiffCodeLine } from './DiffCodeLine';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { CommentButton } from '@/client/comments/CommentButton';
+import { DiffCodeLine } from '@/client/diff/DiffCodeLine';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 interface DiffLineRowProps {
   line: DiffLine | ExpandedLine;

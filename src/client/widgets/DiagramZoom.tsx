@@ -1,7 +1,7 @@
 import { Minus, Plus, Scan } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { FITTED, wheelFactor, zoomAt, type ZoomView } from './zoom';
+import { FITTED, wheelFactor, zoomAt, type ZoomView } from '@/client/widgets/zoom';
 
 const STEP = 1.4;
 const DRAG_PX = 4;

@@ -7,7 +7,7 @@ import {
   downloadCanvas,
   frameDiagram,
   type DiagramCapture,
-} from './diagramImage';
+} from '@/client/widgets/diagramImage';
 
 const STORAGE_KEY = 'reins.diagramImage';
 

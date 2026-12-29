@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getCompileCloseExitCode } from './dev-lifecycle';
+import { getCompileCloseExitCode } from '@dev/dev-lifecycle';
 
 describe('getCompileCloseExitCode', () => {
   it('returns zero when compile closes during shutdown', () => {

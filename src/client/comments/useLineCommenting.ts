@@ -1,8 +1,8 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import { useCallback, useContext, useEffect, useState, type MouseEvent } from 'react';
 
-import type { DiffLine, DiffSide, LineNumber, LineSelection } from '../../types/diff';
-import { LookContext } from '../looks/LookContext';
+import type { DiffLine, DiffSide, LineNumber, LineSelection } from '@/types/diff';
+import { LookContext } from '@/client/looks/LookContext';
 
 export type CommentTrigger = {
   fileIndex: number;

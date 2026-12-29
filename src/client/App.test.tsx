@@ -3,16 +3,15 @@ import { HotkeysProvider } from 'react-hotkeys-hook';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom';
 
-import { mockFetch } from '../../vitest.setup';
-import type { Comment, Round } from '../review/model';
-import type { DiffResponse } from '../types/diff';
+import type { Comment, Round } from '@/review/model';
+import type { DiffResponse } from '@/types/diff';
 
-import { render } from './api/testing';
-import App from './App';
-import { useViewedFiles } from './diff/useViewedFiles';
+import { mockFetch, render } from '@/client/api/testing';
+import App from '@/client/App';
+import { useViewedFiles } from '@/client/diff/useViewedFiles';
 
 const mockSend = vi.fn(() => Promise.resolve());
-vi.mock('./useReview', () => ({
+vi.mock('@/client/useReview', () => ({
   useReview: vi.fn(() => ({
     comments: mockComments,
     rounds: mockRounds,
@@ -26,7 +25,7 @@ const mockClearViewedFiles = vi.fn();
 const mockToggleFileViewed = vi.fn();
 let mockViewedFiles = new Set<string>();
 let mockHasLoadedInitialViewedFiles = true;
-vi.mock('./diff/useViewedFiles', () => ({
+vi.mock('@/client/diff/useViewedFiles', () => ({
   useViewedFiles: vi.fn(() => ({
     viewedFiles: mockViewedFiles,
     changedSinceViewedFiles: new Set<string>(),
@@ -37,7 +36,7 @@ vi.mock('./diff/useViewedFiles', () => ({
 }));
 
 let codeVersion = 0;
-vi.mock('./page/usePageState', () => ({
+vi.mock('@/client/page/usePageState', () => ({
   usePageState: () => ({
     state: { reviews: [], review: { code: codeVersion, talk: 0, agent: { count: 0 } } },
     refresh: vi.fn(),

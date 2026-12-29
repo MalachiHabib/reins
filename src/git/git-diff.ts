@@ -7,13 +7,13 @@ import {
   type DiffLine,
   type DiffResponse,
   type DiffSelection,
-} from '../types/diff';
-import { shortHash, validateDiffArguments } from '../utils/commitish';
-import { getMergeBaseTargetRef, normalizeBaseMode } from '../utils/diffSelection';
+} from '@/types/diff';
+import { shortHash, validateDiffArguments } from '@/utils/commitish';
+import { getMergeBaseTargetRef, normalizeBaseMode } from '@/utils/diffSelection';
 
-import { isGeneratedFile } from './generated-file-check';
-import { DIFF_OUTPUT_ARGS } from './git';
-import { repositoryRelativePath } from './repositoryPath';
+import { isGeneratedFile } from '@/git/generated-file-check';
+import { DIFF_OUTPUT_ARGS } from '@/git/git';
+import { repositoryRelativePath } from '@/git/repositoryPath';
 
 export const splitGitPatch = (patch: string): string[] =>
   `\n${patch}`

@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { type DiffResponse } from '../../types/diff';
-import { getFileElementId } from '../shared/domUtils';
-import { fileService } from '../api/fileService';
-import { useReviewAddress } from '../page/ReviewAddressContext';
+import { type DiffResponse } from '@/types/diff';
+import { getFileElementId } from '@/client/shared/domUtils';
+import { fileService } from '@/client/api/fileService';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 const INITIAL_RENDERED_FILE_COUNT = 8;
 const LAZY_RENDER_ROOT_MARGIN = '1200px 0px';

@@ -1,4 +1,4 @@
-import type { CodeView } from '../types/diff';
+import type { CodeView } from '@/types/diff';
 
 const CODE_VIEWS: readonly CodeView[] = ['diff', 'file'];
 

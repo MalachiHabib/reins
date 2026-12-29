@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatComment, formatCommentsOutput } from './commentText';
-import type { Comment } from './model';
+import { formatComment, formatCommentsOutput } from '@/review/commentText';
+import type { Comment } from '@/review/model';
 
 const comment = (more: Partial<Comment>, ...bodies: string[]): Comment => ({
   id: 'c',

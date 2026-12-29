@@ -2,9 +2,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
-import { createQueryClient } from './api/queryClient';
-import { Page } from './page/Page';
-import './styles/global.css';
+import { createQueryClient } from '@/client/api/queryClient';
+import { Page } from '@/client/page/Page';
+import '@/client/styles/global.css';
 
 const rootElement = document.getElementById('root');
 

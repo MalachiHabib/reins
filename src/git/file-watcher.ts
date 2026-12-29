@@ -2,7 +2,7 @@ import { join, resolve } from 'path';
 
 import { simpleGit, type SimpleGit } from 'simple-git';
 
-import { DiffMode } from '../types/watch';
+import { DiffMode } from '@/types/watch';
 
 interface FileWatcherConfig {
   watchPath: string;
@@ -80,7 +80,7 @@ export class FileWatcherService {
   }
 
   private async setupWatchers(modeConfig: ModeWatchConfig, basePath: string): Promise<void> {
-    const { subscribe } = await import('./nativeWatcher');
+    const { subscribe } = await import('@/git/nativeWatcher');
 
     for (const watchPath of modeConfig.watchPaths) {
       let fullPath = join(basePath, watchPath);

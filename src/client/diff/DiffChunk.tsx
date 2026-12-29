@@ -1,4 +1,4 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import React, { useState, useMemo, memo } from 'react';
 
 import {
@@ -8,21 +8,25 @@ import {
   type LineNumber,
   type DiffViewMode,
   type LineSelection,
-} from '../../types/diff';
-import { DEFAULT_DIFF_VIEW_MODE } from './diffMode';
-import { type CursorPosition } from '../keyboard/index';
+} from '@/types/diff';
+import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
+import { type CursorPosition } from '@/client/keyboard/index';
 import {
   threadsOnLine,
   useLineCommenting,
   type CommentTrigger,
-} from '../comments/useLineCommenting';
-import { computeWordLevelDiff, shouldComputeWordDiff, type DiffSegment } from './wordLevelDiff';
+} from '@/client/comments/useLineCommenting';
+import {
+  computeWordLevelDiff,
+  shouldComputeWordDiff,
+  type DiffSegment,
+} from '@/client/diff/wordLevelDiff';
 
-import { CommentForm } from '../comments/CommentForm';
-import { CommentThreadCard } from '../comments/CommentThreadCard';
-import { DiffLineRow } from './DiffLineRow';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { SideBySideDiffChunk } from './SideBySideDiffChunk';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
+import { DiffLineRow } from '@/client/diff/DiffLineRow';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { SideBySideDiffChunk } from '@/client/diff/SideBySideDiffChunk';
 
 interface DiffChunkProps {
   chunk: DiffChunkType;

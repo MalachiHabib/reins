@@ -1,10 +1,10 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import type { ComponentType } from 'react';
 
-import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '../../types/diff';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
-import type { CursorPosition } from '../keyboard/index';
-import type { MergedChunk } from '../diff/useExpandedLines';
+import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '@/types/diff';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import type { CursorPosition } from '@/client/keyboard/index';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
 
 export type DiffViewerBodyProps = {
   file: DiffFile;

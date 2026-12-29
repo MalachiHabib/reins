@@ -1,18 +1,18 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 
-import { type DiffFile, type DiffViewMode, type DiffSide, type LineNumber } from '../../types/diff';
-import { FileLevelTokensProvider } from '../syntax/FileLevelTokensContext';
-import { type CursorPosition } from '../keyboard/index';
-import { type MergedChunk } from './useExpandedLines';
-import { useFileLevelTokens } from '../syntax/useFileLevelTokens';
-import type { WholeFile } from './fileView';
-import { isWholeFileHighlightExtension } from '../syntax/languageDetection';
-import { getViewerForFile } from '../viewers/registry';
-import type { DiffViewerBodyProps } from '../viewers/types';
+import { type DiffFile, type DiffViewMode, type DiffSide, type LineNumber } from '@/types/diff';
+import { FileLevelTokensProvider } from '@/client/syntax/FileLevelTokensContext';
+import { type CursorPosition } from '@/client/keyboard/index';
+import { type MergedChunk } from '@/client/diff/useExpandedLines';
+import { useFileLevelTokens } from '@/client/syntax/useFileLevelTokens';
+import type { WholeFile } from '@/client/diff/fileView';
+import { isWholeFileHighlightExtension } from '@/client/syntax/languageDetection';
+import { getViewerForFile } from '@/client/viewers/registry';
+import type { DiffViewerBodyProps } from '@/client/viewers/types';
 
-import { DiffViewerHeader } from './DiffViewerHeader';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { DiffViewerHeader } from '@/client/diff/DiffViewerHeader';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 interface DiffViewerProps {
   file: DiffFile;

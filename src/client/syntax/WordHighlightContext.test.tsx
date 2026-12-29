@@ -2,7 +2,7 @@ import { renderHook, act } from '@testing-library/react';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { useWordHighlight, WordHighlightProvider } from './WordHighlightContext';
+import { useWordHighlight, WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
 
 describe('WordHighlightContext', () => {
   const wrapper = ({ children }: { children: React.ReactNode }) => (

@@ -1,6 +1,6 @@
-import { NAVIGATION_SELECTORS } from './selectors';
+import { NAVIGATION_SELECTORS } from '@/client/keyboard/selectors';
 
-import { SCROLL_CONSTANTS } from './types';
+import { SCROLL_CONSTANTS } from '@/client/keyboard/types';
 
 export function createScrollToElement() {
   return (elementId: string): void => {

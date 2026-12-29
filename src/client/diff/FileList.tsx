@@ -1,4 +1,4 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import {
   ChevronRight,
   ChevronDown,
@@ -15,10 +15,10 @@ import {
 } from 'lucide-react';
 import { memo, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 
-import { type DiffFile } from '../../types/diff';
-import { isSafariBrowser } from '../shared/browser';
+import { type DiffFile } from '@/types/diff';
+import { isSafariBrowser } from '@/client/shared/browser';
 
-import { Checkbox } from '../shared/Checkbox';
+import { Checkbox } from '@/client/shared/Checkbox';
 
 interface FileListProps {
   files: DiffFile[];

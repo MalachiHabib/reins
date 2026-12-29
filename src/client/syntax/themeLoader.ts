@@ -1,4 +1,4 @@
-import type { Palette } from '../settings/appearanceTheme';
+import type { Palette } from '@/client/settings/appearanceTheme';
 
 const LIGHT_THEMES = [
   { id: 'github', label: 'GitHub Light' },

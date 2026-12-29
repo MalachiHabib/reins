@@ -1,5 +1,5 @@
-import type { DiffSide, LineNumber } from '../types/diff';
-import type { Message } from '../review/model';
+import type { DiffSide, LineNumber } from '@/types/diff';
+import type { Message } from '@/review/model';
 
 export type CommentThread = {
   id: string;
