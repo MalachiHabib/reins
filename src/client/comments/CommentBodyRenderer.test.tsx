@@ -15,7 +15,7 @@ describe('CommentBodyRenderer', () => {
   });
 
   it('keeps consecutive spaces inside paragraphs', () => {
-    const { container } = render(<CommentBodyRenderer body={'aligned:    value'} />);
+    const { container } = render(<CommentBodyRenderer body="aligned:    value" />);
 
     const paragraph = container.querySelector('p');
     expect(paragraph).not.toBeNull();

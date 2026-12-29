@@ -1,9 +1,9 @@
 import { WHOLE_REVIEW } from '@/review/comments';
-import type { CommentThread } from '@/client/types';
+import type { CommentThread, FileComment } from '@/client/types';
 import { Settings, FileText } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 
-import type { DiffSelection, DiffSide, LineNumber, FileChange } from '@/types/diff';
+import type { DiffSelection, FileChange } from '@/types/diff';
 import { createDiffSelection, getDiffSelectionKey } from '@/utils/diffSelection';
 
 import { ChangedLines } from '@/client/rounds/ChangedLines';
@@ -261,7 +261,7 @@ function App() {
       comments: cardThreads,
       viewMode: diffMode,
       reviewedFiles: viewedFiles,
-      onToggleReviewed: toggleFileReviewed,
+      onToggleReviewed: (path) => void toggleFileReviewed(path),
       onToggleWholeFile: toggleWholeFile,
       getHoveredFileIndex,
       enabled: lookAt === null,
@@ -326,13 +326,7 @@ function App() {
   }, [setCommentTrigger]);
 
   const handleAddComment = useCallback(
-    async (
-      file: string,
-      line: LineNumber,
-      body: string,
-      codeContent?: string,
-      side?: DiffSide,
-    ): Promise<void> => {
+    async ({ file, line, body, codeContent, side }: FileComment): Promise<void> => {
       await addThread({
         filePath: file,
         body,
@@ -355,7 +349,13 @@ function App() {
   };
 
   const handleDescribeNoise = (description: string) =>
-    report(handleAddComment(WHOLE_REVIEW, 1, `${NOISE_REQUEST_PREFIX} ${description}`));
+    report(
+      handleAddComment({
+        file: WHOLE_REVIEW,
+        line: 1,
+        body: `${NOISE_REQUEST_PREFIX} ${description}`,
+      }),
+    );
 
   const handleNavigateToComment = (thread: CommentThread) => {
     if (!diffData) return;
@@ -382,7 +382,7 @@ function App() {
 
   const handleJumpToDraft = (thread: CommentThread) => {
     const asked = [...split.contents]
-      .reverse()
+      .toReversed()
       .find((content) =>
         [...content.general, ...content.threads].some(
           (part) => part.thread.id === thread.id && part.sent.length > 0,
@@ -703,7 +703,7 @@ function App() {
                       onComment={
                         lensFilePath
                           ? (line, body) =>
-                              handleAddComment(lensFilePath, line, body, undefined, 'new')
+                              handleAddComment({ file: lensFilePath, line, body, side: 'new' })
                           : undefined
                       }
                     />
@@ -713,7 +713,9 @@ function App() {
 
               <SendBar
                 drafts={split.drafts}
-                onWholeComment={(body) => handleAddComment(WHOLE_REVIEW, 1, body, undefined, 'new')}
+                onWholeComment={(body) =>
+                  handleAddComment({ file: WHOLE_REVIEW, line: 1, body, side: 'new' })
+                }
                 onJump={handleJumpToDraft}
                 onRemove={handleRemoveMessage}
                 onSend={handleSendToAgent}

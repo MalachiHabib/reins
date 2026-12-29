@@ -98,8 +98,8 @@ describe('askPlace', () => {
 const line = (type: DiffLine['type'], oldN?: number, newN?: number): DiffLine => ({
   type,
   content: `${type}${oldN ?? ''}/${newN ?? ''}`,
-  ...(oldN !== undefined ? { oldLineNumber: oldN } : {}),
-  ...(newN !== undefined ? { newLineNumber: newN } : {}),
+  ...(oldN === undefined ? {} : { oldLineNumber: oldN }),
+  ...(newN === undefined ? {} : { newLineNumber: newN }),
 });
 
 describe('focusChunks', () => {
@@ -172,14 +172,20 @@ describe('sourcesOf', () => {
   };
 
   it('finds the comment behind a change, in the round it was last part of', () => {
-    const found = sourcesOf('@@ -2,1 +2,1 @@', 'a.ts', 2, contents, histories);
+    const found = sourcesOf({ change: '@@ -2,1 +2,1 @@', file: 'a.ts', n: 2, contents, histories });
     expect(found.map(({ round, item }) => [round, item])).toEqual([[1, 't']]);
   });
 
   it('finds none for another change, file or round', () => {
-    expect(sourcesOf('@@ -9,1 +9,1 @@', 'a.ts', 2, contents, histories)).toEqual([]);
-    expect(sourcesOf('@@ -2,1 +2,1 @@', 'b.ts', 2, contents, histories)).toEqual([]);
-    expect(sourcesOf('@@ -2,1 +2,1 @@', 'a.ts', 1, contents, histories)).toEqual([]);
+    expect(
+      sourcesOf({ change: '@@ -9,1 +9,1 @@', file: 'a.ts', n: 2, contents, histories }),
+    ).toEqual([]);
+    expect(
+      sourcesOf({ change: '@@ -2,1 +2,1 @@', file: 'b.ts', n: 2, contents, histories }),
+    ).toEqual([]);
+    expect(
+      sourcesOf({ change: '@@ -2,1 +2,1 @@', file: 'a.ts', n: 1, contents, histories }),
+    ).toEqual([]);
   });
 });
 
@@ -317,7 +323,7 @@ describe('nextOpen', () => {
 });
 
 describe('wholeFileRows', () => {
-  const line = (
+  const row = (
     type: DiffLine['type'],
     content: string,
     oldLineNumber?: number,
@@ -335,10 +341,10 @@ describe('wholeFileRows', () => {
   it('marks added lines and puts removed ones back where they were', () => {
     const rows = wholeFileRows('a\nB\nc\nd\n', [
       chunk([
-        line('normal', 'a', 1, 1),
-        line('delete', 'b', 2),
-        line('add', 'B', undefined, 2),
-        line('normal', 'c', 3, 3),
+        row('normal', 'a', 1, 1),
+        row('delete', 'b', 2),
+        row('add', 'B', undefined, 2),
+        row('normal', 'c', 3, 3),
       ]),
     ]);
     expect(rows.map((r) => `${r.type}:${r.content}`)).toEqual([
@@ -351,7 +357,7 @@ describe('wholeFileRows', () => {
   });
 
   it('keeps lines removed at the end of the file', () => {
-    const rows = wholeFileRows('a\n', [chunk([line('normal', 'a', 1, 1), line('delete', 'z', 2)])]);
+    const rows = wholeFileRows('a\n', [chunk([row('normal', 'a', 1, 1), row('delete', 'z', 2)])]);
     expect(rows.map((r) => r.content)).toEqual(['a', 'z']);
   });
 });

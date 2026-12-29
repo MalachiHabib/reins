@@ -1,6 +1,17 @@
 import type { CommentThread } from '@/client/types';
-import type { DiffFile, DiffSide } from '@/types/diff';
+import type { DiffFile, DiffLine, DiffSide } from '@/types/diff';
 import type { CursorPosition } from '@/client/keyboard/types';
+
+function lineNumberOn(line: DiffLine, side: DiffSide | undefined): number | undefined {
+  if (side === 'old') return line.oldLineNumber;
+  if (side === 'new') return line.newLineNumber;
+  return line.newLineNumber ?? line.oldLineNumber;
+}
+
+function cursorSide(line: DiffLine, side: DiffSide | undefined): CursorPosition['side'] {
+  if (side) return side === 'old' ? 'left' : 'right';
+  return line.newLineNumber ? 'right' : 'left';
+}
 
 function findLinePosition(
   file: DiffFile,
@@ -16,25 +27,12 @@ function findLinePosition(
       const line = chunk.lines[lineIndex];
       if (!line) continue;
 
-      const lineNumber =
-        targetSide === 'old'
-          ? line.oldLineNumber
-          : targetSide === 'new'
-            ? line.newLineNumber
-            : (line.newLineNumber ?? line.oldLineNumber);
-      if (lineNumber === targetLineNumber) {
+      if (lineNumberOn(line, targetSide) === targetLineNumber) {
         return {
           fileIndex,
           chunkIndex,
           lineIndex,
-          side:
-            targetSide === 'old'
-              ? 'left'
-              : targetSide === 'new'
-                ? 'right'
-                : line.newLineNumber
-                  ? 'right'
-                  : 'left',
+          side: cursorSide(line, targetSide),
         };
       }
     }
@@ -58,8 +56,8 @@ export function findCommentPosition(
   const targetSide = commentThread.side;
 
   return (
-    findLinePosition(file, fileIndex, targetLineNumber, targetSide) ||
-    findLinePosition(file, fileIndex, targetLineNumber, 'new') ||
+    findLinePosition(file, fileIndex, targetLineNumber, targetSide) ??
+    findLinePosition(file, fileIndex, targetLineNumber, 'new') ??
     findLinePosition(file, fileIndex, targetLineNumber, 'old')
   );
 }

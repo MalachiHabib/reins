@@ -29,16 +29,18 @@ export function readLensLinks(source: string) {
   const owners: Owner[] = [];
   for (const text of source.split('\n')) {
     const [, viewId, file, from, to] = TARGET.exec(text) ?? [];
-    if (viewId && file && from && to)
+    if (viewId && file && from && to) {
       targets.push({ viewId, file, from: Number(from), to: Number(to) });
+    }
     const [, start, end, linkFile, lines] = LINK.exec(text) ?? [];
-    if (start && end && linkFile && lines)
+    if (start && end && linkFile && lines) {
       links.push({
         source: start,
         target: end,
         file: linkFile,
         lines: lines.split(',').map((n) => Number(n.trim())),
       });
+    }
     const [, element, files] = FILES.exec(text) ?? [];
     if (element && files) owners.push({ element, files: files.split(',').map((f) => f.trim()) });
   }
@@ -262,12 +264,13 @@ function LensWindow({
       const edge = [...view.edges()].find(
         (e) => sameElement(e.source.id, link.source) && sameElement(e.target.id, link.target),
       );
-      if (edge)
+      if (edge) {
         root
           .querySelectorAll(
             `.react-flow__edge[data-id="${CSS.escape(edge.id)}"], [data-testid="rf__edge-${CSS.escape(edge.id)}"]`,
           )
           .forEach((el) => el.classList.add('lens-edge-hot'));
+      }
       lit.push(...rowsFor(link.file, link.lines));
     }
     if (hot?.element) {

@@ -223,9 +223,9 @@ function Verdict({
         <Reply size={16} className="mt-0.5 text-github-warning" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-github-text-primary">
-            {followUp.round !== undefined
-              ? `You followed up in Round ${followUp.round}`
-              : 'Your follow-up'}
+            {followUp.round === undefined
+              ? 'Your follow-up'
+              : `You followed up in Round ${followUp.round}`}
           </p>
           {followUp.messages.map((message) => (
             <div key={message.id} className="mt-1 text-sm text-github-text-secondary">
