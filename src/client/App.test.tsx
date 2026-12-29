@@ -72,13 +72,12 @@ function createMockThread({
   };
 }
 
-const renderApp = () => {
-  return render(
+const renderApp = () =>
+  render(
     <HotkeysProvider initiallyActiveScopes={['navigation']}>
       <App />
     </HotkeysProvider>,
   );
-};
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -294,13 +293,13 @@ describe('App Component - Merge-base selection', () => {
 
     await waitFor(() => {
       expect(vi.mocked(useViewedFiles)).toHaveBeenCalledWith(
-        '1234567',
-        '98664e1',
-        'abc123',
-        response.files,
-        undefined,
-        [],
-        undefined,
+        expect.objectContaining({
+          baseCommitish: '1234567',
+          targetCommitish: '98664e1',
+          currentCommitHash: 'abc123',
+          initialFiles: response.files,
+          autoViewedPatterns: [],
+        }),
       );
     });
   });

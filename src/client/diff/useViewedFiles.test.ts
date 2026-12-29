@@ -79,7 +79,7 @@ describe('useViewedFiles', () => {
 
   describe('initial state', () => {
     it('should not initialize without commitish values', () => {
-      const { result } = renderHook(() => useViewedFiles(undefined, undefined));
+      const { result } = renderHook(() => useViewedFiles({}));
 
       expect(mockGetViewedFiles).not.toHaveBeenCalled();
       expect(result.current.viewedFiles.size).toBe(0);
@@ -94,7 +94,9 @@ describe('useViewedFiles', () => {
       ];
       mockGetViewedFiles.mockReturnValue(storedRecords);
 
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
+      const { result } = renderHook(() =>
+        useViewedFiles({ baseCommitish: 'main', targetCommitish: 'feature-branch' }),
+      );
 
       await waitFor(() => {
         expect(result.current.viewedFiles.size).toBe(2);
@@ -113,7 +115,12 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'feature-branch',
+          currentCommitHash: 'abc123',
+          initialFiles,
+        }),
       );
 
       await waitFor(() => {
@@ -131,7 +138,12 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'feature-branch',
+          currentCommitHash: 'abc123',
+          initialFiles,
+        }),
       );
 
       await waitFor(() => {
@@ -149,7 +161,13 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles, undefined, ['*.test.ts']),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'feature-branch',
+          currentCommitHash: 'abc123',
+          initialFiles,
+          autoViewedPatterns: ['*.test.ts'],
+        }),
       );
 
       await waitFor(() => {
@@ -176,7 +194,12 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'feature-branch',
+          currentCommitHash: 'abc123',
+          initialFiles,
+        }),
       );
 
       await waitFor(() => {
@@ -184,7 +207,7 @@ describe('useViewedFiles', () => {
       });
 
       const saveCall = mockSaveViewedFiles.mock.calls[0];
-      const savedRecords = saveCall?.[2] as ViewedFileRecord[];
+      const savedRecords = saveCall?.[1] as ViewedFileRecord[];
       expect(savedRecords).toHaveLength(2);
 
       const existingRecord = savedRecords?.find((r) => r.filePath === 'package-lock.json');
@@ -194,7 +217,9 @@ describe('useViewedFiles', () => {
 
   describe('toggleFileViewed', () => {
     it('should add file to viewed when not viewed', async () => {
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
+      const { result } = renderHook(() =>
+        useViewedFiles({ baseCommitish: 'main', targetCommitish: 'feature-branch' }),
+      );
 
       const diffFile = createMockDiffFile('src/app.ts', 'modified');
 
@@ -212,7 +237,9 @@ describe('useViewedFiles', () => {
       ];
       mockGetViewedFiles.mockReturnValue(storedRecords);
 
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
+      const { result } = renderHook(() =>
+        useViewedFiles({ baseCommitish: 'main', targetCommitish: 'feature-branch' }),
+      );
 
       await waitFor(() => {
         expect(result.current.viewedFiles.has('src/app.ts')).toBe(true);
@@ -232,7 +259,13 @@ describe('useViewedFiles', () => {
     it('marks multiple files as viewed at once', async () => {
       const files = [createMockDiffFile('src/dir/a.ts'), createMockDiffFile('src/dir/b.ts')];
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc', files, 'repo-1'),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'feature-branch',
+          currentCommitHash: 'abc',
+          initialFiles: files,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -260,7 +293,13 @@ describe('useViewedFiles', () => {
         },
       ]);
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc', files, 'repo-1'),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'feature-branch',
+          currentCommitHash: 'abc',
+          initialFiles: files,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -276,7 +315,7 @@ describe('useViewedFiles', () => {
       const entries = mockRecordViewedHashes.mock.calls[0]![1];
       expect(entries).toHaveLength(1);
       expect(entries[0]!.filePath).toBe('src/dir/b.ts');
-      expect(mockSaveViewedFiles.mock.lastCall?.[2]).toContainEqual(
+      expect(mockSaveViewedFiles.mock.lastCall?.[1]).toContainEqual(
         expect.objectContaining({ filePath: 'src/dir/a.ts', diffContentHash: 'existing-hash' }),
       );
     });
@@ -296,7 +335,13 @@ describe('useViewedFiles', () => {
         },
       ]);
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc', files, 'repo-1'),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'feature-branch',
+          currentCommitHash: 'abc',
+          initialFiles: files,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -317,7 +362,13 @@ describe('useViewedFiles', () => {
     it('does nothing when unmarking files that are not viewed', async () => {
       const files = [createMockDiffFile('src/dir/a.ts')];
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc', files, 'repo-1'),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'feature-branch',
+          currentCommitHash: 'abc',
+          initialFiles: files,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -334,7 +385,9 @@ describe('useViewedFiles', () => {
   });
 
   it('records the diff as it is now when a file changed since it was last marked', async () => {
-    const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
+    const { result } = renderHook(() =>
+      useViewedFiles({ baseCommitish: 'main', targetCommitish: 'feature-branch' }),
+    );
     const before = createMockDiffFile('a', 'modified');
     const after = createMockDiffFile('a', 'added');
 
@@ -355,7 +408,9 @@ describe('useViewedFiles', () => {
       ];
       mockGetViewedFiles.mockReturnValue(storedRecords);
 
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
+      const { result } = renderHook(() =>
+        useViewedFiles({ baseCommitish: 'main', targetCommitish: 'feature-branch' }),
+      );
 
       await waitFor(() => {
         expect(result.current.viewedFiles.size).toBe(2);
@@ -367,12 +422,8 @@ describe('useViewedFiles', () => {
 
       expect(result.current.viewedFiles.size).toBe(0);
       expect(mockSaveViewedFiles).toHaveBeenCalledWith(
-        'main',
-        'feature-branch',
+        { baseCommitish: 'main', targetCommitish: 'feature-branch' },
         [],
-        undefined,
-        undefined,
-        undefined,
       );
     });
   });
@@ -408,7 +459,13 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'HEAD',
+          currentCommitHash: 'newhead',
+          initialFiles,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -439,7 +496,13 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'HEAD',
+          currentCommitHash: 'newhead',
+          initialFiles,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -463,7 +526,13 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'HEAD',
+          currentCommitHash: 'newhead',
+          initialFiles,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -488,7 +557,13 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'HEAD',
+          currentCommitHash: 'newhead',
+          initialFiles,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -500,7 +575,13 @@ describe('useViewedFiles', () => {
     it('writes to the index when toggling a file viewed', async () => {
       const file = createMockDiffFile('src/foo.ts', 'modified', false);
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'abc', [file], 'repo-1', [], undefined),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'HEAD',
+          currentCommitHash: 'abc',
+          initialFiles: [file],
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -513,8 +594,8 @@ describe('useViewedFiles', () => {
 
       expect(mockRecordViewedHashes).toHaveBeenCalledTimes(1);
       const call = mockRecordViewedHashes.mock.calls[0]!;
-      const repoArg = call[0] as string | undefined;
-      const entriesArg = call[1] as ViewedHashIndexEntry[];
+      const repoArg = call[0];
+      const entriesArg = call[1];
       expect(repoArg).toBe('repo-1');
       expect(entriesArg).toHaveLength(1);
       const first = entriesArg[0]!;
@@ -533,7 +614,13 @@ describe('useViewedFiles', () => {
       ]);
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'abc', [file], 'repo-1', [], undefined),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'HEAD',
+          currentCommitHash: 'abc',
+          initialFiles: [file],
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -575,7 +662,13 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'HEAD',
+          currentCommitHash: 'newhead',
+          initialFiles,
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {
@@ -589,7 +682,13 @@ describe('useViewedFiles', () => {
 
     it('clearViewedFiles also clears the per-repo index', async () => {
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'abc', [], 'repo-1', [], undefined),
+        useViewedFiles({
+          baseCommitish: 'main',
+          targetCommitish: 'HEAD',
+          currentCommitHash: 'abc',
+          initialFiles: [],
+          repositoryId: 'repo-1',
+        }),
       );
 
       await waitFor(() => {

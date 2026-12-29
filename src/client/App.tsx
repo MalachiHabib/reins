@@ -154,15 +154,15 @@ function App() {
     toggleFileViewed,
     setFilesViewed,
     clearViewedFiles,
-  } = useViewedFiles(
-    resolvedSelection?.baseCommitish,
-    resolvedSelection?.targetCommitish,
-    diffData?.commit,
-    diffData?.files,
-    diffData?.repositoryId,
-    settings.autoViewedPatterns,
-    resolvedSelection?.baseMode,
-  );
+  } = useViewedFiles({
+    baseCommitish: resolvedSelection?.baseCommitish,
+    targetCommitish: resolvedSelection?.targetCommitish,
+    baseMode: resolvedSelection?.baseMode,
+    currentCommitHash: diffData?.commit,
+    repositoryId: diffData?.repositoryId,
+    initialFiles: diffData?.files,
+    autoViewedPatterns: settings.autoViewedPatterns,
+  });
 
   const hasCleanedRef = useRef(false);
   const shouldClear = diffData?.clearComments;
