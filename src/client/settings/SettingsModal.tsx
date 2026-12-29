@@ -1,5 +1,5 @@
 import { Settings } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { type ChangeEvent, type ReactNode, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
 import {
@@ -79,58 +79,11 @@ const SECTIONS = [
   { id: 'system', label: 'System' },
 ] as const;
 
+type Section = (typeof SECTIONS)[number]['id'];
+
 const LABEL_CLASS = 'block text-sm font-medium text-github-text-primary mb-2';
 const SELECT_CLASS =
   'w-full p-2 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary text-sm';
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <label className={LABEL_CLASS}>{label}</label>
-      {children}
-    </div>
-  );
-}
-
-type ChoicesProps<T extends string> = {
-  label: string;
-  choices: Choice<T>[];
-  selected: T;
-  onSelect: (id: T) => void;
-};
-
-function Choices<T extends string>({ label, choices, selected, onSelect }: ChoicesProps<T>) {
-  return (
-    <Field label={label}>
-      <div className="flex gap-2">
-        {choices.map(({ id, label: name, tooltip }) => {
-          const button = (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onSelect(id)}
-              aria-pressed={selected === id}
-              className={`px-3 py-2 text-sm rounded border transition-colors ${
-                selected === id
-                  ? 'bg-github-accent text-white border-github-accent'
-                  : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary'
-              }`}
-            >
-              {name}
-            </button>
-          );
-          return tooltip ? (
-            <Tooltip key={id} content={tooltip}>
-              {button}
-            </Tooltip>
-          ) : (
-            button
-          );
-        })}
-      </div>
-    </Field>
-  );
-}
 
 export function SettingsModal({
   isOpen,
@@ -141,38 +94,34 @@ export function SettingsModal({
   onDiffModeChange,
 }: SettingsModalProps) {
   const [patterns, setPatterns] = useState(formatAutoViewedPatterns(settings.autoViewedPatterns));
-  const [activeSection, setActiveSection] = useState<(typeof SECTIONS)[number]['id']>('appearance');
+  const [activeSection, setActiveSection] = useState<Section>('appearance');
   useHotkeys('escape', onClose, { enabled: isOpen, enableOnFormTags: true });
   usePauseShortcuts(isOpen);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
-  const change = (patch: Partial<AppearanceSettings>) =>
+  function change(patch: Partial<AppearanceSettings>): void {
     onSettingsChange({ ...settings, ...patch });
+  }
 
-  const changeTheme = (theme: AppearanceSettings['theme']) => {
-    const resolved = resolveThemePreference(theme);
-    const syntaxTheme = isSyntaxThemeForResolvedTheme(settings.syntaxTheme, resolved)
-      ? settings.syntaxTheme
-      : getDefaultSyntaxTheme(resolved, settings.palette);
-    change({ theme, syntaxTheme });
-  };
-
-  const changePalette = (palette: Palette) => {
-    const syntaxTheme = getDefaultSyntaxTheme(resolveThemePreference(settings.theme), palette);
-    change({ palette, syntaxTheme });
-  };
-
-  const changePatterns = (text: string) => {
+  function changePatterns(text: string): void {
     setPatterns(text);
     change({ autoViewedPatterns: parseAutoViewedPatterns(text) });
-  };
+  }
 
-  const handleReset = () => {
+  function handleReset(): void {
     const { autoViewedPatterns, ...appearance } = DEFAULT_APPEARANCE_SETTINGS;
-    if (activeSection === 'appearance') change(appearance);
-    else changePatterns(formatAutoViewedPatterns(autoViewedPatterns));
-  };
+    if (activeSection === 'appearance') {
+      change(appearance);
+    } else {
+      changePatterns(formatAutoViewedPatterns(autoViewedPatterns));
+    }
+  }
+
+  const isAppearance = activeSection === 'appearance';
+  const resetLabel = isAppearance ? 'Reset Appearance Defaults' : 'Reset System Defaults';
 
   return (
     <FloatingWindow
@@ -191,96 +140,10 @@ export function SettingsModal({
     >
       <div className="h-full min-h-0 overflow-y-auto bg-github-bg-secondary">
         <div className="flex min-h-[420px]">
-          <nav
-            aria-label="Settings sections"
-            className="w-40 border-r border-github-border px-3 py-2"
-          >
-            <div className="flex flex-col gap-1">
-              {SECTIONS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveSection(id)}
-                  aria-pressed={id === activeSection}
-                  className={`text-left px-3 py-2 text-sm font-medium transition-colors border-l-2 ${
-                    id === activeSection
-                      ? 'text-github-text-primary border-github-accent'
-                      : 'text-github-text-secondary border-transparent hover:text-github-text-primary'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </nav>
+          <SectionList active={activeSection} onSelect={setActiveSection} />
 
           <div className="flex-1 p-6 overflow-y-auto">
-            {activeSection === 'appearance' && (
-              <div className="space-y-6">
-                <Field label="Font Size">
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="range"
-                      min="10"
-                      max="20"
-                      step="1"
-                      value={settings.fontSize}
-                      onChange={(e) => change({ fontSize: Number.parseInt(e.target.value, 10) })}
-                      className="flex-1 accent-github-accent"
-                    />
-                    <span className="text-sm text-github-text-secondary w-8 text-right">
-                      {settings.fontSize}px
-                    </span>
-                  </div>
-                </Field>
-                <Field label="Font Family">
-                  <select
-                    value={settings.fontFamily}
-                    onChange={(e) => change({ fontFamily: e.target.value })}
-                    className={SELECT_CLASS}
-                  >
-                    {FONT_FAMILIES.map((font) => (
-                      <option key={font.value} value={font.value}>
-                        {font.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Choices
-                  label="Theme"
-                  choices={THEMES}
-                  selected={settings.theme}
-                  onSelect={changeTheme}
-                />
-                <Choices
-                  label="Palette"
-                  choices={PALETTES}
-                  selected={settings.palette}
-                  onSelect={changePalette}
-                />
-                <Choices
-                  label="Color Vision"
-                  choices={COLOR_VISION_MODES}
-                  selected={settings.colorVision ?? 'normal'}
-                  onSelect={(colorVision) => change({ colorVision })}
-                />
-                <Field label="Syntax Highlighting Theme">
-                  <select
-                    value={settings.syntaxTheme}
-                    onChange={(e) => change({ syntaxTheme: e.target.value })}
-                    className={SELECT_CLASS}
-                  >
-                    {getThemesForResolvedTheme(resolveThemePreference(settings.theme)).map(
-                      (theme) => (
-                        <option key={theme.id} value={theme.id}>
-                          {theme.label}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </Field>
-              </div>
-            )}
+            {isAppearance && <AppearanceFields settings={settings} onChange={change} />}
 
             {activeSection === 'review' && (
               <Choices
@@ -292,24 +155,7 @@ export function SettingsModal({
             )}
 
             {activeSection === 'system' && (
-              <div>
-                <label htmlFor="auto-viewed-patterns" className={LABEL_CLASS}>
-                  Auto-Mark Viewed Patterns
-                </label>
-                <p className="text-sm text-github-text-secondary mb-2">
-                  Files matching these glob patterns are marked as Viewed automatically. Enter one
-                  pattern per line.
-                </p>
-                <textarea
-                  id="auto-viewed-patterns"
-                  value={patterns}
-                  onChange={(e) => changePatterns(e.target.value)}
-                  rows={6}
-                  spellCheck={false}
-                  placeholder={'*.test.ts\n*.stories.tsx\nsrc/generated/**'}
-                  className="w-full p-3 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary text-sm font-mono"
-                />
-              </div>
+              <PatternsField patterns={patterns} onChange={changePatterns} />
             )}
           </div>
         </div>
@@ -319,7 +165,7 @@ export function SettingsModal({
             onClick={handleReset}
             className="px-3 py-2 text-sm text-github-text-secondary hover:text-github-text-primary"
           >
-            {activeSection === 'appearance' ? 'Reset Appearance Defaults' : 'Reset System Defaults'}
+            {resetLabel}
           </button>
           <button
             onClick={onClose}
@@ -330,5 +176,221 @@ export function SettingsModal({
         </div>
       </div>
     </FloatingWindow>
+  );
+}
+
+type SectionListProps = { active: Section; onSelect: (section: Section) => void };
+
+function SectionList({ active, onSelect }: SectionListProps) {
+  return (
+    <nav aria-label="Settings sections" className="w-40 border-r border-github-border px-3 py-2">
+      <div className="flex flex-col gap-1">
+        {SECTIONS.map(({ id, label }) => {
+          const isActive = id === active;
+          const colors = isActive
+            ? 'text-github-text-primary border-github-accent'
+            : 'text-github-text-secondary border-transparent hover:text-github-text-primary';
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelect(id)}
+              aria-pressed={isActive}
+              className={`text-left px-3 py-2 text-sm font-medium transition-colors border-l-2 ${colors}`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+type AppearanceFieldsProps = {
+  settings: AppearanceSettings;
+  onChange: (patch: Partial<AppearanceSettings>) => void;
+};
+
+function AppearanceFields({ settings, onChange }: AppearanceFieldsProps) {
+  const resolvedTheme = resolveThemePreference(settings.theme);
+  const syntaxThemes = getThemesForResolvedTheme(resolvedTheme);
+
+  function handleFontSize(event: ChangeEvent<HTMLInputElement>): void {
+    onChange({ fontSize: Number.parseInt(event.target.value, 10) });
+  }
+
+  function handleFontFamily(event: ChangeEvent<HTMLSelectElement>): void {
+    onChange({ fontFamily: event.target.value });
+  }
+
+  function handleTheme(theme: AppearanceSettings['theme']): void {
+    onChange({ theme, syntaxTheme: syntaxThemeFor(settings, theme) });
+  }
+
+  function handlePalette(palette: Palette): void {
+    onChange({ palette, syntaxTheme: getDefaultSyntaxTheme(resolvedTheme, palette) });
+  }
+
+  function handleColorVision(colorVision: ColorVisionMode): void {
+    onChange({ colorVision });
+  }
+
+  function handleSyntaxTheme(event: ChangeEvent<HTMLSelectElement>): void {
+    onChange({ syntaxTheme: event.target.value });
+  }
+
+  return (
+    <div className="space-y-6">
+      <Field label="Font Size">
+        <div className="flex items-center gap-3">
+          <input
+            type="range"
+            min="10"
+            max="20"
+            step="1"
+            value={settings.fontSize}
+            onChange={handleFontSize}
+            className="flex-1 accent-github-accent"
+          />
+          <span className="text-sm text-github-text-secondary w-8 text-right">
+            {settings.fontSize}px
+          </span>
+        </div>
+      </Field>
+      <Field label="Font Family">
+        <select value={settings.fontFamily} onChange={handleFontFamily} className={SELECT_CLASS}>
+          {FONT_FAMILIES.map((font) => (
+            <option key={font.value} value={font.value}>
+              {font.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Choices label="Theme" choices={THEMES} selected={settings.theme} onSelect={handleTheme} />
+      <Choices
+        label="Palette"
+        choices={PALETTES}
+        selected={settings.palette}
+        onSelect={handlePalette}
+      />
+      <Choices
+        label="Color Vision"
+        choices={COLOR_VISION_MODES}
+        selected={settings.colorVision || 'normal'}
+        onSelect={handleColorVision}
+      />
+      <Field label="Syntax Highlighting Theme">
+        <select value={settings.syntaxTheme} onChange={handleSyntaxTheme} className={SELECT_CLASS}>
+          {syntaxThemes.map((theme) => (
+            <option key={theme.id} value={theme.id}>
+              {theme.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </div>
+  );
+}
+
+function syntaxThemeFor(settings: AppearanceSettings, theme: AppearanceSettings['theme']): string {
+  const resolvedTheme = resolveThemePreference(theme);
+  if (isSyntaxThemeForResolvedTheme(settings.syntaxTheme, resolvedTheme)) {
+    return settings.syntaxTheme;
+  }
+  return getDefaultSyntaxTheme(resolvedTheme, settings.palette);
+}
+
+type PatternsFieldProps = { patterns: string; onChange: (text: string) => void };
+
+function PatternsField({ patterns, onChange }: PatternsFieldProps) {
+  function handleChange(event: ChangeEvent<HTMLTextAreaElement>): void {
+    onChange(event.target.value);
+  }
+
+  return (
+    <div>
+      <label htmlFor="auto-viewed-patterns" className={LABEL_CLASS}>
+        Auto-Mark Viewed Patterns
+      </label>
+      <p className="text-sm text-github-text-secondary mb-2">
+        Files matching these glob patterns are marked as Viewed automatically. Enter one pattern per
+        line.
+      </p>
+      <textarea
+        id="auto-viewed-patterns"
+        value={patterns}
+        onChange={handleChange}
+        rows={6}
+        spellCheck={false}
+        placeholder={'*.test.ts\n*.stories.tsx\nsrc/generated/**'}
+        className="w-full p-3 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary text-sm font-mono"
+      />
+    </div>
+  );
+}
+
+type ChoicesProps<T extends string> = {
+  label: string;
+  choices: Choice<T>[];
+  selected: T;
+  onSelect: (id: T) => void;
+};
+
+function Choices<T extends string>({ label, choices, selected, onSelect }: ChoicesProps<T>) {
+  return (
+    <Field label={label}>
+      <div className="flex gap-2">
+        {choices.map((choice) => (
+          <ChoiceButton
+            key={choice.id}
+            choice={choice}
+            isSelected={choice.id === selected}
+            onSelect={onSelect}
+          />
+        ))}
+      </div>
+    </Field>
+  );
+}
+
+type ChoiceButtonProps<T extends string> = {
+  choice: Choice<T>;
+  isSelected: boolean;
+  onSelect: (id: T) => void;
+};
+
+function ChoiceButton<T extends string>({ choice, isSelected, onSelect }: ChoiceButtonProps<T>) {
+  const colors = isSelected
+    ? 'bg-github-accent text-white border-github-accent'
+    : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary';
+
+  function handleClick(): void {
+    onSelect(choice.id);
+  }
+
+  const button = (
+    <button
+      type="button"
+      onClick={handleClick}
+      aria-pressed={isSelected}
+      className={`px-3 py-2 text-sm rounded border transition-colors ${colors}`}
+    >
+      {choice.label}
+    </button>
+  );
+
+  if (choice.tooltip === undefined) {
+    return button;
+  }
+  return <Tooltip content={choice.tooltip}>{button}</Tooltip>;
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <label className={LABEL_CLASS}>{label}</label>
+      {children}
+    </div>
   );
 }
