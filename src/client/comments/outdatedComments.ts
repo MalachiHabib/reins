@@ -1,10 +1,10 @@
 import type { CommentPlace } from '@/review/model';
 import type { DiffFile } from '@/types/diff';
 
-export interface FileLineIndex {
+export type FileLineIndex = {
   old: Map<number, string>;
   new: Map<number, string>;
-}
+};
 
 function trimTrailingWhitespace(line: string): string {
   return line.replace(/[ \t]+$/, '');

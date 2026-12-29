@@ -46,11 +46,11 @@ const cacheSettings = (settings: AppearanceSettings) => {
   }
 };
 
-interface UseAppearanceSettingsReturn {
+type UseAppearanceSettingsReturn = {
   settings: AppearanceSettings;
   updateSettings: (newSettings: AppearanceSettings) => void;
   applyRemoteSettings: (appearance: unknown) => void;
-}
+};
 
 export function useAppearanceSettings(): UseAppearanceSettingsReturn {
   const [settings, setSettings] = useState<AppearanceSettings>(() => {

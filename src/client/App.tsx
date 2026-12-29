@@ -3,7 +3,7 @@ import type { CommentThread } from '@/client/types';
 import { Settings, FileText } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 
-import { type DiffSelection, type DiffSide, type LineNumber, type FileChange } from '@/types/diff';
+import type { DiffSelection, DiffSide, LineNumber, FileChange } from '@/types/diff';
 import { createDiffSelection, getDiffSelectionKey } from '@/utils/diffSelection';
 
 import { ChangedLines } from '@/client/rounds/ChangedLines';

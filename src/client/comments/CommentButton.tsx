@@ -1,10 +1,10 @@
 import { MessageSquare } from 'lucide-react';
 import React from 'react';
 
-interface CommentButtonProps {
+type CommentButtonProps = {
   onMouseDown: (e: React.MouseEvent<HTMLButtonElement>) => void;
   title?: string;
-}
+};
 
 export const CommentButton: React.FC<CommentButtonProps> = React.memo(
   ({ onMouseDown, title = 'Add a comment' }) => {

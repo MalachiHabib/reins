@@ -24,11 +24,11 @@ export function detectStdinSource(stdinStat: StdinStat = fstatSync(0)): StdinSou
   return 'tty';
 }
 
-interface ShouldReadStdinOptions {
+type ShouldReadStdinOptions = {
   commitish: string;
   hasPositionalArgs: boolean;
   stdinSource?: StdinSource;
-}
+};
 
 export function shouldReadStdin(options: ShouldReadStdinOptions): boolean {
   if (options.commitish === '-') {

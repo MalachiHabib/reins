@@ -2,10 +2,10 @@ import { promises as fs } from 'fs';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
 
-export interface UserConfig {
+export type UserConfig = {
   version: 1;
   client: Record<string, unknown>;
-}
+};
 
 const CONFIG_VERSION = 1 as const;
 

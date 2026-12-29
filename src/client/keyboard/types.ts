@@ -1,26 +1,26 @@
 import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '@/types/diff';
 
-export interface CursorPosition {
+export type CursorPosition = {
   fileIndex: number;
   chunkIndex: number;
   lineIndex: number;
   side: 'left' | 'right';
-}
+};
 
 export type NavigationFilter = (position: CursorPosition, files: DiffFile[]) => boolean;
 
-export interface NavigationResult {
+export type NavigationResult = {
   position: CursorPosition | null;
   scrollTarget: string | null;
-}
+};
 
-export interface CommentNavigationItem {
+export type CommentNavigationItem = {
   file: string;
   line: LineNumber;
   side?: DiffSide;
-}
+};
 
-export interface UseKeyboardNavigationProps {
+export type UseKeyboardNavigationProps = {
   files: DiffFile[];
   comments: CommentNavigationItem[];
   viewMode?: DiffViewMode;
@@ -34,15 +34,15 @@ export interface UseKeyboardNavigationProps {
   enabled?: boolean;
   isShowingFiles?: boolean;
   bracketsStepFiles?: boolean;
-}
+};
 
-export interface UseKeyboardNavigationReturn {
+export type UseKeyboardNavigationReturn = {
   cursor: CursorPosition | null;
   isHelpOpen: boolean;
   setIsHelpOpen: (open: boolean) => void;
   setCursorPosition: (position: CursorPosition | null) => void;
   rememberFilePosition: (fileIndex: number) => void;
-}
+};
 
 export type ViewMode = DiffViewMode;
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { DiffFile, DiffResponse } from '@/types/diff';
 
-interface UseCollapsedFilesOptions {
+type UseCollapsedFilesOptions = {
   diffData: DiffResponse | null;
   resolvedSelectionKey: string | null;
   viewedFiles: Set<string>;
@@ -11,7 +11,7 @@ interface UseCollapsedFilesOptions {
   setFilesViewed: (files: DiffFile[], viewed: boolean) => Promise<void>;
   isFileScrolledPastContainerTop: (path: string) => boolean;
   scrollFileIntoDiffContainer: (path: string) => void;
-}
+};
 
 export function useCollapsedFiles({
   diffData,

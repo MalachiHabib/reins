@@ -15,12 +15,12 @@ import {
 } from 'lucide-react';
 import { memo, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 
-import { type DiffFile } from '@/types/diff';
+import type { DiffFile } from '@/types/diff';
 import { isSafariBrowser } from '@/client/shared/browser';
 
 import { Checkbox } from '@/client/shared/Checkbox';
 
-interface FileListProps {
+type FileListProps = {
   files: DiffFile[];
   onScrollToFile: (path: string) => void;
   comments: CommentThread[];
@@ -28,15 +28,15 @@ interface FileListProps {
   onToggleReviewed: (path: string) => void;
   onToggleFolderReviewed: (path: string, reviewed: boolean) => void;
   selectedFileIndex: number | null;
-}
+};
 
-interface TreeNode {
+type TreeNode = {
   name: string;
   path: string;
   isDirectory: boolean;
   children?: TreeNode[];
   file?: DiffFile;
-}
+};
 
 const TREE_ROW_PADDING_LEFT_PX = 16;
 const TREE_ICON_SIZE_PX = 16;

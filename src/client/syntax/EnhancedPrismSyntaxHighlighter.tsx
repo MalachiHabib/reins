@@ -1,4 +1,4 @@
-import { type Token } from 'prism-react-renderer';
+import type { Token } from 'prism-react-renderer';
 import React, { useCallback } from 'react';
 
 import { useWordHighlight } from '@/client/syntax/WordHighlightContext';

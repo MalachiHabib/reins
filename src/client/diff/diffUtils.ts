@@ -1,4 +1,4 @@
-import { type DiffFile } from '@/types/diff';
+import type { DiffFile } from '@/types/diff';
 
 export async function generateDiffHash(diffContent: string): Promise<string> {
   try {

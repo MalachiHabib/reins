@@ -12,7 +12,7 @@ import { DeleteButton } from '@/client/shared/DeleteButton';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 import { isReviewer } from '@/utils/reviewProtocol';
 
-interface ThreadMessageItemProps {
+type ThreadMessageItemProps = {
   message: Message;
   showAuthorBadge: boolean;
   isNew?: boolean;
@@ -22,7 +22,7 @@ interface ThreadMessageItemProps {
   onUpdate: (newBody: string) => Promise<void>;
   onDelete?: () => void;
   onClick?: (e: React.MouseEvent) => void;
-}
+};
 
 function ThreadMessageItem({
   message,
@@ -117,7 +117,7 @@ function ThreadMessageItem({
   );
 }
 
-interface CommentThreadCardProps {
+type CommentThreadCardProps = {
   thread: CommentThread;
   showAuthorBadges?: boolean;
   onRemoveThread: (threadId: string) => void;
@@ -127,7 +127,7 @@ interface CommentThreadCardProps {
   onClick?: (e: React.MouseEvent) => void;
   location?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-}
+};
 
 export const ThreadFooterContext = createContext<(thread: CommentThread) => React.ReactNode>(
   () => null,

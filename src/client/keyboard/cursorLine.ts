@@ -1,11 +1,11 @@
 import type { DiffFile } from '@/types/diff';
 import type { CursorPosition } from '@/client/keyboard/types';
 
-export interface CursorLine {
+export type CursorLine = {
   path: string;
   deletedLine?: number;
   newLine?: number;
-}
+};
 
 export function cursorLineAt(
   position: CursorPosition,

@@ -8,7 +8,7 @@ import { getSyntaxTheme } from '@/client/syntax/syntaxThemes';
 
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-export interface PrismSyntaxHighlighterProps {
+export type PrismSyntaxHighlighterProps = {
   code: string;
   language?: string;
   className?: string;
@@ -22,7 +22,7 @@ export interface PrismSyntaxHighlighterProps {
   ) => React.ReactNode;
   onMouseOver?: (e: React.MouseEvent) => void;
   onMouseOut?: (e: React.MouseEvent) => void;
-}
+};
 
 export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter({
   code,

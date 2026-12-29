@@ -15,7 +15,7 @@ import { useState } from 'react';
 import type { DiffFile } from '@/types/diff';
 import { copyTextToClipboard } from '@/client/shared/clipboard';
 
-interface DiffViewerHeaderProps {
+type DiffViewerHeaderProps = {
   file: DiffFile;
   isCollapsed: boolean;
   isFocused?: boolean;
@@ -25,7 +25,7 @@ interface DiffViewerHeaderProps {
   onToggleAllCollapsed: (shouldCollapse: boolean) => void;
   onToggleReviewed: (path: string) => void;
   codeView?: { isWholeFile: boolean; onToggle: () => void };
-}
+};
 
 const getFileIcon = (status: DiffFile['status']) => {
   switch (status) {

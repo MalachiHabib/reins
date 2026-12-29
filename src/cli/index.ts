@@ -33,7 +33,7 @@ import { attachTerminal, closeReview, openReview, reviewUrl } from '@/cli/review
 import { determineDiffMode, isSpecialArg, resolveDiffSelection } from '@/cli/selection';
 import { createStopCommand } from '@/cli/stop';
 
-interface CliOptions {
+type CliOptions = {
   open: boolean;
   comment: string[];
   widget: string[];
@@ -47,7 +47,7 @@ interface CliOptions {
   title?: string;
   description?: string;
   view?: string;
-}
+};
 
 const program = new Command();
 

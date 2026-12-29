@@ -26,10 +26,10 @@ type TooltipChildProps = HTMLAttributes<HTMLElement> & {
   ref?: Ref<HTMLElement>;
 };
 
-interface TooltipProps {
+type TooltipProps = {
   content: ReactNode;
   children: ReactElement<TooltipChildProps>;
-}
+};
 
 const getClosedTransform = (side: string) =>
   side === 'top' ? 'translateY(4px)' : 'translateY(-4px)';

@@ -3,13 +3,13 @@ import type { ComponentProps, MouseEvent } from 'react';
 
 import { FileList } from '@/client/diff/FileList';
 
-interface ReviewSidebarProps extends ComponentProps<typeof FileList> {
+type ReviewSidebarProps = {
   isHidden: boolean;
   width: number;
   isResizing: boolean;
   onResizeStart: (event: MouseEvent) => void;
   onOpenHelp: () => void;
-}
+} & ComponentProps<typeof FileList>;
 
 export function ReviewSidebar({
   isHidden,

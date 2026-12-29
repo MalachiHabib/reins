@@ -1,14 +1,14 @@
 import type { CommentThread } from '@/client/types';
 import React, { useState, useCallback, useMemo } from 'react';
 
-import {
-  type DiffChunk as DiffChunkType,
-  type DiffLine,
-  type DiffSide,
-  type LineNumber,
-  type LineSelection,
+import type {
+  DiffChunk as DiffChunkType,
+  DiffLine,
+  DiffSide,
+  LineNumber,
+  LineSelection,
 } from '@/types/diff';
-import { type CursorPosition } from '@/client/keyboard/index';
+import type { CursorPosition } from '@/client/keyboard/index';
 import {
   threadsOnLine,
   useLineCommenting,
@@ -24,7 +24,7 @@ import { EnhancedPrismSyntaxHighlighter } from '@/client/syntax/EnhancedPrismSyn
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 import { WordLevelDiffHighlighter } from '@/client/diff/WordLevelDiffHighlighter';
 
-interface SideBySideDiffChunkProps {
+type SideBySideDiffChunkProps = {
   chunk: DiffChunkType;
   chunkIndex: number;
   threads: CommentThread[];
@@ -51,13 +51,13 @@ interface SideBySideDiffChunkProps {
   commentTrigger?: CommentTrigger | null;
   onCommentTriggerHandled?: () => void;
   filename?: string;
-}
+};
 
-interface ClickedLineTarget {
+type ClickedLineTarget = {
   selection: LineSelection;
   lineIndex: number;
   navigationSide: 'left' | 'right';
-}
+};
 
 const isExpandedLine = (line: DiffLine | undefined): boolean => {
   return line !== undefined && 'isExpanded' in line && line.isExpanded === true;
