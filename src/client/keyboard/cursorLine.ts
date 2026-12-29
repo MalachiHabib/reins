@@ -21,7 +21,7 @@ export function cursorLineAt(
     lines.slice(position.lineIndex).find((other) => other.newLineNumber !== undefined) ??
     lines
       .slice(0, position.lineIndex)
-      .reverse()
+      .toReversed()
       .find((other) => other.newLineNumber !== undefined);
   return { path: file.path, deletedLine: line.oldLineNumber, newLine: nearest?.newLineNumber };
 }
