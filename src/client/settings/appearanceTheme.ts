@@ -8,10 +8,6 @@ export type ResolvedTheme = 'light' | 'dark';
 
 export type Palette = 'github' | 'zed';
 
-type ThemeStorage = Pick<Storage, 'getItem'>;
-
-type ThemeWindow = Pick<Window, 'matchMedia'>;
-
 const THEME_ATTRIBUTE = 'data-theme';
 
 const DARK_THEME_VALUES = {
@@ -88,105 +84,40 @@ const isPalette = (value: unknown): value is Palette => value === 'github' || va
 const isResolvedTheme = (value: string | null): value is ResolvedTheme =>
   value === 'light' || value === 'dark';
 
-const getThemeStorage = (): ThemeStorage | undefined => {
-  if (typeof window === 'undefined') {
-    return undefined;
-  }
-
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-};
-
-const getThemeWindow = (): ThemeWindow | undefined => {
-  if (typeof window === 'undefined') {
-    return undefined;
-  }
-
-  return window;
-};
-
-type StoredAppearanceSettings = {
+type StoredAppearance = {
   colorVision?: ColorVisionMode;
   palette?: Palette;
   theme?: ThemePreference;
 };
 
-function getStoredAppearanceSettings(
-  storage: ThemeStorage | undefined = getThemeStorage(),
-): StoredAppearanceSettings | null {
-  if (!storage) {
-    return null;
-  }
-
+function readStoredAppearance(): StoredAppearance {
   try {
-    const raw = storage.getItem(APPEARANCE_STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
-      const settings: StoredAppearanceSettings = {};
-      const candidate = parsed as {
-        colorVision?: unknown;
-        palette?: unknown;
-        theme?: unknown;
-      };
-
-      if (isThemePreference(candidate.theme)) {
-        settings.theme = candidate.theme;
-      }
-
-      if (isColorVisionMode(candidate.colorVision)) {
-        settings.colorVision = candidate.colorVision;
-      }
-
-      if (isPalette(candidate.palette)) {
-        settings.palette = candidate.palette;
-      }
-
-      return settings;
-    }
+    const stored = JSON.parse(
+      window.localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? 'null',
+    ) as Partial<Record<keyof StoredAppearance, unknown>> | null;
+    return {
+      theme: isThemePreference(stored?.theme) ? stored.theme : undefined,
+      colorVision: isColorVisionMode(stored?.colorVision) ? stored.colorVision : undefined,
+      palette: isPalette(stored?.palette) ? stored.palette : undefined,
+    };
   } catch {
-    return null;
+    return {};
   }
-
-  return null;
 }
 
-function getSystemTheme(themeWindow: ThemeWindow | undefined = getThemeWindow()): ResolvedTheme {
-  const matchesDark = themeWindow?.matchMedia('(prefers-color-scheme: dark)').matches ?? true;
-  return matchesDark ? 'dark' : 'light';
-}
+const getSystemTheme = (): ResolvedTheme =>
+  window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
 export function resolveThemePreference(
-  preference: ThemePreference | null | undefined,
+  preference: ThemePreference = 'auto',
   systemTheme: ResolvedTheme = getSystemTheme(),
 ): ResolvedTheme {
-  if (preference === 'light' || preference === 'dark') {
-    return preference;
-  }
-
-  return systemTheme;
+  return preference === 'auto' ? systemTheme : preference;
 }
 
-export function getResolvedTheme(
-  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
-  storage: ThemeStorage | undefined = getThemeStorage(),
-  themeWindow: ThemeWindow | undefined = getThemeWindow(),
-): ResolvedTheme {
-  const documentTheme = doc?.documentElement.getAttribute(THEME_ATTRIBUTE) ?? null;
-  if (isResolvedTheme(documentTheme)) {
-    return documentTheme;
-  }
-
-  return resolveThemePreference(
-    getStoredAppearanceSettings(storage)?.theme,
-    getSystemTheme(themeWindow),
-  );
+export function getResolvedTheme(): ResolvedTheme {
+  const applied = document.documentElement.getAttribute(THEME_ATTRIBUTE);
+  return isResolvedTheme(applied) ? applied : resolveThemePreference(readStoredAppearance().theme);
 }
 
 const DEUTERANOPIA_DARK_OVERRIDES: Record<string, string> = {
@@ -218,43 +149,25 @@ export function applyResolvedTheme(
   theme: ResolvedTheme,
   colorVision: ColorVisionMode = 'normal',
   palette: Palette = 'github',
-  doc = document,
 ) {
-  const root = doc.documentElement;
+  const root = document.documentElement;
   root.setAttribute(THEME_ATTRIBUTE, theme);
   root.setAttribute('data-color-vision', colorVision);
   root.setAttribute('data-palette', palette);
 
-  const themeValues = PALETTE_VALUES[palette][theme];
-  Object.entries(themeValues).forEach(([property, value]) => {
-    root.style.setProperty(property, value);
-  });
+  const colors = {
+    ...PALETTE_VALUES[palette][theme],
+    ...(colorVision === 'deuteranopia' && DEUTERANOPIA_OVERRIDES[theme]),
+  };
+  for (const [property, value] of Object.entries(colors)) root.style.setProperty(property, value);
 
-  if (colorVision === 'deuteranopia') {
-    const overrides = DEUTERANOPIA_OVERRIDES[theme];
-    Object.entries(overrides).forEach(([property, value]) => {
-      root.style.setProperty(property, value);
-    });
-  }
-
-  if (doc.body) {
-    doc.body.style.backgroundColor = 'var(--color-github-bg-primary)';
-    doc.body.style.color = 'var(--color-github-text-primary)';
-  }
+  document.body?.style.setProperty('background-color', 'var(--color-github-bg-primary)');
+  document.body?.style.setProperty('color', 'var(--color-github-text-primary)');
 }
 
-export function bootstrapAppearanceTheme(
-  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
-  storage: ThemeStorage | undefined = getThemeStorage(),
-  themeWindow: ThemeWindow | undefined = getThemeWindow(),
-) {
-  if (!doc) {
-    return null;
-  }
-
-  const storedSettings = getStoredAppearanceSettings(storage);
-  const resolvedTheme = resolveThemePreference(storedSettings?.theme, getSystemTheme(themeWindow));
-  const colorVision = storedSettings?.colorVision ?? 'normal';
-  applyResolvedTheme(resolvedTheme, colorVision, storedSettings?.palette, doc);
+export function bootstrapAppearanceTheme(): ResolvedTheme {
+  const { theme, colorVision, palette } = readStoredAppearance();
+  const resolvedTheme = resolveThemePreference(theme);
+  applyResolvedTheme(resolvedTheme, colorVision, palette);
   return resolvedTheme;
 }

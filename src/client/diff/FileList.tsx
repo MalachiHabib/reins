@@ -1,24 +1,24 @@
-import type { CommentThread } from '@/client/types';
 import {
-  ChevronRight,
   ChevronDown,
-  FileDiff,
-  FolderOpen,
-  Folder,
-  FilePlus,
-  FileX,
-  FilePen,
-  Search,
-  MessageSquare,
+  ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  FileDiff,
+  FilePen,
+  FilePlus,
+  FileX,
+  Folder,
+  FolderOpen,
+  MessageSquare,
+  Search,
 } from 'lucide-react';
 import { memo, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 
-import type { DiffFile } from '@/types/diff';
+import { buildFileTree, filterFileTree, foldersIn, type TreeNode } from '@/client/diff/fileTree';
 import { isSafariBrowser } from '@/client/shared/browser';
-
 import { Checkbox } from '@/client/shared/Checkbox';
+import type { CommentThread } from '@/client/types';
+import type { DiffFile } from '@/types/diff';
 
 type FileListProps = {
   files: DiffFile[];
@@ -30,135 +30,25 @@ type FileListProps = {
   selectedFileIndex: number | null;
 };
 
-type TreeNode = {
-  name: string;
-  path: string;
-  isDirectory: boolean;
-  children?: TreeNode[];
-  file?: DiffFile;
+const ROW_PADDING_LEFT_PX = 16;
+const INDENT_STEP_PX = 24;
+const TREE_STYLE = { '--dir-row-height': 'calc(var(--spacing, 0.25rem) * 9)' } as CSSProperties;
+
+const FILE_ICONS = {
+  added: <FilePlus size={16} className="text-diff-addition-text" />,
+  deleted: <FileX size={16} className="text-github-danger" />,
+  renamed: <FilePen size={16} className="text-github-warning" />,
+  modified: <FileDiff size={16} className="text-github-text-secondary" />,
 };
 
-const TREE_ROW_PADDING_LEFT_PX = 16;
-const TREE_ICON_SIZE_PX = 16;
-const TREE_ROW_GAP_PX = 8;
-const TREE_INDENT_STEP_PX = TREE_ICON_SIZE_PX + TREE_ROW_GAP_PX;
+const indent = (depth: number) => `${depth * INDENT_STEP_PX + ROW_PADDING_LEFT_PX}px`;
 
-function getTreeRowPaddingLeft(depth: number): string {
-  return `${depth * TREE_INDENT_STEP_PX + TREE_ROW_PADDING_LEFT_PX}px`;
-}
+const reviewedName = (isReviewed: boolean) =>
+  `text-sm text-github-text-primary flex-1 overflow-hidden text-ellipsis whitespace-nowrap ${
+    isReviewed ? 'line-through text-github-text-muted' : ''
+  }`;
 
-function getAllDirectoryPaths(node: TreeNode): string[] {
-  if (!node.isDirectory || !node.children) return [];
-  const paths: string[] = [];
-  if (node.path) paths.push(node.path);
-  node.children.forEach((child) => {
-    paths.push(...getAllDirectoryPaths(child));
-  });
-  return paths;
-}
-
-function getReviewedDirectoryPaths(node: TreeNode, reviewedFiles: Set<string>): Set<string> {
-  const reviewedDirectoryPaths = new Set<string>();
-
-  const visit = (currentNode: TreeNode): boolean => {
-    if (currentNode.file) {
-      return reviewedFiles.has(currentNode.file.path);
-    }
-
-    if (!currentNode.isDirectory || !currentNode.children || currentNode.children.length === 0) {
-      return false;
-    }
-
-    const childrenReviewed = currentNode.children.map((child) => visit(child));
-    const areAllChildrenReviewed = childrenReviewed.every(Boolean);
-    if (areAllChildrenReviewed && currentNode.path) {
-      reviewedDirectoryPaths.add(currentNode.path);
-    }
-    return areAllChildrenReviewed;
-  };
-
-  visit(node);
-  return reviewedDirectoryPaths;
-}
-
-const collapseDirectories = (node: TreeNode): TreeNode => {
-  if (!node.isDirectory || !node.children) {
-    return node;
-  }
-
-  node.children = node.children.map(collapseDirectories);
-
-  if (node.children.length === 1 && node.children[0]?.isDirectory && node.children[0]?.children) {
-    const child = node.children[0];
-    if (child) {
-      if (!node.name) {
-        return node;
-      }
-      return {
-        ...node,
-        name: `${node.name}/${child.name}`,
-        path: child.path,
-        children: child.children,
-      };
-    }
-  }
-
-  return node;
-};
-
-function buildFileTree(files: DiffFile[]): TreeNode {
-  const root: TreeNode = {
-    name: '',
-    path: '',
-    isDirectory: true,
-    children: [],
-  };
-
-  files.forEach((file) => {
-    const parts = file.path.split('/');
-    let current = root;
-
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
-      if (!part) continue;
-
-      const isLast = i === parts.length - 1;
-      const pathSoFar = parts.slice(0, i + 1).join('/');
-
-      current.children ??= [];
-
-      let child = current.children.find((c) => c.name === part && c.isDirectory === !isLast);
-
-      if (!child) {
-        child = {
-          name: part,
-          path: pathSoFar,
-          isDirectory: !isLast,
-          children: isLast ? undefined : [],
-          file: isLast ? file : undefined,
-        };
-        current.children.push(child);
-      }
-
-      current = child;
-    }
-  });
-
-  return collapseDirectories(root);
-}
-
-const getFileIcon = (status: DiffFile['status']) => {
-  switch (status) {
-    case 'added':
-      return <FilePlus size={16} className="text-diff-addition-text" />;
-    case 'deleted':
-      return <FileX size={16} className="text-github-danger" />;
-    case 'renamed':
-      return <FilePen size={16} className="text-github-warning" />;
-    case 'modified':
-      return <FileDiff size={16} className="text-github-text-secondary" />;
-  }
-};
+const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0);
 
 export const FileList = memo(function FileList({
   files,
@@ -170,272 +60,132 @@ export const FileList = memo(function FileList({
   selectedFileIndex,
 }: FileListProps) {
   const fileTree = useMemo(() => buildFileTree(files), [files]);
-  const shouldUseStickyDirectoryHeaders = useMemo(
-    () => !isSafariBrowser(typeof navigator === 'undefined' ? '' : navigator.userAgent),
-    [],
-  );
+  const folders = useMemo(() => foldersIn(fileTree), [fileTree]);
+  const [hasStickyFolders] = useState(() => !isSafariBrowser(navigator.userAgent));
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const dirContainerRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const stickyContainerStyle = {
-    '--dir-row-height': 'calc(var(--spacing, 0.25rem) * 9)',
-  } as CSSProperties;
-
-  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(
-    () => new Set(getAllDirectoryPaths(fileTree)),
-  );
+  const [expandedDirs, setExpandedDirs] = useState(() => new Set(folders));
   const [filterText, setFilterText] = useState('');
+  const visibleTree = useMemo(() => filterFileTree(fileTree, filterText), [fileTree, filterText]);
 
-  const commentCountMap = useMemo(() => {
-    const counts = new Map<string, number>();
-    comments.forEach((comment) => {
-      counts.set(comment.file, (counts.get(comment.file) ?? 0) + 1);
-    });
-    return counts;
-  }, [comments]);
-
-  const fileIndexMap = useMemo(() => {
-    const indices = new Map<string, number>();
-    files.forEach((file, index) => {
-      indices.set(file.path, index);
-    });
-    return indices;
-  }, [files]);
-  const diffTotals = useMemo(
-    () =>
-      files.reduce(
-        (totals, file) => ({
-          additions: totals.additions + file.additions,
-          deletions: totals.deletions + file.deletions,
-        }),
-        { additions: 0, deletions: 0 },
-      ),
-    [files],
-  );
-  const reviewedDirectoryPaths = useMemo(
-    () => getReviewedDirectoryPaths(fileTree, reviewedFiles),
-    [fileTree, reviewedFiles],
-  );
-
-  const filteredFileTree = useMemo(() => {
-    const normalizedFilter = filterText.trim().toLowerCase();
-
-    const filterTreeNode = (node: TreeNode): TreeNode | null => {
-      if (!normalizedFilter) return node;
-
-      if (node.isDirectory && node.children) {
-        const filteredChildren = node.children
-          .map((child) => filterTreeNode(child))
-          .filter((child) => child !== null);
-
-        if (filteredChildren.length > 0) {
-          return { ...node, children: filteredChildren };
-        }
-        return null;
-      }
-      if (node.file) {
-        if (node.file.path.toLowerCase().includes(normalizedFilter)) {
-          return node;
-        }
-        return null;
-      }
-
-      return null;
-    };
-
-    return (
-      filterTreeNode(fileTree) ?? {
-        ...fileTree,
-        children: [],
-      }
-    );
-  }, [fileTree, filterText]);
+  const additions = sum(files.map((file) => file.additions));
+  const deletions = sum(files.map((file) => file.deletions));
+  const isAllExpanded = expandedDirs.size === folders.length && folders.length > 0;
 
   const toggleDirectory = (path: string) => {
     setExpandedDirs((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(path)) {
-        newSet.delete(path);
-      } else {
-        newSet.add(path);
-      }
-      return newSet;
+      const next = new Set(prev);
+      if (!next.delete(path)) next.add(path);
+      return next;
     });
   };
 
-  const allPaths = useMemo(() => getAllDirectoryPaths(fileTree), [fileTree]);
-  const isAllExpanded = expandedDirs.size === allPaths.length && allPaths.length > 0;
-
-  const toggleAllDirectories = () => {
-    if (isAllExpanded) {
-      setExpandedDirs(new Set());
-    } else {
-      setExpandedDirs(new Set(allPaths));
-    }
-  };
-
-  const handleDirectoryClick = (event: MouseEvent<HTMLDivElement>, path: string) => {
-    if (!shouldUseStickyDirectoryHeaders) {
-      toggleDirectory(path);
-      return;
-    }
-
+  const scrollBackToFolder = (row: HTMLElement): boolean => {
     const container = scrollContainerRef.current;
-    const row = event.currentTarget;
+    if (!hasStickyFolders || !container) return false;
 
-    if (!container) {
-      toggleDirectory(path);
-      return;
-    }
-
-    const containerRect = container.getBoundingClientRect();
     const rowRect = row.getBoundingClientRect();
-    const topOffset = Number.parseFloat(getComputedStyle(row).top || '0');
-    const relativeTop = rowRect.top - containerRect.top;
-    const isSticky = relativeTop <= topOffset + 1;
+    const stuckAt = Number.parseFloat(getComputedStyle(row).top || '0');
+    if (rowRect.top - container.getBoundingClientRect().top > stuckAt + 1) return false;
 
-    if (isSticky) {
-      const wrapper = dirContainerRefs.current.get(path);
-      const firstChild = wrapper?.querySelector<HTMLElement>(
-        '[data-tree-row="true"]:not([data-dir-header="true"])',
-      );
-      const rowHeight = row.getBoundingClientRect().height || 0;
-      const target = firstChild ?? row;
-      const depthValue = Number.parseInt(target.dataset.depth || row.dataset.depth || '0', 10);
-      const stackedOffset = rowHeight * depthValue;
-      const targetScrollTop = Math.max(0, target.offsetTop - stackedOffset);
-
-      if (Math.abs(container.scrollTop - targetScrollTop) <= 1) {
-        toggleDirectory(path);
-        return;
-      }
-
-      container.scrollTo({ top: targetScrollTop });
-      return;
-    }
-
-    toggleDirectory(path);
+    const firstRow = row.parentElement?.querySelector<HTMLElement>(
+      '[data-tree-row="true"]:not([data-dir-header="true"])',
+    );
+    const target = firstRow ?? row;
+    const depth = Number.parseInt(target.dataset.depth ?? '0', 10);
+    const top = Math.max(0, target.offsetTop - rowRect.height * depth);
+    if (Math.abs(container.scrollTop - top) <= 1) return false;
+    container.scrollTo({ top });
+    return true;
   };
 
-  const renderTreeNode = (node: TreeNode, depth = 0): React.ReactNode => {
-    if (node.isDirectory && node.children) {
-      const isExpanded = expandedDirs.has(node.path);
-      const isReviewed = reviewedDirectoryPaths.has(node.path);
+  const handleDirectoryClick = (event: MouseEvent<HTMLElement>, path: string) => {
+    if (!scrollBackToFolder(event.currentTarget)) toggleDirectory(path);
+  };
 
-      return (
-        <div
-          key={node.path}
-          data-dir-container={node.path || undefined}
-          ref={(el) => {
-            if (!node.path) return;
-            if (el) {
-              dirContainerRefs.current.set(node.path, el);
-            } else {
-              dirContainerRefs.current.delete(node.path);
-            }
-          }}
-        >
-          {node.name && (
-            <div
-              className={`${shouldUseStickyDirectoryHeaders ? 'sticky ' : ''}group flex h-9 items-center gap-2 bg-github-bg-secondary px-4 hover:bg-github-bg-tertiary cursor-pointer ${
-                isReviewed ? 'opacity-70' : ''
-              }`}
-              data-dir-header="true"
-              data-tree-row="true"
-              data-depth={depth}
-              style={{
-                paddingLeft: getTreeRowPaddingLeft(depth),
-                top: shouldUseStickyDirectoryHeaders
-                  ? `calc(${depth} * var(--dir-row-height))`
-                  : undefined,
-                zIndex: shouldUseStickyDirectoryHeaders ? 1000 - depth : undefined,
-              }}
-              onClick={(event) => handleDirectoryClick(event, node.path)}
-            >
-              {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-              <span className="flex items-center group-hover:hidden">
-                {isExpanded ? (
-                  <FolderOpen size={16} className="text-github-text-secondary" />
-                ) : (
-                  <Folder size={16} className="text-github-text-secondary" />
-                )}
-              </span>
-              <span className="hidden items-center pl-[2px] group-hover:flex">
-                <Checkbox
-                  checked={isReviewed}
-                  onChange={() => {
-                    onToggleFolderReviewed(node.path, !isReviewed);
-                  }}
-                  title={
-                    isReviewed ? 'Mark all files as not reviewed' : 'Mark all files as reviewed'
-                  }
-                  className="z-10"
-                />
-              </span>
-              <span
-                className={`text-sm text-github-text-primary font-medium flex-1 overflow-hidden text-ellipsis whitespace-nowrap ${
-                  isReviewed ? 'line-through text-github-text-muted' : ''
-                }`}
-                title={node.name}
-              >
-                {node.name}
-              </span>
-            </div>
-          )}
-          {(isExpanded || !node.name) &&
-            node.children.map((child) => renderTreeNode(child, node.name ? depth + 1 : depth))}
-        </div>
-      );
-    }
-    if (node.file) {
-      const file = node.file;
-      const commentCount = commentCountMap.get(file.path) ?? 0;
-      const isReviewed = reviewedFiles.has(file.path);
-      const fileIndex = fileIndexMap.get(file.path) ?? -1;
-      const isSelected = selectedFileIndex !== null && selectedFileIndex === fileIndex;
+  const renderFolder = ({ name, path, children }: TreeNode, depth: number) => {
+    const isExpanded = expandedDirs.has(path);
+    const isReviewed = files.every(
+      (file) => !file.path.startsWith(`${path}/`) || reviewedFiles.has(file.path),
+    );
+    const FolderIcon = isExpanded ? FolderOpen : Folder;
+    const stickyStyle = hasStickyFolders && {
+      top: `calc(${depth} * var(--dir-row-height))`,
+      zIndex: 1000 - depth,
+    };
 
-      return (
+    return (
+      <div key={path} data-dir-container={path}>
         <div
-          key={`file:${file.path}`}
-          className={`flex items-center gap-2 px-4 py-2 hover:bg-github-bg-tertiary cursor-pointer transition-colors ${
+          className={`${hasStickyFolders ? 'sticky ' : ''}group flex h-9 items-center gap-2 bg-github-bg-secondary px-4 hover:bg-github-bg-tertiary cursor-pointer ${
             isReviewed ? 'opacity-70' : ''
-          } ${isSelected ? 'bg-github-bg-tertiary' : ''}`}
-          data-file-row="true"
+          }`}
+          data-dir-header="true"
           data-tree-row="true"
           data-depth={depth}
-          style={{ paddingLeft: getTreeRowPaddingLeft(depth) }}
-          onClick={() => {
-            onScrollToFile(file.path);
-          }}
+          style={{ paddingLeft: indent(depth), ...stickyStyle }}
+          onClick={(event) => handleDirectoryClick(event, path)}
         >
-          <Checkbox
-            checked={isReviewed}
-            onChange={() => {
-              onToggleReviewed(file.path);
-            }}
-            title={isReviewed ? 'Mark as not reviewed' : 'Mark as reviewed'}
-            className="z-10"
-          />
-          {getFileIcon(node.file.status)}
-          <span
-            className={`text-sm text-github-text-primary flex-1 overflow-hidden text-ellipsis whitespace-nowrap ${
-              isReviewed ? 'line-through text-github-text-muted' : ''
-            }`}
-            title={node.file.path}
-          >
-            {node.name}
+          {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          <span className="flex items-center group-hover:hidden">
+            <FolderIcon size={16} className="text-github-text-secondary" />
           </span>
-          {commentCount > 0 && (
-            <span className="text-github-warning text-sm font-medium ml-auto flex items-center gap-1">
-              <MessageSquare size={14} />
-              {commentCount}
-            </span>
-          )}
+          <span className="hidden items-center pl-[2px] group-hover:flex">
+            <Checkbox
+              checked={isReviewed}
+              onChange={() => onToggleFolderReviewed(path, !isReviewed)}
+              title={isReviewed ? 'Mark all files as not reviewed' : 'Mark all files as reviewed'}
+              className="z-10"
+            />
+          </span>
+          <span className={`${reviewedName(isReviewed)} font-medium`} title={name}>
+            {name}
+          </span>
         </div>
-      );
-    }
-
-    return null;
+        {isExpanded && children.map((child) => renderTreeNode(child, depth + 1))}
+      </div>
+    );
   };
+
+  const renderFile = (file: DiffFile, name: string, depth: number) => {
+    const commentCount = comments.filter((comment) => comment.file === file.path).length;
+    const isReviewed = reviewedFiles.has(file.path);
+    const isSelected = selectedFileIndex !== null && files[selectedFileIndex]?.path === file.path;
+
+    return (
+      <div
+        key={`file:${file.path}`}
+        className={`flex items-center gap-2 px-4 py-2 hover:bg-github-bg-tertiary cursor-pointer transition-colors ${
+          isReviewed ? 'opacity-70' : ''
+        } ${isSelected ? 'bg-github-bg-tertiary' : ''}`}
+        data-file-row="true"
+        data-tree-row="true"
+        data-depth={depth}
+        style={{ paddingLeft: indent(depth) }}
+        onClick={() => onScrollToFile(file.path)}
+      >
+        <Checkbox
+          checked={isReviewed}
+          onChange={() => onToggleReviewed(file.path)}
+          title={isReviewed ? 'Mark as not reviewed' : 'Mark as reviewed'}
+          className="z-10"
+        />
+        {FILE_ICONS[file.status]}
+        <span className={reviewedName(isReviewed)} title={file.path}>
+          {name}
+        </span>
+        {commentCount > 0 && (
+          <span className="text-github-warning text-sm font-medium ml-auto flex items-center gap-1">
+            <MessageSquare size={14} />
+            {commentCount}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  function renderTreeNode(node: TreeNode, depth: number) {
+    return node.file ? renderFile(node.file, node.name, depth) : renderFolder(node, depth);
+  }
 
   return (
     <div className="h-full flex flex-col">
@@ -448,13 +198,13 @@ export const FileList = memo(function FileList({
             <span
               className="inline-flex gap-1 text-right text-xs font-medium whitespace-nowrap"
               title="Total additions and deletions"
-              aria-label={`${diffTotals.additions} additions and ${diffTotals.deletions} deletions`}
+              aria-label={`${additions} additions and ${deletions} deletions`}
             >
-              <span className="text-diff-addition-text">+{diffTotals.additions}</span>
-              <span className="text-github-danger">-{diffTotals.deletions}</span>
+              <span className="text-diff-addition-text">+{additions}</span>
+              <span className="text-github-danger">-{deletions}</span>
             </span>
             <button
-              onClick={toggleAllDirectories}
+              onClick={() => setExpandedDirs(new Set(isAllExpanded ? [] : folders))}
               className="p-1 hover:bg-github-bg-primary rounded transition-colors"
               title={isAllExpanded ? 'Collapse all' : 'Expand all'}
             >
@@ -483,10 +233,10 @@ export const FileList = memo(function FileList({
 
       <div
         className="flex-1 overflow-y-auto relative z-0"
-        style={stickyContainerStyle}
+        style={TREE_STYLE}
         ref={scrollContainerRef}
       >
-        {filteredFileTree.children?.map((child) => renderTreeNode(child))}
+        {visibleTree.map((node) => renderTreeNode(node, 0))}
       </div>
     </div>
   );
