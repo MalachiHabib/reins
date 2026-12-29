@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CodeViewTabs } from './CodeViewTabs';
+import { CodeViewTabs } from '@/client/diff/CodeViewTabs';
 
 describe('CodeViewTabs', () => {
   it('stays on Diff for a piped review, and says why File is off', () => {

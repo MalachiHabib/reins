@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ReviewOverview, type WidgetComments } from './ReviewOverview';
+import { ReviewOverview, type WidgetComments } from '@/client/widgets/ReviewOverview';
 
-vi.mock('./MermaidWidget', () => ({ MermaidWidget: () => <div>rendered diagram</div> }));
+vi.mock('@/client/widgets/MermaidWidget', () => ({
+  MermaidWidget: () => <div>rendered diagram</div>,
+}));
 
 const diagramImage = vi.hoisted(() => {
   const capture = { image: {}, background: '#fff' };
@@ -15,8 +17,8 @@ const diagramImage = vi.hoisted(() => {
     framed,
   };
 });
-vi.mock('./diagramImage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./diagramImage')>()),
+vi.mock('@/client/widgets/diagramImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/widgets/diagramImage')>()),
   ...diagramImage,
 }));
 

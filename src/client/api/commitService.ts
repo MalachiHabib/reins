@@ -1,5 +1,5 @@
-import type { CommitState } from '../../review/commitRequest';
-import { api } from './api';
+import type { CommitState } from '@/review/commitRequest';
+import { api } from '@/client/api/api';
 
 export type CommitStep = 'request' | 'approve' | 'push';
 

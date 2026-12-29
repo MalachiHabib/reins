@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { Tooltip } from './Tooltip';
+import { Tooltip } from '@/client/shared/Tooltip';
 
 describe('Tooltip', () => {
   it('shows content while the trigger is hovered', async () => {

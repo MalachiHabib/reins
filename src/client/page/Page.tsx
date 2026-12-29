@@ -3,15 +3,15 @@ import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { type MouseEvent, useCallback, useEffect, useState } from 'react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 
-import type { ReviewSummary } from '../../types/reviews';
-import App from '../App';
-import { Logo } from './Logo';
-import { ReviewAddressContext } from './ReviewAddressContext';
-import { createQueryClient } from '../api/queryClient';
-import { PageStateProvider, usePolledPageState } from './usePageState';
-import { useSharedAppearance } from '../settings/useSharedAppearance';
+import type { ReviewSummary } from '@/types/reviews';
+import App from '@/client/App';
+import { Logo } from '@/client/page/Logo';
+import { ReviewAddressContext } from '@/client/page/ReviewAddressContext';
+import { createQueryClient } from '@/client/api/queryClient';
+import { PageStateProvider, usePolledPageState } from '@/client/page/usePageState';
+import { useSharedAppearance } from '@/client/settings/useSharedAppearance';
 
-import { ReviewCard } from './ReviewCard';
+import { ReviewCard } from '@/client/page/ReviewCard';
 
 const COLLAPSED_KEY = 'reins-hub-collapsed';
 

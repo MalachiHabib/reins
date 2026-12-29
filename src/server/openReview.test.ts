@@ -4,11 +4,11 @@ import { join } from 'path';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { serveReview } from './testReview';
+import { serveReview } from '@/server/testReview';
 
 const parserInstances = vi.hoisted(() => [] as any[]);
 
-vi.mock('../review/reviewStore', () => {
+vi.mock('@/review/reviewStore', () => {
   const reviews = new Map<string, unknown>();
   return {
     ReviewStore: class {
@@ -35,7 +35,7 @@ vi.mock('../review/reviewStore', () => {
   };
 });
 
-vi.mock('../git/git-diff', () => {
+vi.mock('@/git/git-diff', () => {
   class GitDiffParserMock {
     constructor() {
       parserInstances.push(this);

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { CodeView } from '../../types/diff';
-import { isCodeView } from '../../utils/codeView';
-import { saveClientSettings, useFirstClientSettings } from '../settings/userSettings';
+import type { CodeView } from '@/types/diff';
+import { isCodeView } from '@/utils/codeView';
+import { saveClientSettings, useFirstClientSettings } from '@/client/settings/userSettings';
 
 const CODE_VIEW_STORAGE_KEY = 'reins.codeView';
 

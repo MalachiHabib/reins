@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-import { getFileExtension } from '../../utils/fileUtils';
+import { getFileExtension } from '@/utils/fileUtils';
 
-import { isImageFile } from './imageUtils';
+import { isImageFile } from '@/client/shared/imageUtils';
 
 describe('imageUtils', () => {
   describe('isImageFile', () => {

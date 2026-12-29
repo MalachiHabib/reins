@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 
-import type { DiffFile } from '../../types/diff';
+import type { DiffFile } from '@/types/diff';
 
-import { DiffViewerHeader } from './DiffViewerHeader';
+import { DiffViewerHeader } from '@/client/diff/DiffViewerHeader';
 
 const file: DiffFile = {
   path: 'src/app.ts',

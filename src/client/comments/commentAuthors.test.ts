@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 
-import { getUniqueCommentAuthors, hasMultipleCommentAuthors } from './commentAuthors';
+import {
+  getUniqueCommentAuthors,
+  hasMultipleCommentAuthors,
+} from '@/client/comments/commentAuthors';
 
 describe('commentAuthors', () => {
   it('returns false when only one author type exists', () => {

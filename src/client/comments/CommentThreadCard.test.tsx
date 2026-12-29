@@ -1,10 +1,10 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { render } from '../api/testing';
-import { CommentThreadCard } from './CommentThreadCard';
+import { render } from '@/client/api/testing';
+import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
 
 const mockThread: CommentThread = {
   id: 'thread-1',

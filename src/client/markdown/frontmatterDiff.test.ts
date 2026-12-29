@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { computeFrontmatterDiff } from './frontmatterDiff';
+import { computeFrontmatterDiff } from '@/client/markdown/frontmatterDiff';
 
 describe('computeFrontmatterDiff', () => {
   it('treats key order changes as unchanged (canonical stringify)', () => {

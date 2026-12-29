@@ -1,29 +1,29 @@
-import type { Round } from '../../review/model';
+import type { Round } from '@/review/model';
 import {
   diagramsAfter,
   diagramsAt,
   splitRounds,
   type AlsoChangedFile,
   type ThreadHistory,
-} from './rounds';
-import { WHOLE_REVIEW } from '../../review/comments';
-import type { CommentThread } from '../types';
+} from '@/client/rounds/rounds';
+import { WHOLE_REVIEW } from '@/review/comments';
+import type { CommentThread } from '@/client/types';
 import { Check, MessageSquare, Shapes, Sparkles } from 'lucide-react';
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { useAreShortcutsOn } from '../keyboard/shortcutScope';
-import { LookContext } from '../looks/LookContext';
-import { useAskMarks } from './useAskMarks';
-import { askPlace, asksOf, followUpOn, nextOpen } from './askReview';
-import { diagramChanges } from '../widgets/diagramEvents';
+import { useAreShortcutsOn } from '@/client/keyboard/shortcutScope';
+import { LookContext } from '@/client/looks/LookContext';
+import { useAskMarks } from '@/client/rounds/useAskMarks';
+import { askPlace, asksOf, followUpOn, nextOpen } from '@/client/rounds/askReview';
+import { diagramChanges } from '@/client/widgets/diagramEvents';
 
-import { AskPane } from './AskPane';
-import { AskPeek } from './AskPeek';
-import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
-import { AlsoPane, DiagramsPane, DonePane, type OpenAsk } from './RoundPanes';
-import { PURPLE } from './RoundParts';
-import { KeyHints, RailAsk, RailItem } from './RoundRail';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { AskPane } from '@/client/rounds/AskPane';
+import { AskPeek } from '@/client/rounds/AskPeek';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
+import { AlsoPane, DiagramsPane, DonePane, type OpenAsk } from '@/client/rounds/RoundPanes';
+import { PURPLE } from '@/client/rounds/RoundParts';
+import { KeyHints, RailAsk, RailItem } from '@/client/rounds/RoundRail';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 type Item = string;
 

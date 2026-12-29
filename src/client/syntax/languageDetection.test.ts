@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { isWholeFileHighlightExtension } from './languageDetection';
+import { isWholeFileHighlightExtension } from '@/client/syntax/languageDetection';
 
 describe('languageDetection', () => {
   describe('isWholeFileHighlightExtension', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCommitRequest } from './commitRequest';
+import { formatCommitRequest } from '@/review/commitRequest';
 
 describe('formatCommitRequest', () => {
   it('asks the agent to propose, with the reviewer notes', () => {

@@ -1,4 +1,4 @@
-import { isReviewer } from '../../utils/reviewProtocol';
+import { isReviewer } from '@/utils/reviewProtocol';
 
 export type ThreadOption = { letter: string; label: string };
 

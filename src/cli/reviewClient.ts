@@ -2,10 +2,10 @@ import { get } from 'node:http';
 
 import { Option } from 'commander';
 
-import type { OpenedReview, ReviewOptions } from '../types/reviews';
-import { CLI_HEADER } from '../utils/reviewProtocol';
+import type { OpenedReview, ReviewOptions } from '@/types/reviews';
+import { CLI_HEADER } from '@/utils/reviewProtocol';
 
-import { ensureHub, hubUrl } from './hub';
+import { ensureHub, hubUrl } from '@/cli/hub';
 
 export const reviewOption = () =>
   new Option('--review <id>', 'the review, as printed at launch').makeOptionMandatory();

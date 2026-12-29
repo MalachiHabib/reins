@@ -1,20 +1,20 @@
-import type { RoundContent, ThreadHistory } from './rounds';
-import type { Message } from '../../review/model';
+import type { RoundContent, ThreadHistory } from '@/client/rounds/rounds';
+import type { Message } from '@/review/model';
 import { Check, Maximize2, Reply, ScanSearch, Undo2 } from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
 
-import { useAskChunks } from './useAskChunks';
-import { lensViewsFor, viewsNamed, type Ask, type FollowUp } from './askReview';
-import { isAgentStarted } from '../comments/threadTurn';
+import { useAskChunks } from '@/client/rounds/useAskChunks';
+import { lensViewsFor, viewsNamed, type Ask, type FollowUp } from '@/client/rounds/askReview';
+import { isAgentStarted } from '@/client/comments/threadTurn';
 
-import { AskCode } from './AskCode';
-import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
-import { CommentForm } from '../comments/CommentForm';
-import { DeleteButton } from '../shared/DeleteButton';
-import { Kbd, PURPLE, viewIdsOf } from './RoundParts';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { AskCode } from '@/client/rounds/AskCode';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { DeleteButton } from '@/client/shared/DeleteButton';
+import { Kbd, PURPLE, viewIdsOf } from '@/client/rounds/RoundParts';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
+const InlineDiagram = lazy(() => import('@/client/widgets/InlineDiagram'));
 
 export function AskPane({
   ask,

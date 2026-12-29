@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeSubject, findSourceLine } from './likec4SourceLine';
+import { describeSubject, findSourceLine } from '@/client/widgets/likec4SourceLine';
 
 const source = `model {
   orders = context 'orders module' {

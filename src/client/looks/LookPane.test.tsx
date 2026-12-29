@@ -2,12 +2,12 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { render } from '../api/testing';
-import type { Look } from '../../review/model';
+import { render } from '@/client/api/testing';
+import type { Look } from '@/review/model';
 
-import { WordHighlightProvider } from '../syntax/WordHighlightContext';
+import { WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
 
-import { LookPane } from './LookPane';
+import { LookPane } from '@/client/looks/LookPane';
 
 type Props = ComponentProps<typeof LookPane>;
 

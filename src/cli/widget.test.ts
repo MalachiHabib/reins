@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { loadWidgetFiles } from '../review/widgetFiles';
+import { loadWidgetFiles } from '@/review/widgetFiles';
 
-import { checkWidgetFiles } from './widget';
+import { checkWidgetFiles } from '@/cli/widget';
 
 const dir = mkdtempSync(join(tmpdir(), 'reins-widget-'));
 const file = (name: string, content: string) => {

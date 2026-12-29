@@ -1,7 +1,7 @@
-import type { DiffSide } from '../../types/diff';
-import { REVIEWER_AUTHOR } from '../../utils/reviewProtocol';
-import { api } from './api';
-import type { SavedReview } from './reviewService';
+import type { DiffSide } from '@/types/diff';
+import { REVIEWER_AUTHOR } from '@/utils/reviewProtocol';
+import { api } from '@/client/api/api';
+import type { SavedReview } from '@/client/api/reviewService';
 
 export type NewComment = {
   filePath: string;

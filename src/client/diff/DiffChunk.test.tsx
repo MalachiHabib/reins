@@ -1,16 +1,16 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { render } from '../api/testing';
-import type { DiffChunk as DiffChunkData } from '../../types/diff';
-import { DEFAULT_DIFF_VIEW_MODE } from './diffMode';
-import { WordHighlightProvider } from '../syntax/WordHighlightContext';
-import { buildWholeFileChunk } from './fileView';
+import { render } from '@/client/api/testing';
+import type { DiffChunk as DiffChunkData } from '@/types/diff';
+import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
+import { WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
+import { buildWholeFileChunk } from '@/client/diff/fileView';
 
-import { DiffChunk } from './DiffChunk';
-import { SideBySideDiffChunk } from './SideBySideDiffChunk';
+import { DiffChunk } from '@/client/diff/DiffChunk';
+import { SideBySideDiffChunk } from '@/client/diff/SideBySideDiffChunk';
 
 const testChunk: DiffChunkData = {
   header: '@@ -10,3 +10,3 @@',

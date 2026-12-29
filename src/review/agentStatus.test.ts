@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getAgentState } from './agentStatus';
+import { getAgentState } from '@/review/agentStatus';
 
 describe('getAgentState', () => {
   it('is working while a send is being worked on, even if no agent is polling', () => {

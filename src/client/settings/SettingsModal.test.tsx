@@ -3,7 +3,7 @@ import React from 'react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SettingsModal } from './SettingsModal';
+import { SettingsModal } from '@/client/settings/SettingsModal';
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <HotkeysProvider initiallyActiveScopes={['navigation']}>{children}</HotkeysProvider>

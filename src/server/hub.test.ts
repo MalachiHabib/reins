@@ -7,13 +7,13 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { callReview } from '../cli/reviewClient';
-import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '../types/reviews';
-import type { DiffResponse } from '../types/diff';
-import { DiffMode } from '../types/watch';
-import { createDiffSelection } from '../utils/diffSelection';
+import { callReview } from '@/cli/reviewClient';
+import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '@/types/reviews';
+import type { DiffResponse } from '@/types/diff';
+import { DiffMode } from '@/types/watch';
+import { createDiffSelection } from '@/utils/diffSelection';
 
-import { startHub } from './hub';
+import { startHub } from '@/server/hub';
 
 describe('one server for every review', () => {
   let dir: string;

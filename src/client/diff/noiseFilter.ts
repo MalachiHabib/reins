@@ -1,4 +1,4 @@
-import type { DiffChunk, DiffResponse } from '../../types/diff';
+import type { DiffChunk, DiffResponse } from '@/types/diff';
 
 export type NoiseSettings = { hideImports: boolean; hidden: string[] };
 

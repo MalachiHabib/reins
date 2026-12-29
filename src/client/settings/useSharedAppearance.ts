@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-import { useAppearanceSettings } from './useAppearanceSettings';
-import { usePageState } from '../page/usePageState';
+import { useAppearanceSettings } from '@/client/settings/useAppearanceSettings';
+import { usePageState } from '@/client/page/usePageState';
 
 export function useSharedAppearance() {
   const { applyRemoteSettings, ...appearance } = useAppearanceSettings();

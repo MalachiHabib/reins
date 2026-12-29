@@ -1,11 +1,11 @@
-import type { DiffFile } from '../../types/diff';
-import { isImageFile } from '../shared/imageUtils';
-import { isMarkdownFile } from '../markdown/markdownUtils';
+import type { DiffFile } from '@/types/diff';
+import { isImageFile } from '@/client/shared/imageUtils';
+import { isMarkdownFile } from '@/client/markdown/markdownUtils';
 
-import { ImageDiffViewer } from './ImageDiffViewer';
-import { MarkdownDiffViewer } from './MarkdownDiffViewer';
-import { TextDiffViewer } from './TextDiffViewer';
-import type { DiffViewerRegistration } from './types';
+import { ImageDiffViewer } from '@/client/viewers/ImageDiffViewer';
+import { MarkdownDiffViewer } from '@/client/viewers/MarkdownDiffViewer';
+import { TextDiffViewer } from '@/client/viewers/TextDiffViewer';
+import type { DiffViewerRegistration } from '@/client/viewers/types';
 
 const viewers: DiffViewerRegistration[] = [
   {

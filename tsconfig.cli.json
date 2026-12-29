@@ -13,6 +13,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "resolveJsonModule": true,
+    "paths": { "@/*": ["./src/*"], "@package.json": ["./package.json"] },
     "noEmit": false,
     "declaration": true,
     "outDir": "./dist",

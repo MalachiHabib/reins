@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { EXAMPLE_COMMENTS, parseComments } from './commentInput';
-import { addComments, editMessage, isNamed, placeOf, removeComment } from './comments';
-import type { Comment } from './model';
+import { EXAMPLE_COMMENTS, parseComments } from '@/review/commentInput';
+import { addComments, editMessage, isNamed, placeOf, removeComment } from '@/review/comments';
+import type { Comment } from '@/review/model';
 
 const place = { filePath: 'a.ts', position: { side: 'new', line: 4 } };
 const thread = (more: object = {}) => ({ type: 'thread', ...place, body: 'Why?', ...more });

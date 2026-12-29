@@ -1,16 +1,16 @@
-import type { Message } from '../../review/model';
-import type { CommentThread } from '../types';
+import type { Message } from '@/review/model';
+import type { CommentThread } from '@/client/types';
 import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, X } from 'lucide-react';
 import React, { createContext, useContext, useState } from 'react';
 
-import { firstLine, isAck, optionAnswer, type OptionAnswer } from './threadState';
-import { threadLocation } from './threadTurn';
+import { firstLine, isAck, optionAnswer, type OptionAnswer } from '@/client/comments/threadState';
+import { threadLocation } from '@/client/comments/threadTurn';
 
-import { CommentBodyRenderer } from './CommentBodyRenderer';
-import { CommentForm } from './CommentForm';
-import { DeleteButton } from '../shared/DeleteButton';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { isReviewer } from '../../utils/reviewProtocol';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { DeleteButton } from '@/client/shared/DeleteButton';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
+import { isReviewer } from '@/utils/reviewProtocol';
 
 interface ThreadMessageItemProps {
   message: Message;

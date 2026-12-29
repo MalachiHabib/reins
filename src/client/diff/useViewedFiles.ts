@@ -5,11 +5,11 @@ import {
   type ViewedFileRecord,
   type DiffFile,
   type ViewedHashIndexEntry,
-} from '../../types/diff';
-import { getDiffSelectionKey } from '../../utils/diffSelection';
-import { storageService, VIEWED_HASH_VERSION } from './StorageService';
-import { matchesAutoViewedPatterns } from './autoViewedPatterns';
-import { generateDiffHash, getDiffContentForHashing } from './diffUtils';
+} from '@/types/diff';
+import { getDiffSelectionKey } from '@/utils/diffSelection';
+import { storageService, VIEWED_HASH_VERSION } from '@/client/diff/StorageService';
+import { matchesAutoViewedPatterns } from '@/client/diff/autoViewedPatterns';
+import { generateDiffHash, getDiffContentForHashing } from '@/client/diff/diffUtils';
 
 interface UseViewedFilesReturn {
   viewedFiles: Set<string>;

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { GitDiffParser } from './git-diff';
+import { GitDiffParser } from '@/git/git-diff';
 
 describe('GitDiffParser on a real repository', () => {
   let repo: string;

@@ -6,9 +6,9 @@ import {
   type ViewedFileRecord,
   type ViewedHashIndex,
   type ViewedHashIndexEntry,
-} from '../../types/diff';
+} from '@/types/diff';
 
-import { useViewedFiles } from './useViewedFiles';
+import { useViewedFiles } from '@/client/diff/useViewedFiles';
 
 const mockGetViewedFiles = vi.fn((): ViewedFileRecord[] => []);
 const mockSaveViewedFiles = vi.fn();
@@ -30,7 +30,7 @@ const mockRemoveViewedHashes = vi.fn(
 );
 const mockClearViewedHashIndex = vi.fn((_repositoryId?: string) => {});
 
-vi.mock('./StorageService', () => ({
+vi.mock('@/client/diff/StorageService', () => ({
   VIEWED_HASH_VERSION: 1,
   storageService: {
     getViewedFiles: () => mockGetViewedFiles(),
@@ -46,7 +46,7 @@ vi.mock('./StorageService', () => ({
   },
 }));
 
-vi.mock('./diffUtils', () => ({
+vi.mock('@/client/diff/diffUtils', () => ({
   generateDiffHash: vi.fn(async (content: string) => `hash-${content.slice(0, 10)}`),
   getDiffContentForHashing: vi.fn((file: DiffFile) => `${file.path}-${file.status}`),
 }));

@@ -2,9 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 
-import type { DiffFile } from '../../types/diff';
+import type { DiffFile } from '@/types/diff';
 
-import { FileList } from './FileList';
+import { FileList } from '@/client/diff/FileList';
 
 const createFile = (
   path: string,

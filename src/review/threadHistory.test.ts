@@ -6,7 +6,7 @@ import {
   hunksNear,
   parseHunks,
   removesRange,
-} from './threadHistory';
+} from '@/review/threadHistory';
 
 const PATCH = [
   'diff --git a/a.ts b/a.ts',

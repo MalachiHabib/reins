@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isSafariBrowser } from './browser';
+import { isSafariBrowser } from '@/client/shared/browser';
 
 describe('isSafariBrowser', () => {
   it('returns true for Safari on macOS', () => {

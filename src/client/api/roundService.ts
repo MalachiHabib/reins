@@ -1,6 +1,6 @@
-import type { DiffFile, FileChange } from '../../types/diff';
-import type { AlsoChangedFile, ThreadHistory } from '../rounds/rounds';
-import { api } from './api';
+import type { DiffFile, FileChange } from '@/types/diff';
+import type { AlsoChangedFile, ThreadHistory } from '@/client/rounds/rounds';
+import { api } from '@/client/api/api';
 
 export const roundService = {
   histories: (review: string) =>

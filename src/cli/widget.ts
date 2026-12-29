@@ -2,8 +2,8 @@ import { resolve } from 'node:path';
 
 import { Command } from 'commander';
 
-import { loadWidgetFiles } from '../review/widgetFiles';
-import type { ReviewWidget } from '../types/diff';
+import { loadWidgetFiles } from '@/review/widgetFiles';
+import type { ReviewWidget } from '@/types/diff';
 
 import {
   callReview,
@@ -12,7 +12,7 @@ import {
   type JsonOption,
   printResult,
   reviewOption,
-} from './reviewClient';
+} from '@/cli/reviewClient';
 
 type MermaidParser = (source: string) => Promise<unknown>;
 

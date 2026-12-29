@@ -6,7 +6,7 @@ import {
   splitFileLines,
   wholeFileFromText,
   wholeFileUnavailableReason,
-} from './fileView';
+} from '@/client/diff/fileView';
 
 describe('splitFileLines', () => {
   it('drops the empty line after a final newline', () => {

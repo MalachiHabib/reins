@@ -1,15 +1,15 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import { FileText } from 'lucide-react';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { ReviewWidget } from '../../types/diff';
-import { CommentForm } from '../comments/CommentForm';
-import { CommentThreadCard } from '../comments/CommentThreadCard';
-import { usePauseShortcuts } from '../keyboard/shortcutScope';
-import { centered, FloatingWindow } from '../shared/FloatingWindow';
+import type { ReviewWidget } from '@/types/diff';
+import { CommentForm } from '@/client/comments/CommentForm';
+import { CommentThreadCard } from '@/client/comments/CommentThreadCard';
+import { usePauseShortcuts } from '@/client/keyboard/shortcutScope';
+import { centered, FloatingWindow } from '@/client/shared/FloatingWindow';
 
-import type { WidgetComments } from './ReviewOverview';
+import type { WidgetComments } from '@/client/widgets/ReviewOverview';
 
 const BLOCK_SELECTOR = 'h1, h2, h3, p, li, tr, figure, pre';
 const SNAPSHOT_LENGTH = 300;

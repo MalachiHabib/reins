@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { isPlanWidget, numberPlanBlocks, PlanModal } from './PlanModal';
-import type { WidgetComments } from './ReviewOverview';
+import { isPlanWidget, numberPlanBlocks, PlanModal } from '@/client/widgets/PlanModal';
+import type { WidgetComments } from '@/client/widgets/ReviewOverview';
 
 const plans = [
   { type: 'html', title: 'Order changes', source: '<p>first page</p>' },

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-import { StorageService } from './StorageService';
+import { StorageService } from '@/client/diff/StorageService';
 
 class LocalStorageMock implements Storage {
   private store: Record<string, string> = {};

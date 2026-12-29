@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 import { spawn } from 'child_process';
 
-import { getCompileCloseExitCode } from './dev-lifecycle.js';
-import { createCliStdoutProxy } from './dev-stdout.js';
+import { getCompileCloseExitCode } from '@dev/dev-lifecycle';
+import { createCliStdoutProxy } from '@dev/dev-stdout';
 
 const rawArgs = process.argv.slice(2);
 const cliArgs = [...rawArgs, '--no-open', '--keep-alive'];

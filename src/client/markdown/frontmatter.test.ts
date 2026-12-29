@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { extractFrontmatter, getFrontmatterLines } from './frontmatter';
+import { extractFrontmatter, getFrontmatterLines } from '@/client/markdown/frontmatter';
 
 describe('extractFrontmatter', () => {
   it('returns null data when there is no frontmatter', () => {

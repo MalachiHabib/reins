@@ -1,10 +1,10 @@
 import { Filter, SendHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { NoiseFilter } from './useNoiseFilter';
-import { useClickOutside } from '../shared/useClickOutside';
+import type { NoiseFilter } from '@/client/diff/useNoiseFilter';
+import { useClickOutside } from '@/client/shared/useClickOutside';
 
-import { Checkbox } from '../shared/Checkbox';
+import { Checkbox } from '@/client/shared/Checkbox';
 
 export function NoiseFilterButton({
   noise,

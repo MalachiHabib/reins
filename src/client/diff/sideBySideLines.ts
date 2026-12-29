@@ -1,10 +1,10 @@
-import type { DiffChunk, DiffLine } from '../../types/diff';
+import type { DiffChunk, DiffLine } from '@/types/diff';
 
 import {
   computeWordLevelDiff,
   shouldComputeWordDiff,
   type WordLevelDiffResult,
-} from './wordLevelDiff';
+} from '@/client/diff/wordLevelDiff';
 
 export interface SideBySideLine {
   oldLine?: DiffLine;

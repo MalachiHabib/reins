@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { detectStdinSource, parseCommentJson, shouldReadStdin } from './utils';
+import { detectStdinSource, parseCommentJson, shouldReadStdin } from '@/cli/utils';
 
 describe('CLI Utils', () => {
   describe('stdin detection', () => {

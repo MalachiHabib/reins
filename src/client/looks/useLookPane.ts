@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
 
-import type { DiffFile } from '../../types/diff';
-import type { LookSpot } from '../../review/model';
-import { getAgentState, type ReviewSubmissions } from '../../review/agentStatus';
-import { isOpenLook } from '../../review/looks';
-import type { LookPaneProps } from './LookPane';
-import type { useReview } from '../useReview';
+import type { DiffFile } from '@/types/diff';
+import type { LookSpot } from '@/review/model';
+import { getAgentState, type ReviewSubmissions } from '@/review/agentStatus';
+import { isOpenLook } from '@/review/looks';
+import type { LookPaneProps } from '@/client/looks/LookPane';
+import type { useReview } from '@/client/useReview';
 
 interface UseLookPaneOptions {
   review: ReturnType<typeof useReview>;

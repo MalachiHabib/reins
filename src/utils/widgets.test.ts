@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseWidgetFile, parseWidgetOptions } from './widgets';
+import { parseWidgetFile, parseWidgetOptions } from '@/utils/widgets';
 
 describe('parseWidgetOptions', () => {
   it('accepts single objects and arrays across repeated flags', () => {

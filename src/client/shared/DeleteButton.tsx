@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { useClickOutside } from './useClickOutside';
+import { useClickOutside } from '@/client/shared/useClickOutside';
 
 export function DeleteButton({
   label,

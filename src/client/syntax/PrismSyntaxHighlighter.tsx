@@ -1,12 +1,12 @@
 import { Highlight, type Token, type RenderProps } from 'prism-react-renderer';
 import React, { useCallback } from 'react';
 
-import { useHighlightedCode } from './useHighlightedCode';
-import { getPrismLanguageFromFilename } from './languageDetection';
-import Prism from './prism';
-import { getSyntaxTheme } from './syntaxThemes';
+import { useHighlightedCode } from '@/client/syntax/useHighlightedCode';
+import { getPrismLanguageFromFilename } from '@/client/syntax/languageDetection';
+import Prism from '@/client/syntax/prism';
+import { getSyntaxTheme } from '@/client/syntax/syntaxThemes';
 
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 export interface PrismSyntaxHighlighterProps {
   code: string;

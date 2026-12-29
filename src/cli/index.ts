@@ -1,16 +1,16 @@
 import { Command } from 'commander';
 import { simpleGit, type SimpleGit } from 'simple-git';
 
-import pkg from '../../package.json' with { type: 'json' };
+import pkg from '@package.json' with { type: 'json' };
 import { resolve } from 'node:path';
 
 import open from 'open';
 
-import type { CodeView, ReviewWidget } from '../types/diff';
-import type { ReviewOptions } from '../types/reviews';
-import { parseCodeView } from '../utils/codeView';
-import { validateDiffArguments } from '../utils/commitish';
-import { parseWidgetOptions } from '../utils/widgets';
+import type { CodeView, ReviewWidget } from '@/types/diff';
+import type { ReviewOptions } from '@/types/reviews';
+import { parseCodeView } from '@/utils/codeView';
+import { validateDiffArguments } from '@/utils/commitish';
+import { parseWidgetOptions } from '@/utils/widgets';
 
 import {
   shouldReadStdin,
@@ -20,18 +20,18 @@ import {
   parseCommentJson,
   getGitRoot,
   readStdin,
-} from './utils';
-import { createCommentCommand } from './comment';
-import { createCommitCommand } from './commit';
-import { createLookCommand } from './look';
-import { loadWidgetFiles } from '../review/widgetFiles';
-import { createWidgetCommand } from './widget';
-import { createCleanCommand } from './clean';
-import { createHubCommand } from './hub';
-import { createNoiseCommand } from './noise';
-import { attachTerminal, closeReview, openReview, reviewUrl } from './reviewClient';
-import { determineDiffMode, isSpecialArg, resolveDiffSelection } from './selection';
-import { createStopCommand } from './stop';
+} from '@/cli/utils';
+import { createCommentCommand } from '@/cli/comment';
+import { createCommitCommand } from '@/cli/commit';
+import { createLookCommand } from '@/cli/look';
+import { loadWidgetFiles } from '@/review/widgetFiles';
+import { createWidgetCommand } from '@/cli/widget';
+import { createCleanCommand } from '@/cli/clean';
+import { createHubCommand } from '@/cli/hub';
+import { createNoiseCommand } from '@/cli/noise';
+import { attachTerminal, closeReview, openReview, reviewUrl } from '@/cli/reviewClient';
+import { determineDiffMode, isSpecialArg, resolveDiffSelection } from '@/cli/selection';
+import { createStopCommand } from '@/cli/stop';
 
 interface CliOptions {
   open: boolean;

@@ -1,6 +1,6 @@
 import { FileDiff, FileText } from 'lucide-react';
 
-import { PIPED_DIFF_REASON } from './fileView';
+import { PIPED_DIFF_REASON } from '@/client/diff/fileView';
 
 export function CodeViewTabs({
   view: chosen,

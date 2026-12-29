@@ -1,19 +1,25 @@
-import type { RoundContent, ThreadHistory } from './rounds';
-import type { Message } from '../../review/model';
+import type { RoundContent, ThreadHistory } from '@/client/rounds/rounds';
+import type { Message } from '@/review/model';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { DiffChunk, FileChange } from '../../types/diff';
-import { changeAt, focusChunks, sourcesOf, type Addressed, type ChangeSource } from './askReview';
-import { isAgentStarted } from '../comments/threadTurn';
+import type { DiffChunk, FileChange } from '@/types/diff';
+import {
+  changeAt,
+  focusChunks,
+  sourcesOf,
+  type Addressed,
+  type ChangeSource,
+} from '@/client/rounds/askReview';
+import { isAgentStarted } from '@/client/comments/threadTurn';
 
-import { useReviewAddress } from '../page/ReviewAddressContext';
-import { AskCode } from './AskCode';
-import { roundDiffQuery } from './useRounds';
-import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
-import { FloatingWindow } from '../shared/FloatingWindow';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { useReviewAddress } from '@/client/page/ReviewAddressContext';
+import { AskCode } from '@/client/rounds/AskCode';
+import { roundDiffQuery } from '@/client/rounds/useRounds';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
+import { FloatingWindow } from '@/client/shared/FloatingWindow';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 const MAX_MARKED_LINES = 3000;
 

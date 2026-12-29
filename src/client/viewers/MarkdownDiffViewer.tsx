@@ -2,18 +2,18 @@ import React, { useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
-import type { DiffFile } from '../../types/diff';
-import type { MergedChunk } from '../diff/useExpandedLines';
-import { FrontmatterTable } from '../markdown/FrontmatterTable';
+import type { DiffFile } from '@/types/diff';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
+import { FrontmatterTable } from '@/client/markdown/FrontmatterTable';
 import {
   MarkdownCodeBlock,
   readCodeBlock,
   sharedMarkdownElements,
-} from '../markdown/markdownElements';
-import { MermaidDiagram } from '../widgets/MermaidDiagram';
-import { useMarkdownSources } from '../markdown/useMarkdownSources';
-import { extractFrontmatter, getFrontmatterLines } from '../markdown/frontmatter';
-import { computeFrontmatterDiff } from '../markdown/frontmatterDiff';
+} from '@/client/markdown/markdownElements';
+import { MermaidDiagram } from '@/client/widgets/MermaidDiagram';
+import { useMarkdownSources } from '@/client/markdown/useMarkdownSources';
+import { extractFrontmatter, getFrontmatterLines } from '@/client/markdown/frontmatter';
+import { computeFrontmatterDiff } from '@/client/markdown/frontmatterDiff';
 import {
   buildPreviewBlocks,
   buildRenderBlocks,
@@ -21,12 +21,12 @@ import {
   stripFrontmatterBlocks,
   type PreviewBlock,
   type PreviewBlockType,
-} from '../markdown/markdownPreviewBlocks';
-import { isSafeUrl } from '../markdown/markdownUtils';
+} from '@/client/markdown/markdownPreviewBlocks';
+import { isSafeUrl } from '@/client/markdown/markdownUtils';
 
-import { PreviewModeTabs, type PreviewMode } from './PreviewModeTabs';
-import { TextDiffViewer } from './TextDiffViewer';
-import type { DiffViewerBodyProps } from './types';
+import { PreviewModeTabs, type PreviewMode } from '@/client/viewers/PreviewModeTabs';
+import { TextDiffViewer } from '@/client/viewers/TextDiffViewer';
+import type { DiffViewerBodyProps } from '@/client/viewers/types';
 
 const headingStyles = [
   'text-[26px] font-semibold',

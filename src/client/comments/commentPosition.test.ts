@@ -1,9 +1,9 @@
-import type { CommentThread } from '../types';
+import type { CommentThread } from '@/client/types';
 import { describe, expect, it } from 'vitest';
 
-import type { DiffFile } from '../../types/diff';
+import type { DiffFile } from '@/types/diff';
 
-import { findCommentPosition } from './commentPosition';
+import { findCommentPosition } from '@/client/comments/commentPosition';
 
 const mockFiles: DiffFile[] = [
   {

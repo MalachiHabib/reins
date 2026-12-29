@@ -2,14 +2,14 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import mermaid from 'mermaid';
 
-import type { DiffFile } from '../../types/diff';
-import { WordHighlightProvider } from '../syntax/WordHighlightContext';
-import { buildWholeFileChunk, splitFileLines } from '../diff/fileView';
-import type { MergedChunk } from '../diff/useExpandedLines';
+import type { DiffFile } from '@/types/diff';
+import { WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
+import { buildWholeFileChunk, splitFileLines } from '@/client/diff/fileView';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
 
-import { render } from '../api/testing';
-import { MarkdownDiffViewer } from './MarkdownDiffViewer';
-import type { DiffViewerBodyProps } from './types';
+import { render } from '@/client/api/testing';
+import { MarkdownDiffViewer } from '@/client/viewers/MarkdownDiffViewer';
+import type { DiffViewerBodyProps } from '@/client/viewers/types';
 
 vi.mock('mermaid', () => ({
   default: {

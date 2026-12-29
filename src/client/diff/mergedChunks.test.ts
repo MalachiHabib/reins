@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DiffFile } from '../../types/diff';
-import type { MergedChunk } from './useExpandedLines';
+import type { DiffFile } from '@/types/diff';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
 
-import { buildMergedChunksState, expansionFor, getMergedChunksForVersion } from './mergedChunks';
+import {
+  buildMergedChunksState,
+  expansionFor,
+  getMergedChunksForVersion,
+} from '@/client/diff/mergedChunks';
 
 function createMergedChunk(content: string): MergedChunk {
   return {

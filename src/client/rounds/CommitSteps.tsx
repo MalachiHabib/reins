@@ -1,7 +1,7 @@
 import { ArrowUp, GitCommitHorizontal } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import type { CommitState } from '../../review/commitRequest';
+import type { CommitState } from '@/review/commitRequest';
 
 type Props = {
   state: CommitState;

@@ -1,4 +1,4 @@
-import type { DiffFile } from '../../types/diff';
+import type { DiffFile } from '@/types/diff';
 
 const DIAGRAM_MARKS = ['added', 'changed', 'removed', 'assumed'] as const;
 export type DiagramMark = (typeof DIAGRAM_MARKS)[number];

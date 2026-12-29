@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { optionAnswer, parseOptions } from './threadState';
+import { optionAnswer, parseOptions } from '@/client/comments/threadState';
 
 const agent = (body: string) => ({ author: 'Agent', body });
 const user = (body: string) => ({ author: 'User', body });

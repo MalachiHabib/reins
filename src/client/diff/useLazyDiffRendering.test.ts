@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 
-import { getFileElementId } from '../shared/domUtils';
+import { getFileElementId } from '@/client/shared/domUtils';
 
-import { renderHook } from '../api/testing';
-import { useLazyDiffRendering } from './useLazyDiffRendering';
+import { renderHook } from '@/client/api/testing';
+import { useLazyDiffRendering } from '@/client/diff/useLazyDiffRendering';
 
 function renderLazyDiffRendering(container: HTMLElement | null) {
   return renderHook(() =>

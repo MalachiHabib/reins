@@ -11,6 +11,7 @@
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
+    "paths": { "@/*": ["./src/*"], "@dev/*": ["./dev/*"], "@package.json": ["./package.json"] },
     "isolatedModules": true,
     "exactOptionalPropertyTypes": false,
     "noPropertyAccessFromIndexSignature": false,

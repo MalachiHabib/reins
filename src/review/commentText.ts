@@ -1,7 +1,7 @@
-import { hasSuggestionBlock, parseSuggestionBlocks } from '../utils/suggestionUtils';
+import { hasSuggestionBlock, parseSuggestionBlocks } from '@/utils/suggestionUtils';
 
-import { placeOf } from './comments';
-import type { Comment } from './model';
+import { placeOf } from '@/review/comments';
+import type { Comment } from '@/review/model';
 
 export const isPlanPath = (path: string): boolean => path.startsWith('plan:');
 

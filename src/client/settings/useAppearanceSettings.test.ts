@@ -1,11 +1,11 @@
 import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderHook } from '../api/testing';
-import { resetClientSettingsForTests } from './userSettings';
-import { APPEARANCE_STORAGE_KEY } from './appearanceTheme';
+import { renderHook } from '@/client/api/testing';
+import { resetClientSettingsForTests } from '@/client/settings/userSettings';
+import { APPEARANCE_STORAGE_KEY } from '@/client/settings/appearanceTheme';
 
-import { useAppearanceSettings } from './useAppearanceSettings';
+import { useAppearanceSettings } from '@/client/settings/useAppearanceSettings';
 
 const setMatchMedia = (initialMatches: boolean) => {
   let matches = initialMatches;

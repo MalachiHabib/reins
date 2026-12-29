@@ -1,18 +1,18 @@
 import { ArrowLeft, Hammer, Send, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { LookPlace } from '../../git/lookAround';
-import type { Look, LookSpot } from '../../review/model';
-import type { AgentState } from '../../review/agentStatus';
-import { isWaiting } from '../../review/looks';
-import { LookContext, type OpenLook } from './LookContext';
-import type { LookView } from '../api/lookService';
-import { useLookView } from './useLookView';
+import type { LookPlace } from '@/git/lookAround';
+import type { Look, LookSpot } from '@/review/model';
+import type { AgentState } from '@/review/agentStatus';
+import { isWaiting } from '@/review/looks';
+import { LookContext, type OpenLook } from '@/client/looks/LookContext';
+import type { LookView } from '@/client/api/lookService';
+import { useLookView } from '@/client/looks/useLookView';
 
-import { AskCode } from '../rounds/AskCode';
-import { codeChunk } from '../comments/CodeSnippet';
-import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
-import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { AskCode } from '@/client/rounds/AskCode';
+import { codeChunk } from '@/client/comments/CodeSnippet';
+import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
+import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 export type LookPaneProps = {
   spot: LookSpot;
