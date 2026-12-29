@@ -17,9 +17,6 @@ type UseLazyDiffRenderingOptions = {
   setDiffData: (update: (previous: DiffResponse | null) => DiffResponse | null) => void;
 };
 
-const revisionKeyOf = (diff: DiffResponse) =>
-  `${diff.requestedBaseCommitish ?? ''}:${diff.requestedTargetCommitish ?? ''}:${diff.requestedBaseMode ?? 'direct'}`;
-
 export function useLazyDiffRendering({
   diffData,
   diffScrollContainerRef,
@@ -34,19 +31,25 @@ export function useLazyDiffRendering({
   const fileNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const scrollRequestRef = useRef(0);
 
-  const revisionKey = diffData && revisionKeyOf(diffData);
+  const revisionKey = diffData === null ? null : revisionKeyOf(diffData);
   const renderedRevisionKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (renderedRevisionKeyRef.current === revisionKey) return;
+    if (renderedRevisionKeyRef.current === revisionKey) {
+      return;
+    }
     renderedRevisionKeyRef.current = revisionKey;
-    const first = diffData?.files.slice(0, INITIAL_RENDERED_FILE_COUNT) ?? [];
-    setRenderedFilePaths(new Set(first.map((file) => file.path)));
+    const firstPaths = pathsIn(diffData).slice(0, INITIAL_RENDERED_FILE_COUNT);
+    setRenderedFilePaths(new Set(firstPaths));
   }, [diffData, revisionKey]);
 
   const renderFiles = useCallback((paths: string[]) => {
-    setRenderedFilePaths((prev) =>
-      paths.every((path) => prev.has(path)) ? prev : new Set([...prev, ...paths]),
-    );
+    setRenderedFilePaths((prev) => {
+      const isAlreadyRendered = paths.every((path) => prev.has(path));
+      if (isAlreadyRendered) {
+        return prev;
+      }
+      return new Set([...prev, ...paths]);
+    });
   }, []);
 
   const ensureFileRendered = useCallback(
@@ -56,7 +59,7 @@ export function useLazyDiffRendering({
 
   const ensureFilesRenderedUpTo = useCallback(
     (filePath: string) => {
-      const paths = diffData?.files.map((file) => file.path) ?? [];
+      const paths = pathsIn(diffData);
       renderFiles(paths.slice(0, paths.indexOf(filePath) + 1));
     },
     [diffData, renderFiles],
@@ -64,30 +67,41 @@ export function useLazyDiffRendering({
 
   const registerLazyFileContainer = useCallback((filePath: string, node: HTMLDivElement | null) => {
     const previousNode = fileNodesRef.current.get(filePath);
-    if (previousNode) observerRef.current?.unobserve(previousNode);
+    if (previousNode) {
+      observerRef.current?.unobserve(previousNode);
+    }
     if (!node) {
       fileNodesRef.current.delete(filePath);
       return;
     }
     fileNodesRef.current.set(filePath, node);
-    if (!renderedFilePathsRef.current.has(filePath)) observerRef.current?.observe(node);
+    if (!renderedFilePathsRef.current.has(filePath)) {
+      observerRef.current?.observe(node);
+    }
   }, []);
 
   useEffect(() => {
-    if (!diffData) return undefined;
+    if (!diffData) {
+      return undefined;
+    }
 
-    const observer = new IntersectionObserver(
-      (entries) =>
-        renderFiles(
-          entries.flatMap(({ isIntersecting, target }) =>
-            isIntersecting ? ((target as HTMLElement).dataset.filePath ?? []) : [],
-          ),
-        ),
-      { root: diffScrollContainerRef.current, rootMargin: LAZY_RENDER_ROOT_MARGIN },
-    );
+    function handleIntersect(entries: IntersectionObserverEntry[]): void {
+      const paths = entries
+        .filter((entry) => entry.isIntersecting)
+        .map((entry) => (entry.target as HTMLElement).dataset.filePath)
+        .filter((path) => path !== undefined);
+      renderFiles(paths);
+    }
+
+    const observer = new IntersectionObserver(handleIntersect, {
+      root: diffScrollContainerRef.current,
+      rootMargin: LAZY_RENDER_ROOT_MARGIN,
+    });
     observerRef.current = observer;
     fileNodesRef.current.forEach((node, filePath) => {
-      if (!renderedFilePathsRef.current.has(filePath)) observer.observe(node);
+      if (!renderedFilePathsRef.current.has(filePath)) {
+        observer.observe(node);
+      }
     });
 
     return () => {
@@ -97,16 +111,22 @@ export function useLazyDiffRendering({
   }, [diffData, diffScrollContainerRef, renderFiles]);
 
   const distanceFromTop = useCallback(
-    (filePath: string) => {
-      const container = diffScrollContainerRef.current?.getBoundingClientRect();
-      const file = document.getElementById(getFileElementId(filePath))?.getBoundingClientRect();
-      return container && file && file.top - container.top;
+    (filePath: string): number | null => {
+      const container = diffScrollContainerRef.current;
+      const file = document.getElementById(getFileElementId(filePath));
+      if (container === null || file === null) {
+        return null;
+      }
+      return file.getBoundingClientRect().top - container.getBoundingClientRect().top;
     },
     [diffScrollContainerRef],
   );
 
   const isFileScrolledPastContainerTop = useCallback(
-    (filePath: string) => (distanceFromTop(filePath) ?? 0) < -1,
+    (filePath: string) => {
+      const distance = distanceFromTop(filePath);
+      return distance !== null && distance < -1;
+    },
     [distanceFromTop],
   );
 
@@ -114,63 +134,89 @@ export function useLazyDiffRendering({
     (filePath: string) => {
       ensureFilesRenderedUpTo(filePath);
 
-      const paths = diffData?.files.map((file) => file.path) ?? [];
+      const paths = pathsIn(diffData);
       const above = paths.slice(0, Math.max(0, paths.indexOf(filePath)));
       const sectionIds = [...above, filePath].map(getFileElementId);
-      const areSectionsReady = () =>
-        sectionIds.every((id) => document.getElementById(id)?.dataset.rendered === 'true');
+      scrollRequestRef.current += 1;
+      const request = scrollRequestRef.current;
 
-      const request = ++scrollRequestRef.current;
-      const isCurrent = () => scrollRequestRef.current === request;
-      const scrollToFile = () => {
+      function isCurrent(): boolean {
+        return scrollRequestRef.current === request;
+      }
+
+      function scrollToFile(): boolean {
         const container = diffScrollContainerRef.current;
         const distance = distanceFromTop(filePath);
-        if (!container || distance === undefined) return false;
+        if (container === null || distance === null) {
+          return false;
+        }
         container.scrollTo({ top: Math.max(0, container.scrollTop + distance) });
         return true;
-      };
+      }
 
-      const attemptScroll = (retries: number) => {
+      function correctScroll(): void {
+        if (isCurrent()) {
+          scrollToFile();
+        }
+      }
+
+      function attemptScroll(retries: number): void {
         requestAnimationFrame(() => {
-          if (!isCurrent()) return;
-          if (areSectionsReady() && scrollToFile()) {
-            window.setTimeout(() => {
-              if (isCurrent()) scrollToFile();
-            }, SIDEBAR_SCROLL_CORRECTION_DELAY_MS);
-          } else if (retries > 0) {
+          if (!isCurrent()) {
+            return;
+          }
+
+          const hasScrolled = areSectionsReady(sectionIds) && scrollToFile();
+          if (hasScrolled) {
+            window.setTimeout(correctScroll, SIDEBAR_SCROLL_CORRECTION_DELAY_MS);
+            return;
+          }
+          if (retries > 0) {
             attemptScroll(retries - 1);
           }
         });
-      };
+      }
       attemptScroll(SIDEBAR_SCROLL_MAX_ATTEMPTS);
     },
     [diffData, diffScrollContainerRef, distanceFromTop, ensureFilesRenderedUpTo],
   );
 
   useEffect(() => {
-    if (!diffData || diffData.targetCommitish === 'stdin') return;
-    const ref = diffData.targetCommitish || 'HEAD';
-    const markGenerated = (path: string) =>
-      setDiffData((prev) => {
-        if (!prev || revisionKeyOf(prev) !== revisionKeyOf(diffData)) return prev;
-        const files = prev.files.map((file) =>
-          file.path === path ? { ...file, isGenerated: true } : file,
-        );
-        return { ...prev, files };
-      });
+    if (!diffData || diffData.targetCommitish === 'stdin') {
+      return;
+    }
 
-    for (const { path, isGenerated, status } of diffData.files) {
-      if (!renderedFilePaths.has(path) || isGenerated !== false || status === 'deleted') continue;
+    const ref = diffData.targetCommitish || 'HEAD';
+    const revision = revisionKeyOf(diffData);
+
+    function markGenerated(path: string): void {
+      setDiffData((prev) => {
+        if (!prev || revisionKeyOf(prev) !== revision) {
+          return prev;
+        }
+        return withGeneratedFile(prev, path);
+      });
+    }
+
+    const unchecked = diffData.files.filter(
+      (file) =>
+        renderedFilePaths.has(file.path) && file.isGenerated === false && file.status !== 'deleted',
+    );
+    unchecked.forEach((file) => {
       queryClient
         .fetchQuery({
-          queryKey: ['generated', review, path, ref],
-          queryFn: () => fileService.isGenerated(review, path, ref),
+          queryKey: ['generated', review, file.path, ref],
+          queryFn: () => fileService.isGenerated(review, file.path, ref),
           gcTime: Infinity,
           meta: { isQuiet: true },
         })
-        .then((found) => found && markGenerated(path))
+        .then((isGenerated) => {
+          if (isGenerated) {
+            markGenerated(file.path);
+          }
+        })
         .catch(() => {});
-    }
+    });
   }, [diffData, renderedFilePaths, setDiffData, queryClient, review]);
 
   return {
@@ -181,4 +227,35 @@ export function useLazyDiffRendering({
     scrollFileIntoDiffContainer,
     isFileScrolledPastContainerTop,
   };
+}
+
+function revisionKeyOf(diff: DiffResponse): string {
+  const base = diff.requestedBaseCommitish || '';
+  const target = diff.requestedTargetCommitish || '';
+  const mode = diff.requestedBaseMode || 'direct';
+  return `${base}:${target}:${mode}`;
+}
+
+function pathsIn(diff: DiffResponse | null): string[] {
+  if (diff === null) {
+    return [];
+  }
+  return diff.files.map((file) => file.path);
+}
+
+function areSectionsReady(sectionIds: string[]): boolean {
+  return sectionIds.every((id) => {
+    const section = document.getElementById(id);
+    return section !== null && section.dataset.rendered === 'true';
+  });
+}
+
+function withGeneratedFile(diff: DiffResponse, path: string): DiffResponse {
+  const files = diff.files.map((file) => {
+    if (file.path === path) {
+      return { ...file, isGenerated: true };
+    }
+    return file;
+  });
+  return { ...diff, files };
 }
