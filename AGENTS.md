@@ -35,4 +35,6 @@ every review. Goal: work on several changes at once, understand the code, and st
 - **No code comments** unless one is absolutely essential: a directive or type a tool reads, or a
   trap the code can't show and a reader would get wrong. Say it with names and small functions.
 - Strict TypeScript, no `any`, `import type` for types. Components in PascalCase.
+- No relative imports: `@/` is `src`, `@dev/` is `dev`, and `@package.json` is the package file. The
+  aliases are `paths` in `tsconfig.json` and `tsconfig.cli.json`; keep the two the same.
 - Conventional commit prefixes (`feat:`, `fix:`, `docs:`, `refactor:`).
