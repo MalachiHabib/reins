@@ -41,7 +41,7 @@ export function loadPrismLanguage(lang: string): Promise<void> {
 
     loaded[lang] = importFn()
       .then(() => void 0)
-      .catch((err) => {
+      .catch((err: unknown) => {
         delete loaded[lang];
         console.warn(`Failed to load language: ${lang}`, err);
         throw err;

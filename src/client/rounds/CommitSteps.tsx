@@ -34,6 +34,9 @@ export function CommitSteps({ state: { request, repo }, isBusy, onAct }: Props) 
       return <StepButton disabled>Committing…</StepButton>;
     case 'pushing':
       return <StepButton disabled>Pushing…</StepButton>;
+    case 'committed':
+    case undefined:
+      break;
   }
   if (repo.isDirty && request?.status !== 'committed') {
     return (

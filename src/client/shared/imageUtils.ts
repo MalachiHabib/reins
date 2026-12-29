@@ -1,6 +1,6 @@
 import { getFileExtension } from '@/utils/fileUtils';
 
-const IMAGE_EXTENSIONS = [
+const IMAGE_EXTENSIONS = new Set([
   'jpg',
   'jpeg',
   'png',
@@ -14,11 +14,11 @@ const IMAGE_EXTENSIONS = [
   'avif',
   'heic',
   'heif',
-];
+]);
 
 export function isImageFile(filename: string): boolean {
   if (!filename) return false;
 
   const extension = getFileExtension(filename);
-  return extension ? IMAGE_EXTENSIONS.includes(extension) : false;
+  return extension ? IMAGE_EXTENSIONS.has(extension) : false;
 }

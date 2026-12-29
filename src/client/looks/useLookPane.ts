@@ -7,10 +7,10 @@ import { isOpenLook } from '@/review/looks';
 import type { LookPaneProps } from '@/client/looks/LookPane';
 import type { useReview } from '@/client/useReview';
 
-interface UseLookPaneOptions {
+type UseLookPaneOptions = {
   review: ReturnType<typeof useReview>;
   report: (action: Promise<unknown>) => void;
-}
+};
 
 export function useLookPane({ review, report }: UseLookPaneOptions) {
   const { comments, looks, ask, buildLook, dropLook } = review;

@@ -3,7 +3,7 @@ import { memo, type ReactElement } from 'react';
 
 const DEFAULT_EXPAND_COUNT = 20;
 
-interface ExpandButtonProps {
+type ExpandButtonProps = {
   direction: 'up' | 'down' | 'both';
   hiddenLines: number;
   onExpandUp?: () => void;
@@ -11,7 +11,7 @@ interface ExpandButtonProps {
   onExpandAll?: () => void;
   isLoading?: boolean;
   canExpand?: boolean;
-}
+};
 
 export const ExpandButton = memo(function ExpandButton({
   direction,

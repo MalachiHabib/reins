@@ -2,17 +2,17 @@ import type { RepoState } from '@/git/repoState';
 
 type CommitRequestStatus = 'requested' | 'proposed' | 'approved' | 'committed' | 'pushing';
 
-export interface CommitRequest {
+export type CommitRequest = {
   status: CommitRequestStatus;
   notes: string;
   message: string;
   send: number;
-}
+};
 
-export interface CommitState {
+export type CommitState = {
   request: CommitRequest | null;
   repo: RepoState | null;
-}
+};
 
 const ASKED_ACTIONS = { requested: 'propose', approved: 'commit', pushing: 'push' } as const;
 

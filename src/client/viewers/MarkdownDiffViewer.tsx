@@ -116,7 +116,7 @@ const getBlockStyle = (type: PreviewBlockType) => {
       return 'border-l-4 border-diff-deletion-border';
     case 'change':
       return 'border-l-4 border-diff-addition-border';
-    default:
+    case 'context':
       return 'border-l-4 border-transparent';
   }
 };
@@ -128,7 +128,7 @@ const getCodeLineClass = (type: PreviewBlockType) => {
       return 'border-l-4 border-diff-addition-border bg-diff-addition-bg';
     case 'delete':
       return 'border-l-4 border-diff-deletion-border bg-diff-deletion-bg';
-    default:
+    case 'context':
       return 'border-l-4 border-transparent';
   }
 };
@@ -156,12 +156,9 @@ const MarkdownDiffPreview = ({
     const baseData = baseAvailable ? extractFrontmatter(baseContent).data : null;
     const targetData = targetAvailable ? extractFrontmatter(targetContent).data : null;
 
-    const canDiff =
-      fileStatus === 'added'
-        ? targetAvailable
-        : fileStatus === 'deleted'
-          ? baseAvailable
-          : baseAvailable && targetAvailable;
+    const needsBase = fileStatus !== 'added';
+    const needsTarget = fileStatus !== 'deleted';
+    const canDiff = (!needsBase || baseAvailable) && (!needsTarget || targetAvailable);
 
     if (canDiff) {
       const stripBaseLines =

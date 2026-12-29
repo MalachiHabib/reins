@@ -16,9 +16,10 @@ function text(req: Request, name: string): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+const isGlob = (glob: unknown): glob is string => typeof glob === 'string' && glob.trim() !== '';
+
 function globs(req: Request): string[] {
   const raw = (req.body as { globs?: unknown } | undefined)?.globs;
-  const isGlob = (glob: unknown): glob is string => typeof glob === 'string' && glob.trim() !== '';
   if (!Array.isArray(raw) || !raw.every(isGlob)) {
     throw new ReviewError('invalid', 'Expected a list of globs');
   }

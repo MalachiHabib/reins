@@ -1,10 +1,10 @@
-import type { CommentThread } from '@/client/types';
+import type { CommentThread, FileComment } from '@/client/types';
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 
-import { type DiffFile, type DiffViewMode, type DiffSide, type LineNumber } from '@/types/diff';
+import type { DiffFile, DiffViewMode, DiffSide, LineNumber } from '@/types/diff';
 import { FileLevelTokensProvider } from '@/client/syntax/FileLevelTokensContext';
-import { type CursorPosition } from '@/client/keyboard/index';
-import { type MergedChunk } from '@/client/diff/useExpandedLines';
+import type { CursorPosition } from '@/client/keyboard/index';
+import type { MergedChunk } from '@/client/diff/useExpandedLines';
 import { useFileLevelTokens } from '@/client/syntax/useFileLevelTokens';
 import type { WholeFile } from '@/client/diff/fileView';
 import { isWholeFileHighlightExtension } from '@/client/syntax/languageDetection';
@@ -14,7 +14,7 @@ import type { DiffViewerBodyProps } from '@/client/viewers/types';
 import { DiffViewerHeader } from '@/client/diff/DiffViewerHeader';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-interface DiffViewerProps {
+type DiffViewerProps = {
   file: DiffFile;
   threads: CommentThread[];
   showAuthorBadges?: boolean;
@@ -25,13 +25,7 @@ interface DiffViewerProps {
   collapsedFiles: Set<string>;
   onToggleCollapsed: (path: string) => void;
   onToggleAllCollapsed: (shouldCollapse: boolean) => void;
-  onAddComment: (
-    file: string,
-    line: LineNumber,
-    body: string,
-    codeContent?: string,
-    side?: DiffSide,
-  ) => Promise<void>;
+  onAddComment: (comment: FileComment) => Promise<void>;
   onRemoveThread: (threadId: string) => void;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
@@ -73,7 +67,7 @@ interface DiffViewerProps {
   wholeFile?: WholeFile;
   wholeFileUnavailableReason?: string;
   onToggleWholeFile?: (path: string) => void;
-}
+};
 
 type LineRange = { start: number; end: number };
 type ChunkRange = LineRange & { index: number };
@@ -113,7 +107,7 @@ const buildChunkRanges = (file: DiffFile, side: DiffSide): ChunkRange[] =>
       if (!start || lines <= 0) return null;
       return { start, end: start + lines - 1, index };
     })
-    .filter((range): range is ChunkRange => !!range);
+    .filter((range): range is ChunkRange => Boolean(range));
 
 const buildGaps = (ranges: ChunkRange[]): Gap[] => {
   const gaps: Gap[] = [];
@@ -144,7 +138,7 @@ const buildGaps = (ranges: ChunkRange[]): Gap[] => {
     }
   }
 
-  const last = ranges[ranges.length - 1];
+  const last = ranges.at(-1);
   if (!last) return gaps;
   gaps.push({
     type: 'after',
@@ -168,10 +162,24 @@ const buildMergedChunkIndex = (mergedChunks: MergedChunk[]) => {
 };
 
 const getLastChunkIndex = (mergedChunks: MergedChunk[]): number | null => {
-  const lastMerged = mergedChunks[mergedChunks.length - 1];
-  const lastIndex = lastMerged?.originalIndices[lastMerged.originalIndices.length - 1];
+  const lastMerged = mergedChunks.at(-1);
+  const lastIndex = lastMerged?.originalIndices.at(-1);
   return lastIndex ?? null;
 };
+
+function noteOnWholeFile(
+  wholeFile: DiffViewerProps['wholeFile'],
+  unavailableReason: string | undefined,
+  isShowing: boolean,
+): string | null {
+  if (unavailableReason) return `${unavailableReason} Showing the diff.`;
+  if (wholeFile?.status === 'unavailable') {
+    return `Can't show the whole file: ${wholeFile.reason} Showing the diff.`;
+  }
+  if (!isShowing) return 'Loading the whole file...';
+  const isEmpty = wholeFile?.status === 'ready' && wholeFile.chunk.lines.length === 0;
+  return isEmpty ? 'This file is empty.' : null;
+}
 
 export const DiffViewer = memo(function DiffViewer({
   file,
@@ -219,17 +227,9 @@ export const DiffViewer = memo(function DiffViewer({
   const wholeFileHighlight = viewer.id === 'default' && isWholeFileHighlightExtension(file.path);
   const isShowingWholeFile =
     wantsWholeFile && wholeFile?.status === 'ready' && mergedChunks[0] === wholeFile.chunk;
-  const wholeFileNote = !wantsWholeFile
-    ? null
-    : wholeFileUnavailableReason
-      ? `${wholeFileUnavailableReason} Showing the diff.`
-      : wholeFile?.status === 'unavailable'
-        ? `Can't show the whole file: ${wholeFile.reason} Showing the diff.`
-        : !isShowingWholeFile
-          ? 'Loading the whole file...'
-          : wholeFile?.status === 'ready' && wholeFile.chunk.lines.length === 0
-            ? 'This file is empty.'
-            : null;
+  const wholeFileNote = wantsWholeFile
+    ? noteOnWholeFile(wholeFile, wholeFileUnavailableReason, isShowingWholeFile)
+    : null;
 
   useEffect(() => {
     if (!canExpandHiddenLines) return;
@@ -253,7 +253,7 @@ export const DiffViewer = memo(function DiffViewer({
 
   const handleAddComment = useCallback(
     (line: LineNumber, body: string, codeContent?: string, side?: DiffSide) =>
-      onAddComment(file.path, line, body, codeContent, side),
+      onAddComment({ file: file.path, line, body, codeContent, side }),
     [file.path, onAddComment],
   );
 
@@ -275,7 +275,7 @@ export const DiffViewer = memo(function DiffViewer({
     const commentRangesBySide = normalizeCommentRanges(threads);
     const mergedByFirstIndex = buildMergedChunkIndex(mergedChunks);
     const lastChunkIndex = getLastChunkIndex(mergedChunks);
-    const lastMerged = mergedChunks[mergedChunks.length - 1];
+    const lastMerged = mergedChunks.at(-1);
 
     const queued = new Set<string>();
     const queueExpand = (key: string, action: () => void) => {

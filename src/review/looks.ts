@@ -36,8 +36,7 @@ export function buildComment(look: Look, answerId: string, note = ''): string {
   const index = look.messages.findIndex((message) => message.id === answerId);
   const question = look.messages
     .slice(0, index)
-    .filter((message) => message.from === 'reviewer')
-    .at(-1)?.body;
+    .findLast((message) => message.from === 'reviewer')?.body;
   return [`Build this: ${question ?? ''}`.trim(), look.messages[index]?.body, note.trim()]
     .filter(Boolean)
     .join('\n\n');

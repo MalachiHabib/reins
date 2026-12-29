@@ -1,7 +1,7 @@
-import { execFileSync } from 'child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -70,7 +70,7 @@ describe('snapshotWorkingTree', () => {
 
     expect(before).toBeDefined();
     const changes = changesIn(patchBetween(repo, before!, after!));
-    expect(changes.map((change) => change.path).sort()).toEqual(['a.txt', 'b.txt']);
+    expect(changes.map((change) => change.path).toSorted()).toEqual(['a.txt', 'b.txt']);
     expect(git('status', '--porcelain', 'b.txt')).toBe('?? b.txt');
   });
 
@@ -92,7 +92,7 @@ describe('snapshotWorkingTree', () => {
     const after = snapshotWorkingTree(repo);
 
     const changes = changesIn(patchBetween(repo, before!, after!));
-    expect(changes.map(({ path }) => path).sort()).toEqual(['my file.txt', 'é.txt']);
+    expect(changes.map(({ path }) => path).toSorted()).toEqual(['my file.txt', 'é.txt']);
   });
 
   it('returns a patch over 64 MB whole', () => {

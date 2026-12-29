@@ -51,7 +51,7 @@ function globToRegExp(glob: string): RegExp {
     } else if (char === '?') {
       source += '[^/]';
     } else {
-      source += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+      source += char.replaceAll(/[.+^${}()|[\]\\]/g, '\\$&');
     }
   }
   return new RegExp(`^${source}$`);

@@ -4,10 +4,10 @@ import { useHotkeys } from 'react-hotkeys-hook';
 import { usePauseShortcuts } from '@/client/keyboard/shortcutScope';
 import { centered, FloatingWindow } from '@/client/shared/FloatingWindow';
 
-interface HelpModalProps {
+type HelpModalProps = {
   isOpen: boolean;
   onClose: () => void;
-}
+};
 
 type Shortcut = {
   keys: string[];

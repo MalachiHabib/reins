@@ -1,8 +1,8 @@
-interface SuggestionBlock {
+type SuggestionBlock = {
   suggestedCode: string;
   startIndex: number;
   endIndex: number;
-}
+};
 
 export function hasSuggestionBlock(body: string): boolean {
   return /```suggestion\n([\s\S]*?)```/.test(body);

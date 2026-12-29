@@ -14,3 +14,11 @@ export type CommentThread = {
   wasAt?: string;
   messages: Message[];
 };
+
+export type FileComment = {
+  file: string;
+  line: LineNumber;
+  body: string;
+  codeContent?: string;
+  side?: DiffSide;
+};

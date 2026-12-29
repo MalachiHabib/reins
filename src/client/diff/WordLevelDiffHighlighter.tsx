@@ -1,32 +1,31 @@
 import React, { useMemo } from 'react';
 
-import { type DiffSegment } from '@/client/diff/wordLevelDiff';
+import type { DiffSegment } from '@/client/diff/wordLevelDiff';
 
-interface WordLevelDiffHighlighterProps {
+const DIFF_CLASS: Record<DiffSegment['type'], string> = {
+  added: 'word-diff-added',
+  removed: 'word-diff-removed',
+  unchanged: '',
+};
+
+type WordLevelDiffHighlighterProps = {
   segments: DiffSegment[];
   className?: string;
-}
+};
 
 export const WordLevelDiffHighlighter = React.memo(function WordLevelDiffHighlighter({
   segments,
   className = '',
 }: WordLevelDiffHighlighterProps) {
-  const renderedContent = useMemo(() => {
-    return segments.map((segment, index) => {
-      const diffClass =
-        segment.type === 'added'
-          ? 'word-diff-added'
-          : segment.type === 'removed'
-            ? 'word-diff-removed'
-            : '';
-
-      return (
-        <span key={index} className={diffClass}>
+  const renderedContent = useMemo(
+    () =>
+      segments.map((segment, index) => (
+        <span key={index} className={DIFF_CLASS[segment.type]}>
           {segment.value}
         </span>
-      );
-    });
-  }, [segments]);
+      )),
+    [segments],
+  );
 
   return <span className={className}>{renderedContent}</span>;
 });

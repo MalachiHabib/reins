@@ -3,13 +3,13 @@ import type { ComponentProps, MouseEvent } from 'react';
 
 import { FileList } from '@/client/diff/FileList';
 
-interface ReviewSidebarProps extends ComponentProps<typeof FileList> {
+type ReviewSidebarProps = {
   isHidden: boolean;
   width: number;
   isResizing: boolean;
   onResizeStart: (event: MouseEvent) => void;
   onOpenHelp: () => void;
-}
+} & ComponentProps<typeof FileList>;
 
 export function ReviewSidebar({
   isHidden,
@@ -22,7 +22,7 @@ export function ReviewSidebar({
   return (
     <>
       <div
-        className={`relative overflow-hidden ${!isResizing ? '!transition-all !duration-300 !ease-in-out' : ''}`}
+        className={`relative overflow-hidden ${isResizing ? '' : '!transition-all !duration-300 !ease-in-out'}`}
         style={{
           width: isHidden ? '0px' : `${width}px`,
         }}
@@ -55,7 +55,7 @@ export function ReviewSidebar({
 
       {!isHidden && (
         <div
-          className={`bg-github-border hover:bg-github-text-muted cursor-col-resize ${!isResizing ? '!transition-all !duration-300 !ease-in-out' : ''}`}
+          className={`bg-github-border hover:bg-github-text-muted cursor-col-resize ${isResizing ? '' : '!transition-all !duration-300 !ease-in-out'}`}
           style={{ width: '4px' }}
           onMouseDown={onResizeStart}
           title="Drag to resize file list"

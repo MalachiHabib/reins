@@ -1,11 +1,11 @@
 import type { DiffFile } from '@/types/diff';
 import type { CursorPosition } from '@/client/keyboard/types';
 
-export interface CursorLine {
+export type CursorLine = {
   path: string;
   deletedLine?: number;
   newLine?: number;
-}
+};
 
 export function cursorLineAt(
   position: CursorPosition,
@@ -21,7 +21,7 @@ export function cursorLineAt(
     lines.slice(position.lineIndex).find((other) => other.newLineNumber !== undefined) ??
     lines
       .slice(0, position.lineIndex)
-      .reverse()
+      .toReversed()
       .find((other) => other.newLineNumber !== undefined);
   return { path: file.path, deletedLine: line.oldLineNumber, newLine: nearest?.newLineNumber };
 }

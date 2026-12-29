@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { type DiffResponse } from '@/types/diff';
+import type { DiffResponse } from '@/types/diff';
 import { getFileElementId } from '@/client/shared/domUtils';
 import { fileService } from '@/client/api/fileService';
 import { useReviewAddress } from '@/client/page/ReviewAddressContext';
@@ -11,20 +11,20 @@ const LAZY_RENDER_ROOT_MARGIN = '1200px 0px';
 const SIDEBAR_SCROLL_MAX_ATTEMPTS = 60;
 const SIDEBAR_SCROLL_CORRECTION_DELAY_MS = 180;
 
-interface UseLazyDiffRenderingOptions {
+type UseLazyDiffRenderingOptions = {
   diffData: DiffResponse | null;
   diffScrollContainerRef: React.RefObject<HTMLElement | null>;
   setDiffData: (update: (previous: DiffResponse | null) => DiffResponse | null) => void;
-}
+};
 
-interface UseLazyDiffRenderingReturn {
+type UseLazyDiffRenderingReturn = {
   renderedFilePaths: Set<string>;
   ensureFileRendered: (filePath: string) => void;
   ensureFilesRenderedUpTo: (filePath: string) => void;
   registerLazyFileContainer: (filePath: string, node: HTMLDivElement | null) => void;
   scrollFileIntoDiffContainer: (filePath: string) => void;
   isFileScrolledPastContainerTop: (filePath: string) => boolean;
-}
+};
 
 export function useLazyDiffRendering({
   diffData,

@@ -1,9 +1,9 @@
-import {
-  type BaseMode,
-  type ViewedFileRecord,
-  type DiffContextStorage,
-  type ViewedHashIndex,
-  type ViewedHashIndexEntry,
+import type {
+  BaseMode,
+  ViewedFileRecord,
+  DiffContextStorage,
+  ViewedHashIndex,
+  ViewedHashIndexEntry,
 } from '@/types/diff';
 import { normalizeBaseMode } from '@/utils/diffSelection';
 
@@ -13,9 +13,20 @@ const DEFAULT_REPO_ID = '__default__';
 const MAX_VIEWED_INDEX_ENTRIES = 5000;
 export const VIEWED_HASH_VERSION = 1;
 
+const encode = (text: string) =>
+  text.replaceAll(/[^a-zA-Z0-9-_]/g, (char) => `_${char.charCodeAt(0).toString(16)}_`);
+
 function compositeKey(filePath: string, diffContentHash: string): string {
   return `${filePath} ${diffContentHash}`;
 }
+
+export type DiffContext = {
+  baseCommitish: string;
+  targetCommitish: string;
+  currentCommitHash?: string;
+  repositoryId?: string;
+  baseMode?: BaseMode;
+};
 
 export class StorageService {
   private generateStorageKey(
@@ -23,11 +34,6 @@ export class StorageService {
     targetCommitish: string,
     baseMode?: BaseMode,
   ): string {
-    const encode = (str: string) =>
-      str.replace(/[^a-zA-Z0-9-_]/g, (char) => {
-        return `_${char.charCodeAt(0).toString(16)}_`;
-      });
-
     const baseKey = `${encode(baseCommitish)}-${encode(targetCommitish)}`;
 
     if (normalizeBaseMode(baseMode) === 'merge-base') {
@@ -71,13 +77,13 @@ export class StorageService {
     return commitish;
   }
 
-  private getStorageKey(
-    baseCommitish: string,
-    targetCommitish: string,
-    currentCommitHash?: string,
-    repositoryId?: string,
-    baseMode?: BaseMode,
-  ): string {
+  private getStorageKey({
+    baseCommitish,
+    targetCommitish,
+    currentCommitHash,
+    repositoryId,
+    baseMode,
+  }: DiffContext): string {
     const normalizedBase = this.normalizeStorageBase(
       baseCommitish,
       targetCommitish,
@@ -89,21 +95,9 @@ export class StorageService {
     return this.getFullStorageKey(repositoryId, key);
   }
 
-  private getDiffContextData(
-    baseCommitish: string,
-    targetCommitish: string,
-    currentCommitHash?: string,
-    repositoryId?: string,
-    baseMode?: BaseMode,
-  ): DiffContextStorage | null {
+  private getDiffContextData(context: DiffContext): DiffContextStorage | null {
     try {
-      const key = this.getStorageKey(
-        baseCommitish,
-        targetCommitish,
-        currentCommitHash,
-        repositoryId,
-        baseMode,
-      );
+      const key = this.getStorageKey(context);
       const data = localStorage.getItem(key);
 
       if (!data) return null;
@@ -145,22 +139,10 @@ export class StorageService {
     return this.normalizeCommitish(targetCommitish, currentCommitHash);
   }
 
-  private saveDiffContextData(
-    baseCommitish: string,
-    targetCommitish: string,
-    data: DiffContextStorage,
-    currentCommitHash?: string,
-    repositoryId?: string,
-    baseMode?: BaseMode,
-  ): void {
+  private saveDiffContextData(context: DiffContext, data: DiffContextStorage): void {
+    const { baseCommitish, targetCommitish, baseMode } = context;
     try {
-      const key = this.getStorageKey(
-        baseCommitish,
-        targetCommitish,
-        currentCommitHash,
-        repositoryId,
-        baseMode,
-      );
+      const key = this.getStorageKey(context);
       const dataToSave: DiffContextStorage = {
         ...data,
         version: 2,
@@ -179,38 +161,14 @@ export class StorageService {
     }
   }
 
-  getViewedFiles(
-    baseCommitish: string,
-    targetCommitish: string,
-    currentCommitHash?: string,
-    repositoryId?: string,
-    baseMode?: BaseMode,
-  ): ViewedFileRecord[] {
-    const data = this.getDiffContextData(
-      baseCommitish,
-      targetCommitish,
-      currentCommitHash,
-      repositoryId,
-      baseMode,
-    );
-    return data?.viewedFiles || [];
+  getViewedFiles(context: DiffContext): ViewedFileRecord[] {
+    const data = this.getDiffContextData(context);
+    return data?.viewedFiles ?? [];
   }
 
-  saveViewedFiles(
-    baseCommitish: string,
-    targetCommitish: string,
-    files: ViewedFileRecord[],
-    currentCommitHash?: string,
-    repositoryId?: string,
-    baseMode?: BaseMode,
-  ): void {
-    const existingData = this.getDiffContextData(
-      baseCommitish,
-      targetCommitish,
-      currentCommitHash,
-      repositoryId,
-      baseMode,
-    );
+  saveViewedFiles(context: DiffContext, files: ViewedFileRecord[]): void {
+    const { baseCommitish, targetCommitish, baseMode } = context;
+    const existingData = this.getDiffContextData(context);
     const now = new Date().toISOString();
     const data: DiffContextStorage = {
       version: 2,
@@ -222,14 +180,7 @@ export class StorageService {
       viewedFiles: files,
     };
 
-    this.saveDiffContextData(
-      baseCommitish,
-      targetCommitish,
-      data,
-      currentCommitHash,
-      repositoryId,
-      baseMode,
-    );
+    this.saveDiffContextData(context, data);
   }
 
   private getViewedHashIndexKey(repositoryId: string | undefined): string {
@@ -294,7 +245,7 @@ export class StorageService {
 
   removeViewedHashes(
     repositoryId: string | undefined,
-    entries: Array<{ filePath: string; diffContentHash: string }>,
+    entries: { filePath: string; diffContentHash: string }[],
   ): void {
     if (entries.length === 0) return;
     const index = this.getViewedHashIndex(repositoryId);

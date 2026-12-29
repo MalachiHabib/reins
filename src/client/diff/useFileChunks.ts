@@ -15,12 +15,12 @@ import { useWholeFiles } from '@/client/diff/useWholeFiles';
 
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
 
-interface UseFileChunksOptions {
+type UseFileChunksOptions = {
   diffData: DiffResponse | null;
   diffDataVersion: number;
   renderedFilePaths: Set<string>;
   collapsedFiles: Set<string>;
-}
+};
 
 export function useFileChunks({
   diffData,
@@ -108,7 +108,7 @@ export function useFileChunks({
     return diffData.files.map((file) => ({
       ...file,
       chunks:
-        getMergedChunksForVersion(mergedChunksState, diffDataVersion, file.path) || file.chunks,
+        getMergedChunksForVersion(mergedChunksState, diffDataVersion, file.path) ?? file.chunks,
     }));
   }, [diffData, diffDataVersion, mergedChunksState]);
 
@@ -140,13 +140,13 @@ export function useFileChunks({
   };
 }
 
-interface UseRevealedThreadsOptions {
+type UseRevealedThreadsOptions = {
   threadsByFile: Map<string, CommentThread[]>;
   filesByPath: Map<string, DiffFile>;
   chunksOf: (path: string) => MergedChunk[];
   diffDataVersion: number;
   expandLines: ReturnType<typeof useExpandedLines>['expandLines'];
-}
+};
 
 export function useRevealedThreads({
   threadsByFile,

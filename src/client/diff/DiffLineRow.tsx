@@ -1,13 +1,13 @@
 import React from 'react';
 
-import { type DiffLine, type ExpandedLine } from '@/types/diff';
-import { type DiffSegment } from '@/client/diff/wordLevelDiff';
+import type { DiffLine, ExpandedLine } from '@/types/diff';
+import type { DiffSegment } from '@/client/diff/wordLevelDiff';
 
 import { CommentButton } from '@/client/comments/CommentButton';
 import { DiffCodeLine } from '@/client/diff/DiffCodeLine';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
-interface DiffLineRowProps {
+type DiffLineRowProps = {
   line: DiffLine | ExpandedLine;
   index: number;
   lineId?: string;
@@ -24,7 +24,7 @@ interface DiffLineRowProps {
   diffSegments?: DiffSegment[];
   isWholeFile?: boolean;
   anchorIds?: string[];
-}
+};
 
 const getLineClass = (line: DiffLine | ExpandedLine) => {
   if ('isExpanded' in line && line.isExpanded) {
@@ -35,7 +35,7 @@ const getLineClass = (line: DiffLine | ExpandedLine) => {
       return 'bg-diff-addition-bg';
     case 'delete':
       return 'bg-diff-deletion-bg';
-    default:
+    case 'normal':
       return 'bg-transparent';
   }
 };

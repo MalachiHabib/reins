@@ -8,7 +8,7 @@ export const isPlanPath = (path: string): boolean => path.startsWith('plan:');
 function formatPlace({ on, code }: Comment): string {
   if (on === 'review') return 'General';
   const place = `${placeOf({ on })}${on.side === 'old' ? ' (old)' : ''}`;
-  return isPlanPath(on.file) && code ? `${place}\n${code.replace(/^/gm, '> ')}` : place;
+  return isPlanPath(on.file) && code ? `${place}\n${code.replaceAll(/^/gm, '> ')}` : place;
 }
 
 function formatCommentContent(body: string, codeContent?: string): string {

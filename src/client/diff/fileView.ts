@@ -10,7 +10,7 @@ export type WholeFile =
 
 export function splitFileLines(text: string): string[] {
   const lines = text.split('\n');
-  if (lines.length > 0 && lines[lines.length - 1] === '') {
+  if (lines.length > 0 && lines.at(-1) === '') {
     lines.pop();
   }
   return lines;

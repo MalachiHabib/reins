@@ -15,7 +15,7 @@ import { useState } from 'react';
 import type { DiffFile } from '@/types/diff';
 import { copyTextToClipboard } from '@/client/shared/clipboard';
 
-interface DiffViewerHeaderProps {
+type DiffViewerHeaderProps = {
   file: DiffFile;
   isCollapsed: boolean;
   isFocused?: boolean;
@@ -25,7 +25,7 @@ interface DiffViewerHeaderProps {
   onToggleAllCollapsed: (shouldCollapse: boolean) => void;
   onToggleReviewed: (path: string) => void;
   codeView?: { isWholeFile: boolean; onToggle: () => void };
-}
+};
 
 const getFileIcon = (status: DiffFile['status']) => {
   switch (status) {
@@ -35,7 +35,7 @@ const getFileIcon = (status: DiffFile['status']) => {
       return <FileX size={16} className="text-github-danger" />;
     case 'renamed':
       return <FilePen size={16} className="text-github-warning" />;
-    default:
+    case 'modified':
       return <FileDiff size={16} className="text-github-text-secondary" />;
   }
 };
@@ -94,7 +94,7 @@ export const DiffViewerHeader = ({
                 setIsCopied(true);
                 setTimeout(() => setIsCopied(false), 2000);
               })
-              .catch((err) => {
+              .catch((err: unknown) => {
                 console.error('Failed to copy file path:', err);
               });
           }}

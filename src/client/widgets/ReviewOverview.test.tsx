@@ -132,13 +132,12 @@ describe('ReviewOverview', () => {
     fireEvent.submit(screen.getByRole('textbox').closest('form')!);
 
     await waitFor(() =>
-      expect(comments.onAddComment).toHaveBeenCalledWith(
-        path,
-        5,
-        'Split this edge',
-        undefined,
-        'new',
-      ),
+      expect(comments.onAddComment).toHaveBeenCalledWith({
+        file: path,
+        line: 5,
+        body: 'Split this edge',
+        side: 'new',
+      }),
     );
   });
 

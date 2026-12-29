@@ -56,7 +56,7 @@ export const ZED_LIGHT_VALUES: Record<string, string> = {
   '--color-yellow-path-text': '#7a4d08',
 };
 
-interface ZedSyntaxColors {
+type ZedSyntaxColors = {
   text: string;
   comment: string;
   punctuation: string;
@@ -72,7 +72,7 @@ interface ZedSyntaxColors {
   attribute: string;
   tag: string;
   deleted: string;
-}
+};
 
 function buildSyntaxTheme(colors: ZedSyntaxColors): PrismTheme {
   return {

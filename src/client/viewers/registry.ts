@@ -29,7 +29,7 @@ const viewers: DiffViewerRegistration[] = [
 ];
 
 export const getViewerForFile = (file: DiffFile): DiffViewerRegistration => {
-  const fallback = viewers[viewers.length - 1];
+  const fallback = viewers.at(-1);
   if (!fallback) {
     throw new Error('No diff viewers registered');
   }

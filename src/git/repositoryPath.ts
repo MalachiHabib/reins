@@ -9,7 +9,7 @@ export function repositoryRelativePath(repoPath: string, filepath: unknown): Rep
     return { ok: false, error: 'Invalid file path' };
   }
 
-  const path = filepath.replace(/\\/g, '/');
+  const path = filepath.replaceAll('\\', '/');
   if (isAbsolute(filepath) || path.startsWith('/') || path.split('/').includes('..')) {
     return { ok: false, error: 'File path outside repository' };
   }

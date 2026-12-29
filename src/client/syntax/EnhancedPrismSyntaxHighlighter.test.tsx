@@ -26,7 +26,7 @@ vi.mock('@/client/syntax/PrismSyntaxHighlighter', () => ({
 
 const mockUseWordHighlight = vi.fn();
 vi.mock('@/client/syntax/WordHighlightContext', () => ({
-  WordHighlightProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  WordHighlightProvider: ({ children }: { children: React.ReactNode }) => children,
   useWordHighlight: () => mockUseWordHighlight(),
 }));
 
@@ -87,10 +87,8 @@ describe('EnhancedPrismSyntaxHighlighter', () => {
     );
 
     const firstWord = container.querySelector('.word-token');
-    if (firstWord) {
-      fireEvent.mouseOver(firstWord);
-      expect(handleMouseOver).toHaveBeenCalled();
-    }
+    fireEvent.mouseOver(firstWord!);
+    expect(handleMouseOver).toHaveBeenCalled();
   });
 
   it('should call handleMouseOut when leaving a word', () => {
@@ -109,10 +107,8 @@ describe('EnhancedPrismSyntaxHighlighter', () => {
     );
 
     const firstWord = container.querySelector('.word-token');
-    if (firstWord) {
-      fireEvent.mouseOut(firstWord);
-      expect(handleMouseOut).toHaveBeenCalled();
-    }
+    fireEvent.mouseOut(firstWord!);
+    expect(handleMouseOut).toHaveBeenCalled();
   });
 
   it('should not mark symbols as word tokens', () => {

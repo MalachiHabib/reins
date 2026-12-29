@@ -1,11 +1,11 @@
 import { git, tryGit } from '@/git/git';
 
-export interface RepoState {
+export type RepoState = {
   branch: string;
   isDirty: boolean;
   isPushed: boolean;
   canPush: boolean;
-}
+};
 
 export const headCommit = (repoPath: string): string | undefined =>
   tryGit(repoPath, ['rev-parse', '--verify', '-q', 'HEAD']);

@@ -29,6 +29,11 @@ export type LookPaneProps = {
 
 const shortName = (file: string) => file.split('/').at(-1) ?? file;
 
+function whereIs(place: LookPlace, shownFile: string) {
+  if (place.name === shortName(place.file)) return `line ${place.line}`;
+  return place.file === shownFile ? 'this file' : shortName(place.file);
+}
+
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element && target.closest('input, textarea, select') !== null;
 
@@ -126,7 +131,7 @@ export function LookPane(props: LookPaneProps) {
           </button>
         </header>
         <div className="flex min-h-0 flex-1">
-          <div ref={code} className={`min-h-0 min-w-0 flex-[3] overflow-y-auto px-4 py-4 `}>
+          <div ref={code} className="min-h-0 min-w-0 flex-[3] overflow-y-auto px-4 py-4 ">
             {loaded && !view && (
               <p className="text-sm text-github-text-muted">reins couldn't read this code.</p>
             )}
@@ -197,11 +202,7 @@ function Surroundings({
               {place.name}
             </span>
             <span className="block truncate text-[10.5px] text-github-text-muted">
-              {place.name === shortName(place.file)
-                ? `line ${place.line}`
-                : place.file === view.file
-                  ? 'this file'
-                  : shortName(place.file)}
+              {whereIs(place, view.file)}
             </span>
           </button>
         );
@@ -291,9 +292,7 @@ function Conversation({
   const answer = messages.at(-1)?.from === 'agent' ? messages.at(-1) : undefined;
 
   return (
-    <div
-      className={`flex min-h-0 min-w-0 flex-[2] flex-col border-l border-github-border bg-github-bg-secondary `}
-    >
+    <div className="flex min-h-0 min-w-0 flex-[2] flex-col border-l border-github-border bg-github-bg-secondary ">
       {messages.length === 0 && (
         <div className="shrink-0 space-y-1 px-3 pt-3 text-sm text-github-text-secondary">
           <p className="font-semibold text-github-text-primary">
