@@ -67,8 +67,6 @@ export function createNavigationFilters(
       return hasCommentAtPosition(file.path, line, commentIndex);
     },
 
-    file: (pos: CursorPosition): boolean => {
-      return pos.chunkIndex === 0 && pos.lineIndex === 0;
-    },
+    file: (pos: CursorPosition): boolean => pos.chunkIndex === 0 && pos.lineIndex === 0,
   };
 }

@@ -7,9 +7,9 @@ export function createScrollToElement() {
     const element = document.getElementById(elementId);
     if (!element) return;
 
-    const scrollContainer = document.querySelector(
+    const scrollContainer = document.querySelector<HTMLElement>(
       NAVIGATION_SELECTORS.SCROLL_CONTAINER,
-    ) as HTMLElement | null;
+    );
     if (!scrollContainer) {
       throw new Error(`Scrollable container (${NAVIGATION_SELECTORS.SCROLL_CONTAINER}) not found`);
     }

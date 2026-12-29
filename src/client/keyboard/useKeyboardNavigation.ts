@@ -6,6 +6,7 @@ import { NAVIGATION_SELECTORS } from '@/client/keyboard/selectors';
 import { type CursorLine, cursorLineAt, findCursorLine } from '@/client/keyboard/cursorLine';
 import { getElementId, getCommentKey } from '@/client/keyboard/domHelpers';
 import { fixSide, hasContentOnSide } from '@/client/keyboard/lineHelpers';
+import { positionOnSide } from '@/client/keyboard/positionOnSide';
 import { hasCommandKey, SHORTCUT_SCOPE } from '@/client/keyboard/shortcutScope';
 import { useGoKeys } from '@/client/keyboard/useGoKeys';
 
@@ -21,6 +22,10 @@ import {
 } from '@/client/keyboard/index';
 import type { CommentNavigationItem } from '@/client/keyboard/types';
 import { getStartPosition, findNextMatchingPosition } from '@/client/keyboard/navigationCore';
+
+const shownPane = () =>
+  [...document.querySelectorAll<HTMLElement>(NAVIGATION_SELECTORS.TOP_PANE)].at(-1) ??
+  document.querySelector<HTMLElement>(NAVIGATION_SELECTORS.SCROLL_CONTAINER);
 
 export function useKeyboardNavigation({
   files,
@@ -95,23 +100,21 @@ export function useKeyboardNavigation({
         return { position: null, scrollTarget: null };
       }
 
-      const startPosition = getStartPosition(cursor ?? lastCursorRef.current);
-      return findNextMatchingPosition(startPosition, direction, filter, files, viewMode);
+      const start = getStartPosition(cursor ?? lastCursorRef.current);
+      return findNextMatchingPosition({ start, direction, filter, files, viewMode });
     },
     [cursor, files, viewMode],
   );
 
   const createNavigationCommand = useCallback(
-    (filter: NavigationFilter) => {
-      return (direction: NavigationDirection) => {
-        const result = navigate(direction, filter);
-        if (result.position) {
-          setCursor(result.position);
-          if (result.scrollTarget) {
-            scrollToElement(result.scrollTarget);
-          }
+    (filter: NavigationFilter) => (direction: NavigationDirection) => {
+      const result = navigate(direction, filter);
+      if (result.position) {
+        setCursor(result.position);
+        if (result.scrollTarget) {
+          scrollToElement(result.scrollTarget);
         }
-      };
+      }
     },
     [navigate, scrollToElement],
   );
@@ -140,96 +143,8 @@ export function useKeyboardNavigation({
     (side: 'left' | 'right') => {
       if (!cursor || viewMode !== 'split') return;
 
-      let newCursor = { ...cursor, side };
-
-      const currentLine =
-        files[cursor.fileIndex]?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex];
-      if (currentLine) {
-        if (side === 'left' && currentLine.type === 'add' && cursor.lineIndex > 0) {
-          const prevLine =
-            files[cursor.fileIndex]?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex - 1];
-          if (prevLine?.type === 'delete') {
-            newCursor = { ...newCursor, lineIndex: cursor.lineIndex - 1 };
-            setCursor(newCursor);
-            scrollToElement(getElementId(newCursor, viewMode));
-            return;
-          }
-        } else if (side === 'right' && currentLine.type === 'delete') {
-          const nextLine =
-            files[cursor.fileIndex]?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex + 1];
-          if (nextLine?.type === 'add') {
-            newCursor = { ...newCursor, lineIndex: cursor.lineIndex + 1 };
-            setCursor(newCursor);
-            scrollToElement(getElementId(newCursor, viewMode));
-            return;
-          }
-        }
-      }
-
-      if (!hasContentOnSide(newCursor, files)) {
-        const file = files[cursor.fileIndex];
-        if (!file) return;
-
-        const currentChunk = file.chunks[cursor.chunkIndex];
-        if (currentChunk) {
-          for (let i = cursor.lineIndex + 1; i < currentChunk.lines.length; i++) {
-            const testPos = { ...newCursor, lineIndex: i };
-            if (hasContentOnSide(testPos, files)) {
-              newCursor = testPos;
-              break;
-            }
-          }
-
-          if (!hasContentOnSide(newCursor, files)) {
-            for (let i = cursor.lineIndex - 1; i >= 0; i--) {
-              const testPos = { ...newCursor, lineIndex: i };
-              if (hasContentOnSide(testPos, files)) {
-                newCursor = testPos;
-                break;
-              }
-            }
-          }
-        }
-
-        if (!hasContentOnSide(newCursor, files)) {
-          for (let chunkIdx = cursor.chunkIndex + 1; chunkIdx < file.chunks.length; chunkIdx++) {
-            const chunk = file.chunks[chunkIdx];
-            if (!chunk) continue;
-            for (let lineIdx = 0; lineIdx < chunk.lines.length; lineIdx++) {
-              const testPos = {
-                ...newCursor,
-                chunkIndex: chunkIdx,
-                lineIndex: lineIdx,
-              };
-              if (hasContentOnSide(testPos, files)) {
-                newCursor = testPos;
-                break;
-              }
-            }
-            if (hasContentOnSide(newCursor, files)) break;
-          }
-
-          if (!hasContentOnSide(newCursor, files)) {
-            for (let chunkIdx = cursor.chunkIndex - 1; chunkIdx >= 0; chunkIdx--) {
-              const chunk = file.chunks[chunkIdx];
-              if (!chunk) continue;
-              for (let lineIdx = chunk.lines.length - 1; lineIdx >= 0; lineIdx--) {
-                const testPos = {
-                  ...newCursor,
-                  chunkIndex: chunkIdx,
-                  lineIndex: lineIdx,
-                };
-                if (hasContentOnSide(testPos, files)) {
-                  newCursor = testPos;
-                  break;
-                }
-              }
-              if (hasContentOnSide(newCursor, files)) break;
-            }
-          }
-        }
-      }
-
+      const newCursor = positionOnSide(cursor, side, files);
+      if (!newCursor) return;
       setCursor(newCursor);
       scrollToElement(getElementId(newCursor, viewMode));
     },
@@ -237,9 +152,9 @@ export function useKeyboardNavigation({
   );
 
   const moveToCenterOfViewport = useCallback(() => {
-    const scrollContainer = document.querySelector(
+    const scrollContainer = document.querySelector<HTMLElement>(
       NAVIGATION_SELECTORS.SCROLL_CONTAINER,
-    ) as HTMLElement | null;
+    );
     if (!scrollContainer) return;
 
     const containerRect = scrollContainer.getBoundingClientRect();
@@ -303,10 +218,6 @@ export function useKeyboardNavigation({
     [files, viewMode, scrollToElement],
   );
 
-  const shownPane = () =>
-    [...document.querySelectorAll<HTMLElement>(NAVIGATION_SELECTORS.TOP_PANE)].at(-1) ??
-    document.querySelector<HTMLElement>(NAVIGATION_SELECTORS.SCROLL_CONTAINER);
-
   const goToEdge = (edge: 'top' | 'bottom') => {
     const pane = shownPane();
     if (pane) pane.scrollTop = edge === 'top' ? 0 : pane.scrollHeight;
@@ -314,13 +225,13 @@ export function useKeyboardNavigation({
 
     const beforeFirst = getStartPosition(null);
     const start = { ...beforeFirst, side: cursor?.side ?? beforeFirst.side };
-    const { position, scrollTarget } = findNextMatchingPosition(
+    const { position, scrollTarget } = findNextMatchingPosition({
       start,
-      edge === 'top' ? 'next' : 'prev',
-      filters.line,
+      direction: edge === 'top' ? 'next' : 'prev',
+      filter: filters.line,
       files,
       viewMode,
-    );
+    });
     if (!position) return;
     setCursor(position);
     if (scrollTarget) scrollToElement(scrollTarget);
