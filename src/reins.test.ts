@@ -45,7 +45,7 @@ const reviewsInHub = async () =>
   ((await (await fetch(`${hub}/api/reviews`)).json()) as ReviewSummary[]).map(({ id }) => id);
 
 const page = (review: string) => {
-  const call = async <T>(path: string, method = 'GET', body?: unknown) => {
+  const call = async <T>(path: string, method?: string, body?: unknown) => {
     const response = await fetch(`${hub}/r/${review}/api/${path}`, {
       method,
       headers: { 'Content-Type': 'application/json' },

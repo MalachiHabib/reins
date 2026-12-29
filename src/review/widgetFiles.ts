@@ -5,18 +5,17 @@ import type { ReviewWidget } from '@/types/diff';
 import type { ReviewOptions } from '@/types/reviews';
 import { parseWidgetFile } from '@/utils/widgets';
 
+function unreadableReason(error: unknown): string {
+  if (!(error instanceof Error)) return 'unreadable';
+  return 'code' in error && error.code === 'ENOENT' ? 'file not found' : error.message;
+}
+
 export function loadWidgetFiles(paths: string[]): ReviewWidget[] {
   return paths.flatMap((path) => {
     try {
       return parseWidgetFile(resolve(path), readFileSync(path, 'utf8'));
     } catch (error) {
-      const reason =
-        error instanceof Error && 'code' in error && error.code === 'ENOENT'
-          ? 'file not found'
-          : error instanceof Error
-            ? error.message
-            : 'unreadable';
-      throw new Error(`${path}: ${reason}`);
+      throw new Error(`${path}: ${unreadableReason(error)}`, { cause: error });
     }
   });
 }
@@ -49,7 +48,7 @@ export class WidgetFiles {
 
   attach(paths: string[]): void {
     loadWidgetFiles(paths);
-    for (const path of paths.map((path) => resolve(path))) {
+    for (const path of paths.map((relative) => resolve(relative))) {
       if (this.paths.includes(path)) continue;
       this.paths.push(path);
       if (this.onChange) this.watchPath(path, this.onChange);
@@ -64,7 +63,9 @@ export class WidgetFiles {
         this.lastGood.set(path, widgets);
         return widgets;
       } catch (error) {
-        console.warn(`Widget file not reloaded: ${error instanceof Error ? error.message : error}`);
+        console.warn(
+          `Widget file not reloaded: ${error instanceof Error ? error.message : String(error)}`,
+        );
         return this.lastGood.get(path) ?? [];
       }
     });

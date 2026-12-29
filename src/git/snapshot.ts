@@ -1,6 +1,6 @@
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
-import { join, resolve } from 'path';
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 import type { DiffChunk, DiffFile, FileChange } from '@/types/diff';
 
@@ -38,8 +38,7 @@ export function patchBetween(
   repoPath: string,
   from: string,
   to: string,
-  paths: string[] = [],
-  context = 3,
+  { paths = [], context = 3 }: { paths?: string[]; context?: number } = {},
 ) {
   try {
     return gitDiff(repoPath, [`-U${context}`, from, to, '--', ...paths]);
@@ -66,8 +65,9 @@ function changedRanges({ newStart, lines }: DiffChunk): FileChange['ranges'] {
   let runStart: number | undefined;
 
   const closeRun = () => {
-    if (runStart !== undefined)
+    if (runStart !== undefined) {
       ranges.push({ start: runStart, end: Math.max(runStart, newLine - 1) });
+    }
     runStart = undefined;
   };
 

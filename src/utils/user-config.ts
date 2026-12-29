@@ -1,6 +1,6 @@
-import { promises as fs } from 'fs';
-import { homedir } from 'os';
-import { dirname, join } from 'path';
+import { promises as fs } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 export type UserConfig = {
   version: 1;

@@ -136,7 +136,7 @@ export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: s
       const around = await lookAround({
         repoPath,
         ref: diff.ref,
-        read: (path) => diff.readFile(path),
+        read: (wanted) => diff.readFile(wanted),
         file: path.path,
         line: Number(line) || 1,
         name: typeof name === 'string' ? name : undefined,
