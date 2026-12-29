@@ -14,11 +14,18 @@ const NOT_IN_A_REF_NAME = [
 ];
 
 export function validateCommitish(commitish: string): boolean {
-  if (typeof commitish !== 'string') return false;
+  if (typeof commitish !== 'string') {
+    return false;
+  }
+
   const trimmed = commitish.trim();
-  if (SPECIAL_TARGETS.has(trimmed)) return true;
+  if (SPECIAL_TARGETS.has(trimmed)) {
+    return true;
+  }
+
   const name = trimmed.replace(REVISION_SUFFIX, '');
-  return !NOT_IN_A_REF_NAME.some((pattern) => pattern.test(name));
+  const isForbidden = NOT_IN_A_REF_NAME.some((pattern) => pattern.test(name));
+  return !isForbidden;
 }
 
 export function shortHash(hash: string): string {
