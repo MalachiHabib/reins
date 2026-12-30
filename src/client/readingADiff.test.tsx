@@ -4,7 +4,6 @@ import { expect, it, vi } from 'vitest';
 import type { ReviewContents } from '@/review/model';
 import { createDiffSelection } from '@/utils/diffSelection';
 
-import { http } from '@/client/api/api';
 import {
   click,
   commit,
@@ -428,7 +427,7 @@ it('switches between reviews, and says when one is closed', async () => {
   open(first.id);
   await waitFor(() => expect(filesShown()).toEqual(['a.txt']));
 
-  await http.delete(`/api/reviews/${first.id}`);
+  first.review.close();
   expect(await screen.findByText('This review is closed')).toBeInTheDocument();
 }, 20_000);
 

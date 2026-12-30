@@ -4,12 +4,12 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { Comment } from '@/review/model';
 import { createDiffSelection } from '@/utils/diffSelection';
 
-import { serveReview } from '@/server/testReview';
+import { serveTestReview } from '@/server/testReview';
 
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
@@ -26,10 +26,15 @@ beforeEach(async () => {
   git('add', '.');
   git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'one');
   writeFileSync(join(repoPath, 'a.ts'), 'two\n');
-  ({ server, url } = await serveReview({ repoPath, selection: createDiffSelection('HEAD', '.') }));
+  vi.stubEnv('REINS_CONFIG_DIR', join(repoPath, '.git', 'config-of-reins'));
+  ({ server, url } = await serveTestReview({
+    repoPath,
+    selection: createDiffSelection('HEAD', '.'),
+  }));
 });
 afterEach(async () => {
   await new Promise((resolve) => server.close(resolve));
+  vi.unstubAllEnvs();
   rmSync(repoPath, { recursive: true, force: true });
 });
 
@@ -70,12 +75,6 @@ it('gives each reason for turning something away its own status', async () => {
   });
   expect((await call('DELETE', '/comments/nope')).status).toBe(404);
   expect((await call('DELETE', '/comments/nope/messages/nope')).status).toBe(404);
-  expect((await call('POST', '/comments/ack', { names: ['a.ts:L9'] })).status).toBe(404);
   expect((await call('POST', '/commit/approve', { message: 'feat: x' })).status).toBe(409);
   expect((await call('GET', '/rounds/1/diff')).status).toBe(404);
-});
-
-it('gives an agent the comments as text', async () => {
-  await call('POST', '/comments', comment);
-  expect(await (await fetch(`${url}/api/comments/text`)).text()).toContain('a.ts:L1\nOne');
 });

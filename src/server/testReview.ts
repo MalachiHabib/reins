@@ -3,22 +3,26 @@ import type { AddressInfo } from 'node:net';
 
 import express from 'express';
 
+import { findReview, openReview } from '@/review/openReviews';
+import type { Review } from '@/review/review';
 import type { ReviewOptions } from '@/types/reviews';
 
-import { openReview } from '@/server/openReview';
+import { serveReview } from '@/server/serveReview';
 
-export async function serveReview(options: ReviewOptions): Promise<{
+export async function serveTestReview(options: ReviewOptions): Promise<{
   port: number;
   url: string;
-  isEmpty: boolean;
+  review: Review;
   server: Server;
 }> {
-  const review = await openReview(options, 215);
-  const app = express().use(review.router);
+  const { id } = await openReview(options);
+  const review = findReview(id, options.repoPath);
+  const served = await serveReview(review);
+  const app = express().use(served.router);
   const server = await new Promise<Server>((resolve) => {
     const listening = app.listen(0, 'localhost', () => resolve(listening));
   });
-  server.on('close', () => void review.close());
+  server.on('close', () => void served.close());
   const { port } = server.address() as AddressInfo;
-  return { port, url: `http://localhost:${port}`, isEmpty: review.isEmpty, server };
+  return { port, url: `http://localhost:${port}`, review, server };
 }

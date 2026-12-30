@@ -27,9 +27,9 @@ describe('saved reviews', () => {
     return repo;
   };
   const saveReview = (repo: string) => {
-    const store = new ReviewStore(repo);
+    const store = ReviewStore.in(repo);
     store.write('key', { comments: [], rounds: [], questions: [], hidden: [], sends: 0 });
-    store.snapshot('key', 1);
+    store.keep('key', 1, store.snapshotNow());
     rememberRepo(repo);
   };
 
@@ -67,7 +67,7 @@ describe('saved reviews', () => {
 
   it('finds the repo it is run in, even if it was never noted', () => {
     const repo = makeRepo('old');
-    new ReviewStore(repo).write('key', {
+    ReviewStore.in(repo).write('key', {
       comments: [],
       rounds: [],
       questions: [],

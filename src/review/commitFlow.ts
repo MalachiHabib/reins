@@ -9,18 +9,23 @@ import {
 } from '@/review/commitRequest';
 import { ReviewError } from '@/review/model';
 
+export type CommitProgress = { request: CommitRequest | null; headAtApproval?: string };
+
 type CommitFlowOptions = {
   repoPath: string;
   isWorkingTree: boolean;
+  read: () => CommitProgress;
+  write: (progress: CommitProgress) => void;
+  update: (act: () => void) => void;
   wakeAgent: () => number;
-  onChange: () => void;
 };
 
 export class CommitFlow {
-  request: CommitRequest | null = null;
-  private headAtApproval: string | undefined;
-
   constructor(private readonly options: CommitFlowOptions) {}
+
+  private get request(): CommitRequest | null {
+    return this.options.read().request;
+  }
 
   state(): CommitState {
     const { isWorkingTree, repoPath } = this.options;
@@ -40,33 +45,40 @@ export class CommitFlow {
   }
 
   askForMessage(notes: string): void {
-    const message = this.request?.status === 'proposed' ? this.request.message : '';
-    this.askAgent({ status: 'requested', notes, message });
+    this.options.update(() => {
+      const message = this.request?.status === 'proposed' ? this.request.message : '';
+      this.askAgent({ status: 'requested', notes, message });
+    });
   }
 
   propose(message: string): void {
     needsMessage(message);
-    if (this.request?.status !== 'requested') {
-      throw new ReviewError('conflict', 'The reviewer has not asked for a commit');
-    }
-    this.set({ ...this.request, status: 'proposed', message });
+    this.options.update(() => {
+      if (this.request?.status !== 'requested') {
+        throw new ReviewError('conflict', 'The reviewer has not asked for a commit');
+      }
+      this.set({ ...this.request, status: 'proposed', message });
+    });
   }
 
   approve(message: string): void {
     needsMessage(message);
-    if (this.request?.status !== 'proposed') {
-      throw new ReviewError('conflict', 'There is no proposal to approve');
-    }
-    this.headAtApproval = headCommit(this.options.repoPath);
-    this.askAgent({ status: 'approved', message });
+    this.options.update(() => {
+      if (this.request?.status !== 'proposed') {
+        throw new ReviewError('conflict', 'There is no proposal to approve');
+      }
+      this.askAgent({ status: 'approved', message }, headCommit(this.options.repoPath));
+    });
   }
 
   askForPush(): void {
-    const isBusy = this.request !== null && this.request.status !== 'committed';
-    if (isBusy || !this.state().repo?.canPush) {
-      throw new ReviewError('conflict', 'There is nothing to push');
-    }
-    this.askAgent({ status: 'pushing' });
+    this.options.update(() => {
+      const isBusy = this.request !== null && this.request.status !== 'committed';
+      if (isBusy || !this.state().repo?.canPush) {
+        throw new ReviewError('conflict', 'There is nothing to push');
+      }
+      this.askAgent({ status: 'pushing' });
+    });
   }
 
   cancel(): void {
@@ -74,7 +86,7 @@ export class CommitFlow {
   }
 
   settle(after: number): void {
-    const { request } = this;
+    const { request, headAtApproval } = this.options.read();
     if (!request || after < request.send) {
       return;
     }
@@ -82,7 +94,7 @@ export class CommitFlow {
       this.set(null);
     }
     if (request.status === 'approved') {
-      const isCommitted = headCommit(this.options.repoPath) !== this.headAtApproval;
+      const isCommitted = headCommit(this.options.repoPath) !== headAtApproval;
       this.set({ ...request, status: isCommitted ? 'committed' : 'proposed' });
     }
     if (request.status === 'pushing') {
@@ -92,17 +104,16 @@ export class CommitFlow {
 
   private askAgent(
     request: Pick<CommitRequest, 'status'> & Partial<Omit<CommitRequest, 'send'>>,
+    headAtApproval?: string,
   ): void {
     const send = this.options.wakeAgent();
-    this.set({ notes: '', message: '', ...request, send });
+    this.set({ notes: '', message: '', ...request, send }, headAtApproval);
   }
 
-  private set(next: CommitRequest | null): void {
-    if (next === this.request) {
-      return;
+  private set(request: CommitRequest | null, headAtApproval?: string): void {
+    if (request !== this.request) {
+      this.options.write({ request, headAtApproval });
     }
-    this.request = next;
-    this.options.onChange();
   }
 }
 

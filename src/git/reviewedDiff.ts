@@ -16,6 +16,7 @@ const WORKING_TREE_TARGETS = new Set(['working', 'staged', '.']);
 export const isWorkingTreeTarget = (target: string): boolean => WORKING_TREE_TARGETS.has(target);
 
 export class ReviewedDiff {
+  readonly parser: GitDiffParser;
   readonly selection: DiffSelection;
   private diffs = new Map<boolean, DiffResponse>();
   private readonly generated = new Map<
@@ -23,24 +24,19 @@ export class ReviewedDiff {
     { value: GeneratedStatusResponse; expiresAt: number }
   >();
 
-  private constructor(
-    readonly parser: GitDiffParser,
-    readonly initial: DiffResponse,
-    private readonly options: ReviewOptions,
-    selection: DiffSelection,
+  constructor(
+    private readonly options: Pick<ReviewOptions, 'selection' | 'contextLines'>,
+    repoPath: string,
   ) {
-    this.selection = selection;
-    this.diffs.set(false, initial);
+    this.parser = new GitDiffParser(repoPath);
+    this.selection = options.selection;
   }
 
-  static async open(options: ReviewOptions, repoPath: string): Promise<ReviewedDiff> {
-    const parser = new GitDiffParser(repoPath);
-    const { selection } = options;
-    if (!(await parser.validateCommit(selection.targetCommitish))) {
-      throw new Error(`Invalid or non-existent commit: ${selection.targetCommitish}`);
+  async validate(): Promise<void> {
+    const { targetCommitish } = this.selection;
+    if (!(await this.parser.validateCommit(targetCommitish))) {
+      throw new Error(`Invalid or non-existent commit: ${targetCommitish}`);
     }
-    const initial = await parser.parseDiff(selection, false, options.contextLines);
-    return new ReviewedDiff(parser, initial, options, selection);
   }
 
   async load(ignoreWhitespace: boolean): Promise<DiffResponse> {

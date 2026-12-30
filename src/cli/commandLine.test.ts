@@ -343,7 +343,7 @@ it('starts the hub when needed, then deletes everything and stops it', async () 
   expect((await reins(['hub', '--stop'], elsewhere)).stdout).toBe('reins is not running.\n');
   expect(await reins(['comment', 'get', '--review', 'x'], elsewhere)).toMatchObject({
     status: 1,
-    stderr: `Error: Cannot connect to reins on ${url}. Is it running?\n`,
+    stderr: expect.stringContaining('Error: No open review "x".') as string,
   });
 
   const { output, done } = start(['hub', '--no-open'], elsewhere);

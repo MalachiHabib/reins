@@ -4,18 +4,20 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CommitState } from '@/review/commitRequest';
+import type { Review } from '@/review/review';
 import { createDiffSelection } from '@/utils/diffSelection';
 
-import { serveReview } from '@/server/testReview';
+import { serveTestReview } from '@/server/testReview';
 
 describe('finishing a review', () => {
   let dir: string;
   let repo: string;
   let server: Server | undefined;
   let base: string;
+  let review: Review;
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );
@@ -23,11 +25,12 @@ describe('finishing a review', () => {
     execFileSync('git', args, { cwd: repo, encoding: 'utf8', env, stdio: 'pipe' }).trim();
 
   const launch = async () => {
-    const started = await serveReview({
+    const started = await serveTestReview({
       selection: createDiffSelection('HEAD', '.'),
       repoPath: repo,
     });
     server = started.server;
+    review = started.review;
     base = `http://localhost:${started.port}`;
   };
   const stop = async () => {
@@ -44,19 +47,20 @@ describe('finishing a review', () => {
     });
   const read = async <T>(path: string) => (await (await fetch(`${base}${path}`)).json()) as T;
   const state = () => read<CommitState>('/api/commit');
-  const sends = async () => (await read<{ count: number }>('/api/sends')).count;
+  const sends = () => review.submissions().count;
   const rounds = async () =>
     (await read<{ rounds: { n: number; doneAt?: string }[] }>('/api/review')).rounds;
-  const agentWaitsAgain = async () => post('/api/sends/done', { after: await sends() });
+  const agentWaitsAgain = () => review.agentIsWaiting(sends());
   const proposeAndApprove = async () => {
     await post('/api/commit/request');
-    await post('/api/commit/proposal', { message: 'feat: two' });
-    await agentWaitsAgain();
+    review.commit.propose('feat: two');
+    agentWaitsAgain();
     await post('/api/commit/approve', { message: 'feat: two, edited' });
   };
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'reins-commit-'));
+    vi.stubEnv('REINS_CONFIG_DIR', join(dir, 'config'));
     repo = join(dir, 'repo');
     execFileSync('git', ['init', '-q', '--bare', join(dir, 'remote.git')], { env });
     execFileSync('git', ['init', '-q', '-b', 'feature', repo], { env });
@@ -73,6 +77,7 @@ describe('finishing a review', () => {
 
   afterEach(async () => {
     await stop();
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -85,22 +90,20 @@ describe('finishing a review', () => {
     });
 
     await proposeAndApprove();
-    const approved = await (await fetch(`${base}/api/comments/text`)).text();
+    const approved = review.text();
     expect(approved).toContain('feat: two, edited');
     expect(approved).toContain("Don't push");
 
     git('commit', '-qam', 'feat: two, edited');
-    await agentWaitsAgain();
+    agentWaitsAgain();
     const committed = await state();
     expect(committed.request?.status).toBe('committed');
     expect(committed.repo).toMatchObject({ isDirty: false, isPushed: false, canPush: true });
 
     expect((await post('/api/commit/push')).status).toBe(200);
-    expect(await (await fetch(`${base}/api/comments/text`)).text()).toContain(
-      'The reviewer said to push',
-    );
+    expect(review.text()).toContain('The reviewer said to push');
     git('push', '-q', 'origin', 'feature');
-    await agentWaitsAgain();
+    agentWaitsAgain();
     const pushed = await state();
     expect(pushed.request?.status).toBe('committed');
     expect(pushed.repo).toMatchObject({ isPushed: true, canPush: false });
@@ -109,7 +112,7 @@ describe('finishing a review', () => {
 
   it('asks again when the agent came back without committing', async () => {
     await proposeAndApprove();
-    await agentWaitsAgain();
+    agentWaitsAgain();
 
     expect((await state()).request).toMatchObject({
       status: 'proposed',
@@ -119,13 +122,13 @@ describe('finishing a review', () => {
 
   it('wakes the agent without starting a round, and numbers the next round on from the last', async () => {
     await post('/api/sends');
-    await agentWaitsAgain();
+    agentWaitsAgain();
     await proposeAndApprove();
-    expect(await sends()).toBe(3);
+    expect(sends()).toBe(3);
     expect((await rounds()).map((round) => round.n)).toEqual([1]);
 
     await post('/api/sends');
-    await agentWaitsAgain();
+    agentWaitsAgain();
     const after = await rounds();
     expect(after.map((round) => round.n)).toEqual([1, 2]);
     expect(after[1]?.doneAt).toEqual(expect.any(String));
@@ -136,7 +139,7 @@ describe('finishing a review', () => {
     await post('/api/sends');
 
     expect((await state()).request).toBeNull();
-    expect((await post('/api/commit/proposal', { message: 'late' })).status).toBe(409);
+    expect(() => review.commit.propose('late')).toThrow('has not asked for a commit');
   });
 
   it('refuses to push while the agent is still on the commit', async () => {
@@ -147,10 +150,10 @@ describe('finishing a review', () => {
 
   it('keeps the rounds when the commit moves the base of the review', async () => {
     await post('/api/sends');
-    await agentWaitsAgain();
+    agentWaitsAgain();
     await proposeAndApprove();
     git('commit', '-qam', 'feat: two, edited');
-    await agentWaitsAgain();
+    agentWaitsAgain();
 
     await read('/api/diff?base=HEAD&target=.&reload=1');
     expect((await rounds()).map((round) => round.n)).toEqual([1]);
@@ -162,6 +165,6 @@ describe('finishing a review', () => {
     await stop();
     await launch();
 
-    expect(await sends()).toBe(2);
+    expect(sends()).toBe(2);
   });
 });

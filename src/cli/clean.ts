@@ -2,10 +2,11 @@ import { createInterface } from 'node:readline/promises';
 
 import { Command } from 'commander';
 
+import { closeEveryReview } from '@/review/openReviews';
 import { deleteSavedReviews, findSavedReviews } from '@/review/savedReviews';
 
 import { stopHub } from '@/cli/hub';
-import { failCommand } from '@/cli/reviewClient';
+import { failCommand } from '@/cli/command';
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
@@ -46,6 +47,7 @@ export function createCleanCommand(): Command {
           console.log('Nothing was deleted.');
           return;
         }
+        closeEveryReview(process.cwd());
         await stopHub();
         deleteSavedReviews(findSavedReviews(process.cwd()));
         console.log('Done. Every review is closed and its comments are gone.');

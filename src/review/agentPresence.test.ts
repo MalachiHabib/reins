@@ -1,50 +1,27 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { AgentPresence } from '@/review/agentPresence';
-import { getAgentState } from '@/review/agentStatus';
+import { atWork, IDLE, isListening, isWorking } from '@/review/agentPresence';
 
-let agent: AgentPresence;
-const state = () => getAgentState(agent.state(0));
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
 
-beforeEach(() => {
-  vi.useFakeTimers();
-  agent = new AgentPresence();
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+it('keeps when the work began, and stops once it has been quiet for a while', () => {
+  expect(isWorking(IDLE)).toBe(false);
+  const started = atWork(IDLE);
+  vi.advanceTimersByTime(2 * 60_000);
+  const still = atWork(started);
+  expect(still.workingSince).toBe(started.workingSince);
 
-it('works on a send from listening until it reports idle', () => {
-  agent.notePoll();
-  expect(state()).toBe('listening');
-  agent.wake();
-  expect(state()).toBe('working');
-  expect(agent.state(0)).toMatchObject({ count: 1 });
-  agent.markIdle();
-  expect(state()).toBe('listening');
-});
-
-it('is away once it stops polling, and a send then finds nobody', () => {
-  agent.notePoll();
-  vi.advanceTimersByTime(5000);
-  expect(state()).toBe('away');
-  agent.wake();
-  expect(state()).toBe('away');
-});
-
-it('is at work on any call it makes, unless it is waiting on the reviewer', () => {
-  agent.notePoll();
-  agent.noteCall();
-  expect(state()).toBe('listening');
-  vi.advanceTimersByTime(5000);
-  agent.noteCall();
-  expect(state()).toBe('working');
-});
-
-it('stops showing as working once it has been quiet for a while', () => {
-  agent.noteCall();
   vi.advanceTimersByTime(3 * 60_000 - 1);
-  expect(state()).toBe('working');
+  expect(isWorking(still)).toBe(true);
   vi.advanceTimersByTime(1);
-  expect(state()).toBe('away');
+  expect(isWorking(still)).toBe(false);
+  expect(atWork(still).workingSince).not.toBe(started.workingSince);
+});
+
+it('is listening for a few seconds after it was last heard', () => {
+  const heardAt = Date.now();
+  expect(isListening(heardAt)).toBe(true);
+  vi.advanceTimersByTime(5000);
+  expect(isListening(heardAt)).toBe(false);
 });

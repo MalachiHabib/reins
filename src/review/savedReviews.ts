@@ -1,9 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { git, sharedGitDir } from '@/git/git';
 import { getUserConfigPath } from '@/utils/user-config';
+
+import { readJson, writeJson } from '@/review/jsonFile';
+import { listFolder } from '@/review/reviewStore';
 
 export type SavedReviews = {
   gitDir: string;
@@ -14,52 +17,47 @@ export type SavedReviews = {
 const reposFile = () => join(dirname(getUserConfigPath()), 'repos.json');
 
 function readRepos(): string[] {
-  try {
-    const repos: unknown = JSON.parse(readFileSync(reposFile(), 'utf8'));
-    return Array.isArray(repos) ? repos.filter((repo) => typeof repo === 'string') : [];
-  } catch {
-    return [];
-  }
+  const repos = readJson(reposFile());
+  return Array.isArray(repos) ? repos.filter((repo) => typeof repo === 'string') : [];
 }
 
-function writeRepos(repos: string[]): void {
-  const file = reposFile();
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(repos, null, 2)}\n`);
-  renameSync(temp, file);
-}
-
-export function rememberRepo(repoPath: string): void {
+export function rememberRepo(repoPath: string): boolean {
   const gitDir = sharedGitDir(repoPath);
   if (!gitDir) {
-    return;
+    return false;
   }
   const repos = readRepos();
   if (repos.includes(gitDir)) {
-    return;
+    return true;
   }
   try {
-    writeRepos([...repos, gitDir]);
-  } catch (error) {
-    console.error('Failed to save the list of repositories:', error);
+    writeJson(reposFile(), [...repos, gitDir]);
+    return true;
+  } catch {
+    return false;
   }
 }
 
-function list(folder: string): string[] {
-  try {
-    return readdirSync(folder);
-  } catch {
-    return [];
-  }
+function knownRepos(repoPath?: string): string[] {
+  const here = repoPath && sharedGitDir(repoPath);
+  return [...new Set([...(here ? [here] : []), ...readRepos()])];
+}
+
+function foldersIn(gitDir: string): string[] {
+  const worktrees = join(gitDir, 'worktrees');
+  return [gitDir, ...listFolder(worktrees).map((name) => join(worktrees, name))].map((folder) =>
+    join(folder, 'reins'),
+  );
+}
+
+export function reviewFolders(repoPath?: string): string[] {
+  return knownRepos(repoPath).flatMap(foldersIn);
 }
 
 function savedIn(gitDir: string): SavedReviews {
-  const worktrees = join(gitDir, 'worktrees');
-  const folders = [gitDir, ...list(worktrees).map((name) => join(worktrees, name))];
-  const files = folders.flatMap((folder) => {
-    const reviews = join(folder, 'reins', 'reviews');
-    return list(reviews).map((name) => join(reviews, name));
+  const files = foldersIn(gitDir).flatMap((folder) => {
+    const reviews = join(folder, 'reviews');
+    return listFolder(reviews).map((name) => join(reviews, name));
   });
   let refs: string[] = [];
   try {
@@ -71,8 +69,7 @@ function savedIn(gitDir: string): SavedReviews {
 }
 
 export function findSavedReviews(repoPath: string): SavedReviews[] {
-  const here = sharedGitDir(repoPath);
-  return [...new Set([...readRepos(), ...(here ? [here] : [])])]
+  return knownRepos(repoPath)
     .map(savedIn)
     .filter(({ files, refs }) => files.length > 0 || refs.length > 0);
 }

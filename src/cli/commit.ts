@@ -1,13 +1,14 @@
 import { Command } from 'commander';
 
 import {
-  callReview,
   failCommand,
+  type ForReview,
   jsonOption,
   type JsonOption,
   printResult,
+  reviewForAgent,
   reviewOption,
-} from '@/cli/reviewClient';
+} from '@/cli/command';
 
 export function createCommitCommand(): Command {
   const commit = new Command('commit').description(
@@ -20,9 +21,9 @@ export function createCommitCommand(): Command {
     .addOption(reviewOption())
     .requiredOption('--message <message>', 'the proposed commit message')
     .addOption(jsonOption())
-    .action(async (opts: { review: string; message: string } & JsonOption) => {
+    .action((opts: ForReview & { message: string } & JsonOption) => {
       try {
-        await callReview(opts.review, '/api/commit/proposal', 'POST', { message: opts.message });
+        reviewForAgent(opts).commit.propose(opts.message.trim());
         printResult(opts, 'Proposed. Wait for the reviewer with `reins comment wait`.');
       } catch (error) {
         failCommand(error, opts);

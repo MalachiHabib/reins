@@ -3,11 +3,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseComments } from '@/review/commentInput';
 import { Review } from '@/review/review';
-import { ReviewStore } from '@/review/reviewStore';
+import { type OpenReview, ReviewStore } from '@/review/reviewStore';
+import { IDLE } from '@/review/agentPresence';
+import { getAgentState } from '@/review/agentStatus';
 
 describe('Review', () => {
   let repoPath: string;
@@ -17,19 +19,25 @@ describe('Review', () => {
   );
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: repoPath, env, stdio: 'pipe' });
-  const open = (key = 'key') =>
-    new Review({
-      store: new ReviewStore(repoPath),
+  const open = (key = 'key') => {
+    const store = ReviewStore.in(repoPath);
+    const opened: OpenReview = {
+      id: 'a1b2',
       key,
       repoPath,
-      isWorkingTree: true,
-      readDiagrams: () => [],
-      files: {
-        isAttached: () => false,
-        find: () => Promise.resolve(undefined),
-        countLines: () => Promise.resolve(undefined),
-      },
-    });
+      branch: 'main',
+      hue: 0,
+      startedAt: '',
+      version: 0,
+      options: { selection: { baseCommitish: 'HEAD', targetCommitish: '.' } },
+      commit: { request: null },
+      agent: IDLE,
+      takenMessages: [],
+    };
+    store.writeOpen(opened);
+    return new Review(store, opened);
+  };
+  const again = () => new Review(ReviewStore.in(repoPath), review.open);
 
   const say = (author: string, body: string, more: object = {}) =>
     review.add(
@@ -71,12 +79,12 @@ describe('Review', () => {
     const threadId = say('User', 'Why?');
     expect(rounds()).toEqual([[undefined]]);
 
-    review.send();
+    review.endRound();
     say('Agent', 'Because.', { type: 'reply', threadId });
     say('User', 'OK', { type: 'reply', threadId });
     expect(rounds()).toEqual([[1, 1, undefined]]);
 
-    review.send();
+    review.endRound();
     expect(rounds()).toEqual([[1, 1, 2]]);
     expect(review.contents.rounds.map(({ n, send }) => [n, send])).toEqual([
       [1, 1],
@@ -86,7 +94,7 @@ describe('Review', () => {
 
   it('keeps a copy of the code for each round and new comment', () => {
     say('User', 'Why?');
-    review.send();
+    review.endRound();
     const { comments, rounds: sent } = review.contents;
     expect(comments[0]?.snapshot).toMatch(/^[0-9a-f]{40}$/);
     expect(sent[0]?.snapshot).toMatch(/^[0-9a-f]{40}$/);
@@ -106,7 +114,7 @@ describe('Review', () => {
   });
 
   it('is done with a round once the agent waits for the send after it', () => {
-    review.send();
+    review.endRound();
     review.agentIsWaiting();
     expect(review.contents.rounds[0]?.doneAt).toBeUndefined();
     review.agentIsWaiting(1);
@@ -125,7 +133,7 @@ describe('Review', () => {
 
   it('comes back after a relaunch with its send count', () => {
     say('User', 'Why?');
-    review.send();
+    review.endRound();
     review.commit.askForMessage('');
     const before = review.contents;
 
@@ -156,6 +164,65 @@ describe('Review', () => {
     expect(review.contents.comments).toHaveLength(1);
   });
 
+  it('sees at once what another command changed, and loses neither change', () => {
+    const other = again();
+    const first = say('User', 'Mine');
+    other.hide(['*.lock']);
+    other.remove(first);
+    say('User', 'Mine too');
+    expect(other.contents).toEqual(review.contents);
+    expect(review.contents).toMatchObject({
+      hidden: ['*.lock'],
+      comments: [{ messages: [{ body: 'Mine too' }] }],
+    });
+  });
+
+  it('takes no changes once closed, but still tells what was said', () => {
+    say('User', 'Why?');
+    again().close();
+    expect(review.isOpen).toBe(false);
+    expect(() => review.hide(['*.lock'])).toThrow('Review a1b2 is closed');
+    expect(review.commentsText()).toContain('Why?');
+  });
+
+  describe('the agent', () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
+    afterEach(() => void vi.useRealTimers());
+    const agent = () => getAgentState(again().submissions());
+
+    it('works on a send from listening until it waits again', () => {
+      review.agentIsListening();
+      expect(agent()).toBe('listening');
+      review.endRound();
+      expect(agent()).toBe('working');
+      review.agentIsWaiting(1);
+      expect(agent()).toBe('listening');
+    });
+
+    it('is away once it stops listening, and a send then finds nobody', () => {
+      review.agentIsListening();
+      vi.setSystemTime(Date.now() + 5000);
+      expect(agent()).toBe('away');
+      review.endRound();
+      expect(agent()).toBe('away');
+    });
+
+    it('is at work on any other command, unless it is waiting on the reviewer', () => {
+      review.agentIsListening();
+      review.agentIsWorking();
+      expect(agent()).toBe('listening');
+      vi.setSystemTime(Date.now() + 5000);
+      review.agentIsWorking();
+      expect(agent()).toBe('working');
+    });
+
+    it('is working for the page without telling it to load again', () => {
+      const { version } = review;
+      review.agentIsWorking();
+      expect(review.version).toBe(version);
+    });
+  });
+
   describe('immediate questions', () => {
     const spot = { file: 'a.ts', start: 1, end: 2 };
     const ask = (more: object = {}) => review.ask({ ...spot, body: 'why two?', ...more });
@@ -184,7 +251,7 @@ describe('Review', () => {
 
     it('hold their code back from a round until dropped', () => {
       const { id } = ask();
-      review.send();
+      review.endRound();
       expect(review.text()).toContain('- a.ts:L1-L2');
       review.drop(id);
       expect(review.text()).toBe('');
@@ -205,7 +272,7 @@ describe('Review', () => {
       expect(review.text()).toContain('Still being designed');
 
       review.build(id, answerId, '');
-      review.send();
+      review.endRound();
       expect(review.contents.questions).toEqual([]);
     });
 

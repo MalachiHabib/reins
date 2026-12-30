@@ -6,13 +6,14 @@ import { loadWidgetFiles } from '@/review/widgetFiles';
 import type { ReviewWidget } from '@/types/diff';
 
 import {
-  callReview,
   failCommand,
+  type ForReview,
   jsonOption,
   type JsonOption,
   printResult,
+  reviewForAgent,
   reviewOption,
-} from '@/cli/reviewClient';
+} from '@/cli/command';
 
 type MermaidParser = (source: string) => Promise<unknown>;
 
@@ -113,14 +114,10 @@ export function createWidgetCommand(): Command {
     )
     .argument('<files...>', 'widget files to attach')
     .addOption(reviewOption())
-    .action(async (files: string[], opts: { review: string }) => {
+    .action((files: string[], opts: ForReview) => {
       try {
-        const { attached = [] } = await callReview<{ attached?: string[] }>(
-          opts.review,
-          '/api/widget-files',
-          'POST',
-          { paths: files.map((file) => resolve(file)) },
-        );
+        const attached = files.map((file) => resolve(file));
+        reviewForAgent(opts).attachWidgets(attached);
         console.log(JSON.stringify({ success: true, attached }));
       } catch (error) {
         failCommand(error);

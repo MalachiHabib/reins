@@ -1,39 +1,24 @@
-import { createHash } from 'node:crypto';
 import type { Server } from 'node:http';
+import { basename } from 'node:path';
 
-import express, { type Response } from 'express';
+import express from 'express';
 
-import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '@/types/reviews';
-import { getDiffSelectionKey } from '@/utils/diffSelection';
+import { getAgentState } from '@/review/agentStatus';
+import { ReviewError } from '@/review/model';
+import { findReview, listReviews } from '@/review/openReviews';
+import type { Review } from '@/review/review';
+import type { PageState, ReviewSummary } from '@/types/reviews';
 
-import { openReview, type ServedReview } from '@/server/openReview';
-import { pageRoutes } from '@/server/routes/page';
 import { ownRequestsOnly } from '@/server/ownRequestsOnly';
-import { rememberRepo } from '@/review/savedReviews';
+import { pageRoutes } from '@/server/routes/page';
+import { type ServedReview, serveReview } from '@/server/serveReview';
 import {
   parseUserSettingsPatch,
   readUserConfig,
   updateUserClientSettings,
 } from '@/utils/user-config';
 
-const REVIEW_HUES = [215, 28, 140, 275, 330, 180, 0, 50, 245, 90, 300, 195];
-
 const PAGE_CLOSE_GRACE_MS = 2000;
-
-type OpenReview = {
-  id: string;
-  startedAt: string;
-  review: ServedReview;
-  hue: number;
-  endsWithPage: boolean;
-  hasBeenViewed: boolean;
-  terminals: Set<Response>;
-};
-
-function reviewId({ repoPath, selection }: ReviewOptions): string {
-  const source = `${repoPath ?? ''}\n${getDiffSelectionKey(selection)}`;
-  return createHash('sha256').update(source).digest('hex').slice(0, 8);
-}
 
 export function startHub(
   port: number,
@@ -42,122 +27,65 @@ export function startHub(
 ): Promise<Server> {
   const app = express();
   app.use(ownRequestsOnly(host));
-  const reviews = new Map<string, OpenReview>();
+  const served = new Map<string, Promise<ServedReview>>();
+  const viewed = new Set<string>();
   const pages = new Set<string>();
   let appearance: unknown;
 
-  const summaries = (): ReviewSummary[] =>
-    [...reviews.values()].map(({ id, startedAt, review }) => ({
-      id,
-      startedAt,
-      ...review.summary(),
-    }));
-
-  const pickHue = (): number => {
-    const uses = (hue: number) => [...reviews.values()].filter((open) => open.hue === hue).length;
-    return REVIEW_HUES.reduce((best, hue) => (uses(hue) < uses(best) ? hue : best));
+  const stopServing = async (launch: string) => {
+    const serving = served.get(launch);
+    served.delete(launch);
+    await (await serving?.catch(() => undefined))?.close();
   };
 
-  const closeReview = async (open: OpenReview) => {
-    if (reviews.get(open.id) !== open) {
-      return;
+  const serve = (review: Review): Promise<ServedReview> => {
+    const launch = launchOf(review);
+    const serving = served.get(launch) ?? serveReview(review);
+    served.set(launch, serving);
+    serving.catch(() => served.delete(launch));
+    return serving;
+  };
+
+  const openReviews = (): Review[] => {
+    const reviews = listReviews();
+    const launches = new Set(reviews.map(launchOf));
+    for (const launch of served.keys()) {
+      if (!launches.has(launch)) {
+        void stopServing(launch);
+      }
     }
-    reviews.delete(open.id);
-    const comments = open.review.commentsText();
-    for (const terminal of open.terminals) {
-      terminal.end(comments);
-    }
-    await open.review.close();
+    return reviews;
   };
 
   const closeReviewsLeftBehind = () => {
     if (pages.size > 0) {
       return;
     }
-    for (const open of reviews.values()) {
-      if (open.endsWithPage && open.hasBeenViewed) {
-        void closeReview(open);
+    for (const review of openReviews()) {
+      if (review.open.options.endsWithPage && viewed.has(launchOf(review))) {
+        review.close();
       }
     }
-  };
-
-  const reviewNotOpen = (id: string) => {
-    const open =
-      reviews.size > 0 ? `Open reviews: ${[...reviews.keys()].join(', ')}` : 'None are open';
-    return { error: `No open review "${id}". ${open}.` };
   };
 
   app.get('/api/reviews', (_req, res) => {
-    res.json(summaries());
+    res.json(openReviews().map(summaryOf));
   });
 
-  app.post('/api/reviews', express.json({ limit: '100mb' }), async (req, res) => {
-    const options = req.body as ReviewOptions;
-    const id = reviewId(options);
-    const previous = reviews.get(id);
-    const hue = previous?.hue ?? pickHue();
-    try {
-      const review = await openReview(options, hue, previous?.review.widgetFiles);
-      if (options.repoPath) {
-        rememberRepo(options.repoPath);
-      }
-      const replaced = reviews.get(id);
-      if (replaced) {
-        await closeReview(replaced);
-      }
-      reviews.set(id, {
-        id,
-        startedAt: new Date().toISOString(),
-        review,
-        hue,
-        endsWithPage: options.endsWithPage ?? false,
-        hasBeenViewed: false,
-        terminals: new Set(),
-      });
-      res.json({ id, isEmpty: review.isEmpty, warnings: review.warnings } satisfies OpenedReview);
-    } catch (error) {
-      res.status(400).json({ error: error instanceof Error ? error.message : 'Unknown error' });
-    }
-  });
-
-  app.delete('/api/reviews/:id', async (req, res) => {
-    const open = reviews.get(req.params.id);
-    if (!open) {
-      res.status(404).json(reviewNotOpen(req.params.id));
-      return;
-    }
-    await closeReview(open);
-    res.json({ closed: open.id });
-  });
-
-  app.get('/api/reviews/:id/terminal', (req, res) => {
-    const open = reviews.get(req.params.id);
-    if (!open) {
-      res.status(404).json(reviewNotOpen(req.params.id));
-      return;
-    }
-    res.type('text');
-    res.flushHeaders();
-    open.terminals.add(res);
-    res.on('close', () => {
-      open.terminals.delete(res);
-      void closeReview(open);
-    });
-  });
-
-  app.get('/api/state', (req, res) => {
-    const { page, review } = req.query;
+  app.get('/api/state', async (req, res) => {
+    const { page, review: id } = req.query;
     if (typeof page === 'string') {
       pages.add(page);
     }
-    const open = typeof review === 'string' ? reviews.get(review) : undefined;
-    if (open) {
-      open.hasBeenViewed = true;
+    const reviews = openReviews();
+    const shown = reviews.find((review) => review.id === id);
+    if (shown) {
+      viewed.add(launchOf(shown));
     }
     res.json({
-      reviews: summaries(),
+      reviews: reviews.map(summaryOf),
       appearance,
-      review: open?.review.state(),
+      review: shown && (await serve(shown)).state(),
     } satisfies PageState);
   });
 
@@ -189,16 +117,19 @@ export function startHub(
     }
   });
 
-  app.use('/r/:id', (req, res, next) => {
+  app.use('/r/:id', async (req, res, next) => {
     if (!req.path.startsWith('/api/')) {
       next();
       return;
     }
-    const open = reviews.get(req.params.id);
-    if (open) {
-      open.review.router(req, res, next);
-    } else {
-      res.status(404).json(reviewNotOpen(req.params.id));
+    try {
+      const { router } = await serve(findReview(req.params.id));
+      router(req, res, next);
+    } catch (error) {
+      if (!(error instanceof ReviewError)) {
+        throw error;
+      }
+      res.status(404).json({ error: error.message });
     }
   });
 
@@ -208,17 +139,35 @@ export function startHub(
     const server = app.listen(port, host, (error?: Error) =>
       error ? reject(error) : resolve(server),
     );
-    app.delete('/api/server', async (_req, res) => {
-      await Promise.all([...reviews.values()].map(closeReview));
+    app.delete('/api/server', (_req, res) => {
       res.json({ stopped: true });
       server.close();
       server.closeIdleConnections();
       setTimeout(() => server.closeAllConnections(), 100).unref();
     });
     server.on('close', () => {
-      for (const open of reviews.values()) {
-        void open.review.close();
+      for (const launch of served.keys()) {
+        void stopServing(launch);
       }
     });
   });
+}
+
+const launchOf = ({ open }: Review): string => `${open.id} ${open.startedAt}`;
+
+function summaryOf(review: Review): ReviewSummary {
+  const { id, startedAt, repoPath, branch, hue, options } = review.open;
+  const submissions = review.submissions();
+  return {
+    id,
+    startedAt,
+    repoName: basename(repoPath),
+    branch,
+    title: options.title,
+    description: options.description,
+    hue,
+    threads: review.contents.comments.length,
+    agent: getAgentState(submissions),
+    workingSince: submissions.workingSince ?? undefined,
+  };
 }

@@ -1,22 +1,24 @@
 import { Command } from 'commander';
 
+import { findReview } from '@/review/openReviews';
+
 import {
-  closeReview,
   failCommand,
+  type ForReview,
   jsonOption,
   type JsonOption,
   printResult,
   reviewOption,
-} from '@/cli/reviewClient';
+} from '@/cli/command';
 
 export function createStopCommand(): Command {
   return new Command('stop')
     .description('Close a review. Its comments stay saved for the next launch')
     .addOption(reviewOption())
     .addOption(jsonOption())
-    .action(async ({ review, ...output }: { review: string } & JsonOption) => {
+    .action(({ review, ...output }: ForReview & JsonOption) => {
       try {
-        await closeReview(review);
+        findReview(review, process.cwd()).close();
         printResult(output, `Closed review ${review}.`, { closed: review });
       } catch (error) {
         failCommand(error, output);
