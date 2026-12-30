@@ -10,97 +10,44 @@ const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 600;
 const SIDEBAR_DEFAULT_WIDTH = 280;
 
-const parseDiffViewMode = (value: unknown): DiffViewMode | null => {
-  switch (value) {
-    case 'split':
-    case 'side-by-side':
-    case 'unified':
-    case 'inline':
-      return normalizeDiffViewMode(value);
-    default:
-      return null;
-  }
-};
-
-const getStoredDiffViewMode = (): DiffViewMode | null => {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-
-  try {
-    return parseDiffViewMode(window.localStorage.getItem(DIFF_VIEW_MODE_STORAGE_KEY));
-  } catch {
-    return null;
-  }
-};
-
-const getInitialDiffViewMode = () => getStoredDiffViewMode() ?? DEFAULT_DIFF_VIEW_MODE;
-
-const clampSidebarWidth = (width: number) =>
-  Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width));
-
-const getStoredSidebarWidth = (): number | null => {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-  const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
-  if (!stored) {
-    return null;
-  }
-  const parsed = Number.parseInt(stored, 10);
-  if (!Number.isFinite(parsed)) {
-    return null;
-  }
-  return clampSidebarWidth(parsed);
-};
-
-const getInitialSidebarWidth = () => getStoredSidebarWidth() ?? SIDEBAR_DEFAULT_WIDTH;
-
 export function useLayoutSettings() {
-  const [diffMode, setDiffMode] = useState<DiffViewMode>(getInitialDiffViewMode);
-  const [sidebarWidth, setSidebarWidth] = useState(getInitialSidebarWidth);
+  const [diffMode, setDiffMode] = useState(initialDiffMode);
+  const [sidebarWidth, setSidebarWidth] = useState(initialSidebarWidth);
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
 
   const changeDiffMode = useCallback((mode: DiffViewMode) => {
     setDiffMode(mode);
-    try {
-      window.localStorage.setItem(DIFF_VIEW_MODE_STORAGE_KEY, mode);
-    } catch {}
+    writeLocal(DIFF_VIEW_MODE_STORAGE_KEY, mode);
     saveClientSettings({ diffViewMode: mode });
   }, []);
 
   useFirstClientSettings((client) => {
-    const seed: Record<string, unknown> = {};
-
-    const remoteDiffViewMode = parseDiffViewMode(client.diffViewMode);
-    if (remoteDiffViewMode) {
-      setDiffMode(remoteDiffViewMode);
-    } else {
-      const localDiffViewMode = getStoredDiffViewMode();
-      if (localDiffViewMode) {
-        seed.diffViewMode = localDiffViewMode;
-      }
+    const savedMode = parseDiffViewMode(client.diffViewMode);
+    const savedWidth = parseSidebarWidth(client.sidebarWidth);
+    if (savedMode !== null) {
+      setDiffMode(savedMode);
+    }
+    if (savedWidth !== null) {
+      setSidebarWidth(savedWidth);
     }
 
-    if (typeof client.sidebarWidth === 'number' && Number.isFinite(client.sidebarWidth)) {
-      setSidebarWidth(clampSidebarWidth(client.sidebarWidth));
-    } else {
-      const localSidebarWidth = getStoredSidebarWidth();
-      if (localSidebarWidth !== null) {
-        seed.sidebarWidth = localSidebarWidth;
-      }
+    const unsaved: Record<string, unknown> = {};
+    const localMode = localDiffMode();
+    if (savedMode === null && localMode !== null) {
+      unsaved.diffViewMode = localMode;
     }
-
-    if (Object.keys(seed).length > 0) {
-      saveClientSettings(seed);
+    const localWidth = localSidebarWidth();
+    if (savedWidth === null && localWidth !== null) {
+      unsaved.sidebarWidth = localWidth;
+    }
+    if (Object.keys(unsaved).length > 0) {
+      saveClientSettings(unsaved);
     }
   });
 
   const skipInitialSidebarWidthSaveRef = useRef(true);
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarWidth));
-    } catch {}
+    writeLocal(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarWidth));
     if (skipInitialSidebarWidthSaveRef.current) {
       skipInitialSidebarWidthSaveRef.current = false;
       return;
@@ -108,29 +55,82 @@ export function useLayoutSettings() {
     saveClientSettings({ sidebarWidth });
   }, [sidebarWidth]);
 
-  const startSidebarResize = (e: React.MouseEvent) => {
-    e.preventDefault();
+  function startSidebarResize(event: React.MouseEvent): void {
+    event.preventDefault();
     setIsResizingSidebar(true);
-    const startX = e.clientX;
+    const startX = event.clientX;
     const startWidth = sidebarWidth;
 
-    const handleMouseMove = (move: MouseEvent) => {
-      const newWidth = Math.max(
-        SIDEBAR_MIN_WIDTH,
-        Math.min(SIDEBAR_MAX_WIDTH, startWidth + (move.clientX - startX)),
-      );
-      setSidebarWidth(newWidth);
-    };
+    function handleMouseMove(move: MouseEvent): void {
+      setSidebarWidth(clampSidebarWidth(startWidth + move.clientX - startX));
+    }
 
-    const handleMouseUp = () => {
+    function handleMouseUp(): void {
       setIsResizingSidebar(false);
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
-    };
+    }
 
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
-  };
+  }
 
   return { diffMode, changeDiffMode, sidebarWidth, isResizingSidebar, startSidebarResize };
+}
+
+function initialDiffMode(): DiffViewMode {
+  const saved = localDiffMode();
+  if (saved === null) {
+    return DEFAULT_DIFF_VIEW_MODE;
+  }
+  return saved;
+}
+
+function initialSidebarWidth(): number {
+  const saved = localSidebarWidth();
+  if (saved === null) {
+    return SIDEBAR_DEFAULT_WIDTH;
+  }
+  return saved;
+}
+
+function localDiffMode(): DiffViewMode | null {
+  return parseDiffViewMode(readLocal(DIFF_VIEW_MODE_STORAGE_KEY));
+}
+
+function localSidebarWidth(): number | null {
+  const saved = readLocal(SIDEBAR_WIDTH_STORAGE_KEY);
+  return parseSidebarWidth(Number.parseInt(saved || '', 10));
+}
+
+function clampSidebarWidth(width: number): number {
+  return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width));
+}
+
+function parseDiffViewMode(value: unknown): DiffViewMode | null {
+  if (value === 'split' || value === 'side-by-side' || value === 'unified' || value === 'inline') {
+    return normalizeDiffViewMode(value);
+  }
+  return null;
+}
+
+function parseSidebarWidth(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return clampSidebarWidth(value);
+  }
+  return null;
+}
+
+function readLocal(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocal(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {}
 }

@@ -7,73 +7,56 @@ export type FrontmatterDiffEntry = {
   newValue: unknown;
 };
 
-function canonicalize(value: unknown): unknown {
-  if (value === null || typeof value !== 'object') {
-    return value;
-  }
-  if (value instanceof Date) {
-    return value.toISOString();
-  }
-  if (Array.isArray(value)) {
-    return value.map(canonicalize);
-  }
-  const record = value as Record<string, unknown>;
-  const sortedKeys = Object.keys(record).toSorted();
-  const sorted: Record<string, unknown> = {};
-  for (const k of sortedKeys) {
-    sorted[k] = canonicalize(record[k]);
-  }
-  return sorted;
-}
-
-function canonicalStringify(value: unknown): string {
-  return JSON.stringify(canonicalize(value));
-}
-
 export function computeFrontmatterDiff(
   oldData: Record<string, unknown> | null,
   newData: Record<string, unknown> | null,
 ): FrontmatterDiffEntry[] {
-  if (newData === null) {
-    if (oldData === null) {
-      return [];
-    }
-    return Object.keys(oldData).map((key) => ({
-      key,
-      status: 'removed',
-      oldValue: oldData[key],
-      newValue: undefined,
-    }));
+  const before = fieldsOf(oldData);
+  const after = fieldsOf(newData);
+  const keys = new Set([...Object.keys(after), ...Object.keys(before)]);
+
+  return [...keys].map((key) => ({
+    key,
+    status: getStatus(key, before, after),
+    oldValue: before[key],
+    newValue: after[key],
+  }));
+}
+
+function fieldsOf(data: Record<string, unknown> | null): Record<string, unknown> {
+  if (data === null) {
+    return {};
+  }
+  return data;
+}
+
+function getStatus(
+  key: string,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): FrontmatterDiffStatus {
+  if (!(key in before)) {
+    return 'added';
+  }
+  if (!(key in after)) {
+    return 'removed';
+  }
+  if (isSame(before[key], after[key])) {
+    return 'unchanged';
+  }
+  return 'modified';
+}
+
+function isSame(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a, sortKeys) === JSON.stringify(b, sortKeys);
+}
+
+function sortKeys(_key: string, value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
   }
 
-  if (oldData === null) {
-    return Object.keys(newData).map((key) => ({
-      key,
-      status: 'added',
-      oldValue: undefined,
-      newValue: newData[key],
-    }));
-  }
-
-  const entries: FrontmatterDiffEntry[] = [];
-
-  for (const key of Object.keys(newData)) {
-    if (!(key in oldData)) {
-      entries.push({ key, status: 'added', oldValue: undefined, newValue: newData[key] });
-      continue;
-    }
-    const oldValue = oldData[key];
-    const newValue = newData[key];
-    const status =
-      canonicalStringify(oldValue) === canonicalStringify(newValue) ? 'unchanged' : 'modified';
-    entries.push({ key, status, oldValue, newValue });
-  }
-
-  for (const key of Object.keys(oldData)) {
-    if (!(key in newData)) {
-      entries.push({ key, status: 'removed', oldValue: oldData[key], newValue: undefined });
-    }
-  }
-
-  return entries;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).toSorted();
+  return Object.fromEntries(keys.map((key) => [key, record[key]]));
 }

@@ -2,160 +2,136 @@ import type { ReactNode } from 'react';
 
 import type { FrontmatterDiffEntry } from '@/client/markdown/frontmatterDiff';
 
-type FrontmatterSnapshotProps = {
-  mode: 'snapshot';
-  data: Record<string, unknown> | null;
-  label?: string;
-};
+export type FrontmatterTableProps = { label?: string } & (
+  | { mode: 'snapshot'; data: Record<string, unknown> | null }
+  | { mode: 'diff'; entries: FrontmatterDiffEntry[] }
+);
 
-type FrontmatterDiffProps = {
-  mode: 'diff';
-  entries: FrontmatterDiffEntry[];
-  label?: string;
-};
+const CELL_CLASS = 'px-3 py-2 border border-github-border';
 
-export type FrontmatterTableProps = FrontmatterSnapshotProps | FrontmatterDiffProps;
-
-function renderValue(value: unknown, depth: number): ReactNode {
-  if (value === null) {
-    return <span className="text-github-text-muted italic">null</span>;
+export function FrontmatterTable(props: FrontmatterTableProps) {
+  if (props.mode === 'diff') {
+    return <DiffTable label={props.label} entries={props.entries} />;
   }
-  if (value === undefined) {
-    return <span className="text-github-text-muted italic">undefined</span>;
+  if (props.data === null) {
+    return null;
   }
-  if (typeof value === 'string') {
-    if (value === '') {
-      return <span className="text-github-text-muted italic">&quot;&quot;</span>;
-    }
-    return <span>{value}</span>;
-  }
-  if (typeof value === 'boolean' || typeof value === 'number') {
-    return <span>{String(value)}</span>;
-  }
-  if (value instanceof Date) {
-    return <span>{value.toISOString()}</span>;
-  }
-  if (Array.isArray(value)) {
-    return <pre className="whitespace-pre-wrap text-xs font-mono">{JSON.stringify(value)}</pre>;
-  }
-  if (typeof value === 'object') {
-    if (depth === 0) {
-      const entries = Object.entries(value as Record<string, unknown>);
-      return (
-        <table className="w-full border-collapse text-xs border border-github-border">
-          <tbody>
-            {entries.map(([k, v]) => (
-              <tr key={k} className="border-b border-github-border">
-                <td className="px-2 py-1 border border-github-border font-mono w-1/3">{k}</td>
-                <td className="px-2 py-1 border border-github-border">
-                  {renderValue(v, depth + 1)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      );
-    }
-    return (
-      <pre className="whitespace-pre-wrap text-xs font-mono">{JSON.stringify(value, null, 2)}</pre>
-    );
-  }
-  return <span>{String(value)}</span>;
+  return <SnapshotTable label={props.label} data={props.data} />;
 }
 
-function KeyValueRow({ keyName, value }: { keyName: string; value: unknown }) {
-  return (
-    <tr className="border-b border-github-border">
-      <td className="px-3 py-2 border border-github-border font-mono align-top">{keyName}</td>
-      <td className="px-3 py-2 border border-github-border">{renderValue(value, 0)}</td>
-    </tr>
-  );
-}
-
-function KeyDiffRow({ entry }: { entry: FrontmatterDiffEntry }) {
-  const beforeCellClass =
-    entry.status === 'removed' || entry.status === 'modified' ? 'bg-diff-deletion-bg' : '';
-  const afterCellClass =
-    entry.status === 'added' || entry.status === 'modified' ? 'bg-diff-addition-bg' : '';
-
-  return (
-    <tr className="border-b border-github-border">
-      <td className="px-3 py-2 border border-github-border font-mono align-top">{entry.key}</td>
-      <td className={`px-3 py-2 border border-github-border align-top ${beforeCellClass}`}>
-        {entry.status === 'added' ? null : renderValue(entry.oldValue, 0)}
-      </td>
-      <td className={`px-3 py-2 border border-github-border align-top ${afterCellClass}`}>
-        {entry.status === 'removed' ? null : renderValue(entry.newValue, 0)}
-      </td>
-    </tr>
-  );
-}
-
-function SnapshotView({ data, label }: { data: Record<string, unknown> | null; label?: string }) {
-  if (data === null) {
+function DiffTable({ label, entries }: { label?: string; entries: FrontmatterDiffEntry[] }) {
+  if (entries.length === 0) {
     return null;
   }
 
+  return (
+    <TableFrame label={label} keyWidth="w-1/5" headings={['Before', 'After']}>
+      {entries.map((entry) => (
+        <KeyDiffRow key={entry.key} entry={entry} />
+      ))}
+    </TableFrame>
+  );
+}
+
+function SnapshotTable({ label, data }: { label?: string; data: Record<string, unknown> }) {
   const entries = Object.entries(data);
   if (entries.length === 0) {
     return null;
   }
 
   return (
-    <div className="overflow-x-auto mb-4">
-      {label && <div className="text-sm text-github-text-muted mb-1">{label}</div>}
-      <table className="w-full border-collapse text-sm border border-github-border">
-        <thead className="bg-github-bg-secondary">
-          <tr className="border-b border-github-border">
-            <th className="px-3 py-2 text-left font-semibold border border-github-border w-1/3">
-              Key
-            </th>
-            <th className="px-3 py-2 text-left font-semibold border border-github-border">Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map(([key, value]) => (
-            <KeyValueRow key={key} keyName={key} value={value} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <TableFrame label={label} keyWidth="w-1/3" headings={['Value']}>
+      {entries.map(([key, value]) => (
+        <tr key={key} className="border-b border-github-border">
+          <td className={`${CELL_CLASS} font-mono align-top`}>{key}</td>
+          <td className={CELL_CLASS}>{renderValue(value, 0)}</td>
+        </tr>
+      ))}
+    </TableFrame>
   );
 }
 
-function DiffView({ entries, label }: { entries: FrontmatterDiffEntry[]; label?: string }) {
-  if (entries.length === 0) {
-    return null;
-  }
+type TableFrameProps = {
+  label?: string;
+  keyWidth: string;
+  headings: string[];
+  children: ReactNode;
+};
 
+function TableFrame({ label, keyWidth, headings, children }: TableFrameProps) {
   return (
     <div className="overflow-x-auto mb-4">
       {label && <div className="text-sm text-github-text-muted mb-1">{label}</div>}
       <table className="w-full border-collapse text-sm border border-github-border">
         <thead className="bg-github-bg-secondary">
           <tr className="border-b border-github-border">
-            <th className="px-3 py-2 text-left font-semibold border border-github-border w-1/5">
-              Key
-            </th>
-            <th className="px-3 py-2 text-left font-semibold border border-github-border">
-              Before
-            </th>
-            <th className="px-3 py-2 text-left font-semibold border border-github-border">After</th>
+            <th className={`${CELL_CLASS} text-left font-semibold ${keyWidth}`}>Key</th>
+            {headings.map((heading) => (
+              <th key={heading} className={`${CELL_CLASS} text-left font-semibold`}>
+                {heading}
+              </th>
+            ))}
           </tr>
         </thead>
-        <tbody>
-          {entries.map((entry) => (
-            <KeyDiffRow key={entry.key} entry={entry} />
-          ))}
-        </tbody>
+        <tbody>{children}</tbody>
       </table>
     </div>
   );
 }
 
-export function FrontmatterTable(props: FrontmatterTableProps): React.JSX.Element | null {
-  if (props.mode === 'snapshot') {
-    return <SnapshotView data={props.data} label={props.label} />;
+function KeyDiffRow({ entry }: { entry: FrontmatterDiffEntry }) {
+  const hasBefore = entry.status !== 'added';
+  const hasAfter = entry.status !== 'removed';
+  const isChanged = entry.status !== 'unchanged';
+  const beforeClass = hasBefore && isChanged ? 'bg-diff-deletion-bg' : '';
+  const afterClass = hasAfter && isChanged ? 'bg-diff-addition-bg' : '';
+
+  return (
+    <tr className="border-b border-github-border">
+      <td className={`${CELL_CLASS} font-mono align-top`}>{entry.key}</td>
+      <td className={`${CELL_CLASS} align-top ${beforeClass}`}>
+        {hasBefore && renderValue(entry.oldValue, 0)}
+      </td>
+      <td className={`${CELL_CLASS} align-top ${afterClass}`}>
+        {hasAfter && renderValue(entry.newValue, 0)}
+      </td>
+    </tr>
+  );
+}
+
+function renderValue(value: unknown, depth: number): ReactNode {
+  if (value === '') {
+    return <span className="text-github-text-muted italic">&quot;&quot;</span>;
   }
-  return <DiffView entries={props.entries} label={props.label} />;
+  if (value === null || value === undefined) {
+    return <span className="text-github-text-muted italic">{String(value)}</span>;
+  }
+  if (value instanceof Date) {
+    return <span>{value.toISOString()}</span>;
+  }
+  if (typeof value !== 'object') {
+    return <span>{String(value)}</span>;
+  }
+  if (Array.isArray(value)) {
+    return <pre className="whitespace-pre-wrap text-xs font-mono">{JSON.stringify(value)}</pre>;
+  }
+  if (depth > 0) {
+    return (
+      <pre className="whitespace-pre-wrap text-xs font-mono">{JSON.stringify(value, null, 2)}</pre>
+    );
+  }
+  return (
+    <table className="w-full border-collapse text-xs border border-github-border">
+      <tbody>
+        {Object.entries(value).map(([key, nested]) => (
+          <tr key={key} className="border-b border-github-border">
+            <td className="px-2 py-1 border border-github-border font-mono w-1/3">{key}</td>
+            <td className="px-2 py-1 border border-github-border">
+              {renderValue(nested, depth + 1)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
