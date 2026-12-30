@@ -40,6 +40,9 @@ Pick what helps this change. Nothing here is required.
   Use it when the user asks, or offer it for generated files that bury the change.
 - **Widgets:** `reins widget check <files>` checks them; `reins widget attach --review <id> <files>`
   adds them to an open review, such as a Markdown summary page. Edits to an attached file show live.
+- **Test runs:** attach the JUnit XML report your test runner writes (`.xml`), and reins shows its
+  passed, failed and skipped counts and each failure, read from the report itself. Re-run the tests
+  and the widget updates.
 - **Diagrams:** a widget that shows how parts fit together (below). Use one when a change crosses
   modules, when order matters, or when the user asks to see something. Skip it for a change that
   reads fine as a diff.
@@ -67,7 +70,7 @@ reins hub                  # one page over every open review (port: $REINS_HUB_P
 | `reins commit propose --review <id> --message <m>`         | Propose a commit message for approval                                                    |
 | `reins question answer --review <id> <question-id> '<md>'` | Answer a question asked while looking closer at code                                     |
 | `reins noise hide --review <id> '<glob>'`                  | Hide files in this review only                                                           |
-| `reins widget check <files>`                               | Check a diagram, Markdown or plan page widget                                            |
+| `reins widget check <files>`                               | Check a diagram, Markdown, plan page or test report widget                               |
 | `reins widget attach --review <id> <files>`                | Add widget files to an open review                                                       |
 
 Run `reins <command> --help` for every option; `reins comment add --help` shows the comment JSON.

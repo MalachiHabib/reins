@@ -90,7 +90,7 @@ export function createWidgetCommand(): Command {
   widget
     .command('check')
     .description(
-      'Check widget files (.mmd, .mermaid, .c4, .likec4, .html, .md or JSON) load and their Mermaid and LikeC4 diagrams parse',
+      'Check widget files (.mmd, .mermaid, .c4, .likec4, .html, .md, JUnit .xml or JSON) load and their Mermaid and LikeC4 diagrams parse',
     )
     .argument('<files...>', 'widget files to check')
     .addOption(jsonOption())
