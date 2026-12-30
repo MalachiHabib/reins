@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 
 import type { DiffFile } from '@/types/diff';
 import type { CodeSpot } from '@/review/model';
-import { getAgentState, type ReviewSubmissions } from '@/review/agentStatus';
+import { getAgentState, type AgentStatus } from '@/review/agentStatus';
 import { isOpenQuestion } from '@/review/immediateQuestions';
 import type { LookPaneProps } from '@/client/looks/LookPane';
 import type { useReview } from '@/client/useReview';
@@ -39,7 +39,7 @@ export function useLookPane({ review, report }: UseLookPaneOptions) {
     : undefined;
 
   const lookPaneProps = (view: {
-    submissions: ReviewSubmissions | null;
+    agentStatus: AgentStatus | null;
     filesByPath: Map<string, DiffFile>;
     version: number;
     syntaxTheme: LookPaneProps['syntaxTheme'];
@@ -47,7 +47,7 @@ export function useLookPane({ review, report }: UseLookPaneOptions) {
     lookAt && {
       spot: lookAt,
       question: activeQuestion,
-      agent: view.submissions ? getAgentState(view.submissions) : 'away',
+      agent: view.agentStatus ? getAgentState(view.agentStatus) : 'away',
       changedFiles: new Set(view.filesByPath.keys()),
       version: view.version,
       syntaxTheme: view.syntaxTheme,

@@ -1,14 +1,16 @@
 import type { ImmediateQuestion, QuestionMessage, CodeSpot } from '@/review/model';
 
-const formatSpot = ({ file, start, end }: CodeSpot): string =>
-  start === end ? `${file}:L${start}` : `${file}:L${start}-L${end}`;
+const formatSpot = (spot: CodeSpot): string =>
+  spot.start === spot.end
+    ? `${spot.file}:L${spot.start}`
+    : `${spot.file}:L${spot.start}-L${spot.end}`;
 
 export const isOpenQuestion = (
   question: ImmediateQuestion,
   commentIds: ReadonlySet<string>,
 ): boolean => question.commentId === undefined || !commentIds.has(question.commentId);
 
-export const isWaiting = (question: ImmediateQuestion): boolean =>
+export const isUnanswered = (question: ImmediateQuestion): boolean =>
   question.messages.at(-1)?.from === 'reviewer';
 
 const formatMessage = (message: QuestionMessage) => {
@@ -17,10 +19,10 @@ const formatMessage = (message: QuestionMessage) => {
   return `${who}${where}: ${message.body}`;
 };
 
-export function formatQuestion(question: ImmediateQuestion, isFirst: boolean): string {
+export function formatQuestion(question: ImmediateQuestion, isNewToAgent: boolean): string {
   const lastAnswer = question.messages.map((message) => message.from).lastIndexOf('agent');
-  const messages = isFirst ? question.messages : question.messages.slice(lastAnswer + 1);
-  const name = question.name ? ` (${question.name})` : '';
+  const messages = isNewToAgent ? question.messages : question.messages.slice(lastAnswer + 1);
+  const name = question.enclosingName ? ` (${question.enclosingName})` : '';
   return [
     `Immediate question ${question.id} on ${formatSpot(question)}${name}`,
     ...messages.map(formatMessage),

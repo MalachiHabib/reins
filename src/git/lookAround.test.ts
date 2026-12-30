@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { enclosing, lookAround } from '@/git/lookAround';
+import { Worktree } from '@/git/worktree';
 
 describe('enclosing', () => {
   const ts = [
@@ -58,7 +59,7 @@ describe('lookAround', () => {
   };
   const look = (file: string, line: number, name?: string) =>
     lookAround({
-      repoPath: repo,
+      worktree: new Worktree(repo),
       ref: undefined,
       read: (from) => readFile(join(repo, from), 'utf8'),
       file,

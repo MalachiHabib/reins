@@ -1,88 +1,100 @@
-import { headCommit, readRepoState } from '@/git/repoState';
+import type { Worktree } from '@/git/worktree';
 
 import {
-  type CommitAsk,
-  commitAsk,
+  type CommitTask,
+  toCommitTask,
   type CommitRequest,
   type CommitState,
   formatCommitRequest,
 } from '@/review/commitRequest';
 import { ReviewError } from '@/review/model';
 
+export type CommitProgress = { request: CommitRequest | null; headAtApproval?: string };
+
 type CommitFlowOptions = {
-  repoPath: string;
+  worktree: Worktree;
   isWorkingTree: boolean;
-  wakeAgent: () => number;
-  onChange: () => void;
+  read: () => CommitProgress;
+  write: (progress: CommitProgress) => void;
+  update: (makeChanges: () => void) => void;
+  startNextSend: () => number;
 };
 
 export class CommitFlow {
-  request: CommitRequest | null = null;
-  private headAtApproval: string | undefined;
-
   constructor(private readonly options: CommitFlowOptions) {}
 
+  private get request(): CommitRequest | null {
+    return this.options.read().request;
+  }
+
   state(): CommitState {
-    const { isWorkingTree, repoPath } = this.options;
-    return { request: this.request, repo: isWorkingTree ? readRepoState(repoPath) : null };
+    const { isWorkingTree, worktree } = this.options;
+    return { request: this.request, repo: isWorkingTree ? worktree.state() : null };
   }
 
   isCommitting(): boolean {
     return this.request?.status === 'approved' || this.request?.status === 'committed';
   }
 
-  textFor(send: number): string {
-    return this.request?.send === send ? formatCommitRequest(this.request) : '';
+  textForSend(sendNumber: number): string {
+    return this.request?.sendNumber === sendNumber ? formatCommitRequest(this.request) : '';
   }
 
-  askFor(send: number): CommitAsk | null {
-    return this.request?.send === send ? commitAsk(this.request) : null;
+  taskForSend(sendNumber: number): CommitTask | null {
+    return this.request?.sendNumber === sendNumber ? toCommitTask(this.request) : null;
   }
 
   askForMessage(notes: string): void {
-    const message = this.request?.status === 'proposed' ? this.request.message : '';
-    this.askAgent({ status: 'requested', notes, message });
+    this.options.update(() => {
+      const message = this.request?.status === 'proposed' ? this.request.message : '';
+      this.askAgent({ status: 'requested', notes, message });
+    });
   }
 
   propose(message: string): void {
-    needsMessage(message);
-    if (this.request?.status !== 'requested') {
-      throw new ReviewError('conflict', 'The reviewer has not asked for a commit');
-    }
-    this.set({ ...this.request, status: 'proposed', message });
+    requireMessage(message);
+    this.options.update(() => {
+      if (this.request?.status !== 'requested') {
+        throw new ReviewError('conflict', 'The reviewer has not asked for a commit');
+      }
+      this.set({ ...this.request, status: 'proposed', message });
+    });
   }
 
   approve(message: string): void {
-    needsMessage(message);
-    if (this.request?.status !== 'proposed') {
-      throw new ReviewError('conflict', 'There is no proposal to approve');
-    }
-    this.headAtApproval = headCommit(this.options.repoPath);
-    this.askAgent({ status: 'approved', message });
+    requireMessage(message);
+    this.options.update(() => {
+      if (this.request?.status !== 'proposed') {
+        throw new ReviewError('conflict', 'There is no proposal to approve');
+      }
+      this.askAgent({ status: 'approved', message }, this.options.worktree.head());
+    });
   }
 
   askForPush(): void {
-    const isBusy = this.request !== null && this.request.status !== 'committed';
-    if (isBusy || !this.state().repo?.canPush) {
-      throw new ReviewError('conflict', 'There is nothing to push');
-    }
-    this.askAgent({ status: 'pushing' });
+    this.options.update(() => {
+      const isBusy = this.request !== null && this.request.status !== 'committed';
+      if (isBusy || !this.state().repo?.canPush) {
+        throw new ReviewError('conflict', 'There is nothing to push');
+      }
+      this.askAgent({ status: 'pushing' });
+    });
   }
 
   cancel(): void {
     this.set(null);
   }
 
-  settle(after: number): void {
-    const { request } = this;
-    if (!request || after < request.send) {
+  recordSendFinished(finishedSend: number): void {
+    const { request, headAtApproval } = this.options.read();
+    if (!request || finishedSend < request.sendNumber) {
       return;
     }
     if (request.status === 'requested') {
       this.set(null);
     }
     if (request.status === 'approved') {
-      const isCommitted = headCommit(this.options.repoPath) !== this.headAtApproval;
+      const isCommitted = this.options.worktree.head() !== headAtApproval;
       this.set({ ...request, status: isCommitted ? 'committed' : 'proposed' });
     }
     if (request.status === 'pushing') {
@@ -92,21 +104,20 @@ export class CommitFlow {
 
   private askAgent(
     request: Pick<CommitRequest, 'status'> & Partial<Omit<CommitRequest, 'send'>>,
+    headAtApproval?: string,
   ): void {
-    const send = this.options.wakeAgent();
-    this.set({ notes: '', message: '', ...request, send });
+    const send = this.options.startNextSend();
+    this.set({ notes: '', message: '', ...request, sendNumber: send }, headAtApproval);
   }
 
-  private set(next: CommitRequest | null): void {
-    if (next === this.request) {
-      return;
+  private set(request: CommitRequest | null, headAtApproval?: string): void {
+    if (request !== this.request) {
+      this.options.write({ request, headAtApproval });
     }
-    this.request = next;
-    this.options.onChange();
   }
 }
 
-function needsMessage(message: string): void {
+function requireMessage(message: string): void {
   if (!message) {
     throw new ReviewError('invalid', 'A commit message is required');
   }

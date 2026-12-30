@@ -1,84 +1,91 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { git, sharedGitDir } from '@/git/git';
+import { git } from '@/git/git';
+import { Worktree } from '@/git/worktree';
 import { getUserConfigPath } from '@/utils/user-config';
 
-export type SavedReviews = {
-  gitDir: string;
+import { readJson, writeJson } from '@/review/jsonFile';
+import { listFolder } from '@/review/reviewStore';
+
+export type SearchFrom = { near?: string };
+
+export type RepoReviewFiles = {
+  gitFolder: string;
   files: string[];
   refs: string[];
 };
 
 const reposFile = () => join(dirname(getUserConfigPath()), 'repos.json');
 
-function readRepos(): string[] {
-  try {
-    const repos: unknown = JSON.parse(readFileSync(reposFile(), 'utf8'));
-    return Array.isArray(repos) ? repos.filter((repo) => typeof repo === 'string') : [];
-  } catch {
-    return [];
-  }
+function readGitFolders(): string[] {
+  const repos = readJson(reposFile());
+  return Array.isArray(repos) ? repos.filter((repo) => typeof repo === 'string') : [];
 }
 
-function writeRepos(repos: string[]): void {
-  const file = reposFile();
-  mkdirSync(dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(repos, null, 2)}\n`);
-  renameSync(temp, file);
-}
-
-export function rememberRepo(repoPath: string): void {
-  const gitDir = sharedGitDir(repoPath);
+export function rememberGitFolder(worktree: Worktree): boolean {
+  const gitDir = worktree.sharedGitFolder();
   if (!gitDir) {
-    return;
+    return false;
   }
-  const repos = readRepos();
+  const repos = readGitFolders();
   if (repos.includes(gitDir)) {
-    return;
+    return true;
   }
   try {
-    writeRepos([...repos, gitDir]);
-  } catch (error) {
-    console.error('Failed to save the list of repositories:', error);
-  }
-}
-
-function list(folder: string): string[] {
-  try {
-    return readdirSync(folder);
+    writeJson(reposFile(), [...repos, gitDir]);
+    return true;
   } catch {
-    return [];
+    return false;
   }
 }
 
-function savedIn(gitDir: string): SavedReviews {
-  const worktrees = join(gitDir, 'worktrees');
-  const folders = [gitDir, ...list(worktrees).map((name) => join(worktrees, name))];
-  const files = folders.flatMap((folder) => {
-    const reviews = join(folder, 'reins', 'reviews');
-    return list(reviews).map((name) => join(reviews, name));
+function knownGitFolders(from: SearchFrom): string[] {
+  const { near } = from;
+  const here = near && new Worktree(near).sharedGitFolder();
+  return [...new Set([...(here ? [here] : []), ...readGitFolders()])];
+}
+
+function reinsFoldersIn(gitFolder: string): string[] {
+  const worktrees = join(gitFolder, 'worktrees');
+  return [gitFolder, ...listFolder(worktrees).map((name) => join(worktrees, name))].map((folder) =>
+    join(folder, 'reins'),
+  );
+}
+
+export function reviewFolders(from: SearchFrom): string[] {
+  return knownGitFolders(from).flatMap(reinsFoldersIn);
+}
+
+function savedIn(gitFolder: string): RepoReviewFiles {
+  const files = reinsFoldersIn(gitFolder).flatMap((folder) => {
+    const reviews = join(folder, 'reviews');
+    return listFolder(reviews).map((name) => join(reviews, name));
   });
   let refs: string[] = [];
   try {
-    refs = git(gitDir, ['--git-dir', gitDir, 'for-each-ref', '--format=%(refname)', 'refs/reins/'])
+    refs = git(gitFolder, [
+      '--git-dir',
+      gitFolder,
+      'for-each-ref',
+      '--format=%(refname)',
+      'refs/reins/',
+    ])
       .split('\n')
       .filter(Boolean);
   } catch {}
-  return { gitDir, files, refs };
+  return { gitFolder, files, refs };
 }
 
-export function findSavedReviews(repoPath: string): SavedReviews[] {
-  const here = sharedGitDir(repoPath);
-  return [...new Set([...readRepos(), ...(here ? [here] : [])])]
+export function findSavedReviews(from: SearchFrom): RepoReviewFiles[] {
+  return knownGitFolders(from)
     .map(savedIn)
     .filter(({ files, refs }) => files.length > 0 || refs.length > 0);
 }
 
-export function deleteSavedReviews(saved: SavedReviews[]): void {
-  for (const { gitDir, files, refs } of saved) {
+export function deleteSavedReviews(saved: RepoReviewFiles[]): void {
+  for (const { gitFolder: gitDir, files, refs } of saved) {
     for (const file of files) {
       rmSync(file, { force: true });
     }

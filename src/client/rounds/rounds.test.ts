@@ -15,7 +15,7 @@ const thread = (id: string, file: string, ...messages: [string, number?][]): Com
   })),
 });
 
-const rounds = [1, 2].map((n) => ({ n, send: n, sentAt: '' }));
+const rounds = [1, 2].map((n) => ({ number: n, sendNumber: n, sentAt: '' }));
 const fromAgent = (threads: CommentThread[]) =>
   splitRounds(threads, rounds).contents.map((content) => content.fromAgent.map(({ id }) => id));
 

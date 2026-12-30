@@ -12,7 +12,7 @@ import { createCommentCommand } from '@/cli/comment';
 import { createCommitCommand } from '@/cli/commit';
 import { createQuestionCommand } from '@/cli/question';
 import { createNoiseCommand } from '@/cli/noise';
-import { closeReview, openReview } from '@/cli/reviewClient';
+import { findReview, openReview } from '@/review/openReviews';
 import type { CommitState } from '@/review/commitRequest';
 import type { ImmediateQuestion, ReviewContents } from '@/review/model';
 import { startHub } from '@/server/hub';
@@ -132,7 +132,7 @@ it('opening a review adds it to the hub, and closing it takes it away', async ()
   expect(await reviewsInHub()).toEqual([review]);
   expect(await page(review).files()).toEqual(['app.ts', 'pnpm.lock']);
 
-  await closeReview(review);
+  findReview(review).close();
   expect(await reviewsInHub()).toEqual([]);
 });
 
@@ -165,19 +165,31 @@ it('a round shows what the agent changed after you sent it', async () => {
 it('comments are still there when the review is opened again', async () => {
   const review = await openOn('HEAD');
   await page(review).comment('Remember me');
-  await closeReview(review);
+  findReview(review).close();
 
   const again = await openOn('HEAD');
   expect(await page(again).messages()).toEqual([['Remember me']]);
 });
 
+it('two reviews of the same code share its comments', async () => {
+  const review = await openOn('HEAD');
+  const same = await openOn('older');
+  const { version } = findReview(same);
+  await page(review).comment('First');
+  expect(findReview(same).version).toBeGreaterThan(version);
+  await page(same).comment('Second');
+  expect(await page(review).messages()).toEqual([['First'], ['Second']]);
+});
+
 it('hiding files in one review leaves the others alone', async () => {
+  git('commit', '-qam', 'two');
+  edit('three\n');
   const review = await openOn('HEAD');
   const other = await openOn('older');
   await agent(createNoiseCommand(), 'hide', '--review', review, '*.lock');
 
-  expect((await page(review).contents()).hidden).toEqual(['*.lock']);
-  expect((await page(other).contents()).hidden).toEqual([]);
+  expect((await page(review).contents()).hiddenGlobs).toEqual(['*.lock']);
+  expect((await page(other).contents()).hiddenGlobs).toEqual([]);
 });
 
 it('the agent answers a question about the code', async () => {

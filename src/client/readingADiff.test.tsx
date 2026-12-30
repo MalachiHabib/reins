@@ -4,7 +4,6 @@ import { expect, it, vi } from 'vitest';
 import type { ReviewContents } from '@/review/model';
 import { createDiffSelection } from '@/utils/diffSelection';
 
-import { http } from '@/client/api/api';
 import {
   click,
   commit,
@@ -345,7 +344,7 @@ it('hides noise by pattern, by import and by whitespace', async () => {
   fireEvent.change(patterns, { target: { value: ' c.ts \n\n' } });
   fireEvent.blur(patterns);
   await waitFor(() => expect(filesShown()).toEqual(['b.ts']));
-  expect((await review.call<ReviewContents>('GET', 'review')).hidden).toEqual(['c.ts']);
+  expect((await review.call<ReviewContents>('GET', 'review')).hiddenGlobs).toEqual(['c.ts']);
 
   const wish = screen.getByLabelText("Describe what you don't want to see");
   fireEvent.change(wish, { target: { value: 'generated code' } });
@@ -428,7 +427,7 @@ it('switches between reviews, and says when one is closed', async () => {
   open(first.id);
   await waitFor(() => expect(filesShown()).toEqual(['a.txt']));
 
-  await http.delete(`/api/reviews/${first.id}`);
+  first.review.close();
   expect(await screen.findByText('This review is closed')).toBeInTheDocument();
 }, 20_000);
 

@@ -93,7 +93,7 @@ export function DonePane({
   nextRound: Round | undefined;
   onStep: (n: number | null) => void;
 }) {
-  const n = content.round.n;
+  const n = content.round.number;
   const waiting = isNextLatest && nextRound !== undefined && !nextRound.doneAt;
   const done = open.length === 0;
   const commit = useCommit(canFinish, commitVersion);
@@ -143,10 +143,10 @@ export function DonePane({
         {nextRound && !waiting && (
           <button
             type="button"
-            onClick={() => onStep(nextRound.n)}
+            onClick={() => onStep(nextRound.number)}
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-github-border px-4 py-2.5 text-sm font-semibold text-github-text-primary hover:bg-github-bg-tertiary"
           >
-            On to Round {nextRound.n} <ArrowRight size={14} /> <Kbd>]</Kbd>
+            On to Round {nextRound.number} <ArrowRight size={14} /> <Kbd>]</Kbd>
           </button>
         )}
       </div>

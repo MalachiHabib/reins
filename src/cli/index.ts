@@ -21,12 +21,13 @@ import {
 import { createCommentCommand } from '@/cli/comment';
 import { createCommitCommand } from '@/cli/commit';
 import { createQuestionCommand } from '@/cli/question';
+import { findReview, openReview } from '@/review/openReviews';
+import type { Review } from '@/review/review';
 import { loadWidgetFiles } from '@/review/widgetFiles';
 import { createWidgetCommand } from '@/cli/widget';
 import { createCleanCommand } from '@/cli/clean';
-import { createHubCommand } from '@/cli/hub';
+import { createHubCommand, ensureHub, hubUrl, reviewUrl, showsReview } from '@/cli/hub';
 import { createNoiseCommand } from '@/cli/noise';
-import { attachTerminal, closeReview, openReview, reviewUrl } from '@/cli/reviewClient';
 import { determineDiffMode, isSpecialArg, resolveDiffSelection } from '@/cli/selection';
 import { createStopCommand } from '@/cli/stop';
 
@@ -45,6 +46,8 @@ type CliOptions = {
   description?: string;
   view?: string;
 };
+
+const CLOSED_CHECK_MS = 100;
 
 const program = new Command();
 
@@ -197,11 +200,21 @@ function readOption<T>(read: () => T, fallback: string): T {
   }
 }
 
-async function launch(review: ReviewOptions, label: string, options: CliOptions): Promise<void> {
-  const { id, isEmpty, warnings } = await openReview(review);
+async function launch(
+  reviewOptions: ReviewOptions,
+  label: string,
+  options: CliOptions,
+): Promise<void> {
+  const { id, isEmpty, warnings } = await openReview(reviewOptions);
   const url = reviewUrl(id);
   for (const warning of warnings) {
     console.error(`Warning: ${warning}`);
+  }
+  await ensureHub();
+  if (warnings.length === 0 && !(await showsReview(id))) {
+    console.error(
+      `Warning: The page on ${hubUrl()} does not show this review. It may be an older reins: close it with \`reins hub --stop\`, then launch again.`,
+    );
   }
 
   if (options.background) {
@@ -225,10 +238,22 @@ async function launch(review: ReviewOptions, label: string, options: CliOptions)
   }
   console.log('\nPress Ctrl+C to close the review');
 
-  process.once('SIGINT', () => void closeReview(id).catch(() => process.exit(1)));
-  const comments = await attachTerminal(id);
+  const review = findReview(id, { near: reviewOptions.repoPath });
+  await untilClosed(review);
+  const comments = review.commentsText();
   if (comments.trim()) {
     console.log(comments);
+  }
+  process.exit(0);
+}
+
+async function untilClosed(review: Review): Promise<void> {
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.once(signal, () => review.close());
+  }
+  const { startedAt } = review.open;
+  while (review.isOpen && review.open.startedAt === startedAt) {
+    await new Promise((passed) => setTimeout(passed, CLOSED_CHECK_MS));
   }
 }
 

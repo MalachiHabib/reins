@@ -19,7 +19,7 @@ export const roundDiffQuery = (review: string, n: number) =>
 export function useLatestChanges(rounds: Round[], diffVersion: unknown) {
   const review = useReviewAddress();
   const latest = rounds.at(-1);
-  const n = latest?.snapshot ? latest.n : null;
+  const n = latest?.snapshot ? latest.number : null;
   const { data } = useQuery({
     queryKey: ['round-changes', review, n, diffVersion],
     queryFn: () => roundService.changes(review, n ?? 0),

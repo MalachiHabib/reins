@@ -95,9 +95,9 @@ export function ReviewCard({ review, href, isCurrent, isCollapsed, onOpen }: Rev
                 <span className={`size-1.5 rounded-full ${status.dot}`} />
                 {status.text}
               </span>
-              {review.threads > 0 && (
+              {review.commentCount > 0 && (
                 <span className={PILL}>
-                  {review.threads} {review.threads === 1 ? 'comment' : 'comments'}
+                  {review.commentCount} {review.commentCount === 1 ? 'comment' : 'comments'}
                 </span>
               )}
             </span>

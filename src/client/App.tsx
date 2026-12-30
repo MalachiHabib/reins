@@ -62,7 +62,7 @@ type MainView = 'overview' | 'files';
 
 function App() {
   const { state, refresh } = usePageState();
-  const { code: codeVersion, talk, agent: submissions } = state?.review ?? {};
+  const { codeVersion, reviewVersion, agent: agentStatus } = state?.review ?? {};
   const {
     rawDiffData,
     setDiffData,
@@ -75,8 +75,8 @@ function App() {
   } = useDiffData(codeVersion);
   const { diffMode, changeDiffMode, sidebarWidth, isResizingSidebar, startSidebarResize } =
     useLayoutSettings();
-  const review = useReview(talk);
-  const noise = useNoiseFilter(rawDiffData, review.hidden, talk);
+  const review = useReview(reviewVersion);
+  const noise = useNoiseFilter(rawDiffData, review.hiddenGlobs, reviewVersion);
   const diffData = noise.diff;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [planFocus, setPlanFocus] = useState<PlanFocus | null>(null);
@@ -405,7 +405,7 @@ function App() {
       );
     if (asked) {
       setAskFocus(thread.id);
-      setViewRound(asked.round.n);
+      setViewRound(asked.round.number);
       return;
     }
     setViewRound(null);
@@ -489,7 +489,7 @@ function App() {
   };
 
   const lookProps = lookPaneProps({
-    submissions: submissions ?? null,
+    agentStatus: agentStatus ?? null,
     filesByPath,
     version: diffDataVersion,
     syntaxTheme: settings.syntaxTheme,
@@ -510,7 +510,7 @@ function App() {
               <ChangedLines
                 files={latestChanges?.files ?? NO_CHANGES}
                 addressed={addressed}
-                n={latestRound.n}
+                n={latestRound.number}
                 contents={split.contents}
                 histories={threadHistories}
                 syntaxTheme={settings.syntaxTheme}
@@ -555,14 +555,14 @@ function App() {
               </ReviewBanner>
               {arrival.arrived !== null &&
                 (() => {
-                  const round = rounds.find((r) => r.n === arrival.arrived);
+                  const round = rounds.find((r) => r.number === arrival.arrived);
                   if (!round) {
                     return null;
                   }
                   return (
                     <ArrivalCard
                       round={round}
-                      onOpen={() => setViewRound(round.n)}
+                      onOpen={() => setViewRound(round.number)}
                       onDismiss={arrival.dismiss}
                     />
                   );
@@ -612,7 +612,7 @@ function App() {
                       onFocused={clearAskFocus}
                       onStep={setViewRound}
                       onOpenAsk={openInRound}
-                      commitVersion={`${diffDataVersion}:${talk}`}
+                      commitVersion={`${diffDataVersion}:${reviewVersion}`}
                     />
                   )}
                   {viewRound === null && (
@@ -730,7 +730,7 @@ function App() {
                 onSend={handleSendToAgent}
                 questions={openQuestions}
                 onQuestion={setLookAt}
-                commitVersion={rounds.length === 0 ? `${diffDataVersion}:${talk}` : null}
+                commitVersion={rounds.length === 0 ? `${diffDataVersion}:${reviewVersion}` : null}
               />
 
               {isSettingsOpen && (

@@ -5,7 +5,7 @@ import { ChevronUp, GitCommitHorizontal, MessageSquare, ScanSearch, Send, X } fr
 import { useEffect, useRef, useState } from 'react';
 
 import type { ImmediateQuestion } from '@/review/model';
-import { isWaiting } from '@/review/immediateQuestions';
+import { isUnanswered } from '@/review/immediateQuestions';
 import { useCommit } from '@/client/rounds/useCommit';
 import { draftSummary } from '@/client/rounds/askReview';
 
@@ -201,8 +201,9 @@ export function SendBar(props: Props) {
           )}
         </div>
         {questions.map((question) => {
-          const hasAnswer = !isWaiting(question);
-          const place = question.name ?? `${question.file.split('/').at(-1)}:${question.start}`;
+          const hasAnswer = !isUnanswered(question);
+          const place =
+            question.enclosingName ?? `${question.file.split('/').at(-1)}:${question.start}`;
           return (
             <button
               key={question.id}

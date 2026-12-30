@@ -1,4 +1,4 @@
-import { readFileSync, type Stats, unwatchFile, watchFile } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import type { ReviewWidget } from '@/types/diff';
@@ -22,90 +22,42 @@ export function loadWidgetFiles(paths: string[]): ReviewWidget[] {
   });
 }
 
+type AttachedWidgets = Pick<ReviewOptions, 'widgets' | 'widgetFiles'>;
+
 export class WidgetFiles {
   private readonly lastGood = new Map<string, ReviewWidget[]>();
 
-  private readonly paths: string[];
-  private readonly unwatch: (() => void)[] = [];
-  private onChange: (() => void) | undefined;
+  constructor(private readonly attached: () => AttachedWidgets) {}
 
-  constructor(
-    paths: string[],
-    private readonly inline: ReviewWidget[] = [],
-  ) {
-    this.paths = [...new Set(paths.map((path) => resolve(path)))];
-  }
-
-  static forLaunch(
-    { widgets = [], widgetFiles = [], clearComments }: ReviewOptions,
-    previous?: WidgetFiles,
-  ): WidgetFiles {
-    const isKept = widgets.length === 0 && widgetFiles.length === 0 && !clearComments;
-    return isKept && previous ? previous.copy() : new WidgetFiles(widgetFiles, widgets);
+  read(): ReviewWidget[] {
+    const { widgets = [], widgetFiles = [] } = this.attached();
+    return [...widgets, ...widgetFiles.flatMap((path) => this.readFile(path))];
   }
 
   isAttached(path: string): boolean {
     return this.read().some(({ file }) => file?.path === path);
   }
 
-  attach(paths: string[]): void {
-    loadWidgetFiles(paths);
-    for (const path of paths.map((relative) => resolve(relative))) {
-      if (this.paths.includes(path)) {
-        continue;
-      }
-      this.paths.push(path);
-      if (this.onChange) {
-        this.watchPath(path, this.onChange);
-      }
+  diagrams(): { path: string; source: string }[] {
+    return this.read()
+      .filter((widget) => widget.type === 'likec4' && widget.file)
+      .map((widget) => ({ path: widget.file?.path ?? '', source: widget.source }));
+  }
+
+  stamp(): string {
+    const { widgetFiles = [] } = this.attached();
+    return widgetFiles
+      .map((path) => `${path}:${statSync(path, { throwIfNoEntry: false })?.mtimeMs}`)
+      .join('\n');
+  }
+
+  private readFile(path: string): ReviewWidget[] {
+    try {
+      const widgets = loadWidgetFiles([path]);
+      this.lastGood.set(path, widgets);
+      return widgets;
+    } catch {
+      return this.lastGood.get(path) ?? [];
     }
-    this.onChange?.();
-  }
-
-  read(): ReviewWidget[] {
-    const fromFiles = this.paths.flatMap((path) => {
-      try {
-        const widgets = loadWidgetFiles([path]);
-        this.lastGood.set(path, widgets);
-        return widgets;
-      } catch (error) {
-        console.warn(
-          `Widget file not reloaded: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        return this.lastGood.get(path) ?? [];
-      }
-    });
-    return [...this.inline, ...fromFiles];
-  }
-
-  watch(onChange: () => void): () => void {
-    this.onChange = onChange;
-    for (const path of this.paths) {
-      this.watchPath(path, onChange);
-    }
-    return () => {
-      this.onChange = undefined;
-      for (const stop of this.unwatch.splice(0)) {
-        stop();
-      }
-    };
-  }
-
-  private copy(): WidgetFiles {
-    const copy = new WidgetFiles(this.paths, this.inline);
-    for (const [path, widgets] of this.lastGood) {
-      copy.lastGood.set(path, widgets);
-    }
-    return copy;
-  }
-
-  private watchPath(path: string, onChange: () => void): void {
-    const listener = (current: Stats, previous: Stats) => {
-      if (current.mtimeMs !== previous.mtimeMs) {
-        onChange();
-      }
-    };
-    watchFile(path, { interval: 500 }, listener);
-    this.unwatch.push(() => unwatchFile(path, listener));
   }
 }

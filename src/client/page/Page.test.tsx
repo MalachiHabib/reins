@@ -29,7 +29,7 @@ const review = (id: string, startedAt = '2026-12-15T01:00:00.000Z'): ReviewSumma
   startedAt,
   branch: `branch-${id}`,
   hue: 215,
-  threads: 0,
+  commentCount: 0,
   agent: 'listening',
 });
 let state: PageState = { reviews: [] };
@@ -96,7 +96,7 @@ describe('Page', () => {
   it('keeps the review on screen while the list changes, and starts it again on a relaunch', async () => {
     render(<Page />);
     await showReviews(review('a'));
-    await showReviews({ ...review('a'), threads: 3 }, review('b'));
+    await showReviews({ ...review('a'), commentCount: 3 }, review('b'));
     expect(mounted).toHaveBeenCalledTimes(1);
 
     await showReviews(review('a', '2026-12-15T02:00:00.000Z'));

@@ -13,8 +13,9 @@ import { http } from '@/client/api/api';
 import { render } from '@/client/api/testing';
 import { Page } from '@/client/page/Page';
 import { resetClientSettingsForTests } from '@/client/settings/userSettings';
+import { findReview, openReview as openReviewFiles } from '@/review/openReviews';
 import { startHub } from '@/server/hub';
-import type { OpenedReview, ReviewOptions } from '@/types/reviews';
+import type { ReviewOptions } from '@/types/reviews';
 import { DiffMode } from '@/types/watch';
 import { createDiffSelection } from '@/utils/diffSelection';
 
@@ -107,18 +108,17 @@ export function startRealHubForEachTest() {
 }
 
 export async function openReview(options: Partial<ReviewOptions> = {}) {
-  const { data } = await http.post<OpenedReview>('/api/reviews', {
+  const { id } = await openReviewFiles({
     repoPath: join(dir, 'repo'),
     selection: createDiffSelection('HEAD', '.'),
     diffMode: DiffMode.DOT,
     ...options,
   });
   return {
-    id: data.id,
+    id,
+    review: findReview(id),
     call: async <T,>(method: string, path: string, body?: unknown) =>
-      (await http.request<T>({ method, url: `/r/${data.id}/api/${path}`, data: body })).data,
-    text: async () =>
-      (await http.get<string>(`/r/${data.id}/api/comments/text`, { responseType: 'text' })).data,
+      (await http.request<T>({ method, url: `/r/${id}/api/${path}`, data: body })).data,
   };
 }
 

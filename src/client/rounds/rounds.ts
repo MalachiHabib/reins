@@ -18,7 +18,7 @@ export type ThreadHistory = {
   end: number;
   segments: ThreadSegment[];
   removedIn?: number;
-  at: Record<number, { start: number; end: number }>;
+  rangeAfterRound: Record<number, { start: number; end: number }>;
 };
 
 export type AlsoChangedFile = { path: string; chunks: DiffChunk[]; patch?: string };
@@ -69,9 +69,9 @@ export function splitRounds(threads: CommentThread[], rounds: Round[]) {
     }
     const root = thread.messages[0];
     if (root && isAgentStarted(thread)) {
-      const n = root.round || rounds[0]?.n;
-      const opened = contents.find((c) => c.round.n === n);
-      if (opened && !parts.get(opened.round.n)?.sent.length) {
+      const n = root.round || rounds[0]?.number;
+      const opened = contents.find((c) => c.round.number === n);
+      if (opened && !parts.get(opened.round.number)?.sent.length) {
         opened.fromAgent.push(thread);
       }
     }
@@ -80,7 +80,7 @@ export function splitRounds(threads: CommentThread[], rounds: Round[]) {
         drafts.push(value);
         continue;
       }
-      const content = contents.find((c) => c.round.n === n);
+      const content = contents.find((c) => c.round.number === n);
       if (!content) {
         continue;
       }

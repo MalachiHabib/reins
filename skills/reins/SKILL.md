@@ -19,6 +19,9 @@ Pick what helps this change. Nothing here is required.
 - **One hub:** one page over every open review. A launch starts it if it isn't running, and prints the
   review's id and its link. Every other command takes that id as `--review <id>`. The same diff in the
   same worktree keeps its id, so launching again replaces the review and its link still works.
+  Reviews live in the worktree's git folder: they stay open through a restart, until someone closes them
+  or the worktree is removed. If a launch warns that the page can't show the review yet, ask the user to
+  run `reins` in that repo once from their own terminal.
   It keeps its widgets too, unless you pass new ones or `--clean`.
 - **Talk on lines:** `reins comment wait` blocks until the user presses **Send**.
   `comment add`, `ack`, `get` and `remove` answer, mark done and tidy threads.

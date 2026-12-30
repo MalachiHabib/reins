@@ -4,7 +4,9 @@ import { homedir } from 'node:os';
 import { Command } from 'commander';
 import open from 'open';
 
+import { closeEveryReview } from '@/review/openReviews';
 import { startHub } from '@/server/hub';
+import type { ReviewSummary } from '@/types/reviews';
 
 export function hubPort(env: NodeJS.ProcessEnv = process.env): number {
   const port = Number.parseInt(env.REINS_HUB_PORT ?? '', 10);
@@ -12,6 +14,13 @@ export function hubPort(env: NodeJS.ProcessEnv = process.env): number {
 }
 
 export const hubUrl = (): string => `http://127.0.0.1:${hubPort()}`;
+
+export const reviewUrl = (id: string): string => `${hubUrl()}/r/${id}`;
+
+export async function showsReview(id: string): Promise<boolean> {
+  const reviews = (await (await fetch(`${hubUrl()}/api/reviews`)).json()) as ReviewSummary[];
+  return reviews.some((review) => review.id === id);
+}
 
 async function answers(url: string): Promise<boolean> {
   try {
@@ -83,6 +92,7 @@ export function createHubCommand(): Command {
         const port = options.port ?? hubPort();
         const url = `http://${options.host === '0.0.0.0' ? '127.0.0.1' : options.host}:${port}`;
         if (options.stop) {
+          closeEveryReview({ near: process.cwd() });
           console.log((await stopHub(url)) ? 'Stopped reins.' : 'reins is not running.');
           return;
         }

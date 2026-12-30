@@ -12,17 +12,25 @@ every review. Goal: work on several changes at once, understand the code, and st
   everything stays local.
 - **Agents talk to reins only through the CLI** (`comment`, `commit propose`, `noise hide`, `hub
 --ensure`). Shared protocol strings live in `src/utils/reviewProtocol.ts`.
-- **Simple and fast.** The server owns the state. An action is one call; the page polls
-  `/api/state` and loads again only what it says changed. No other polling, no live connection.
+- **Files own the state.** Each worktree keeps its reviews in its own git folder, under `reins/`:
+  `open/<id>.json` for a review that is open, `reviews/` for its comments and rounds. The CLI and the
+  server both work on them through `Review`, and neither keeps a copy. Every change goes through
+  `Review.update`, which takes the worktree's lock, reads, changes and saves.
+- **Reviews are throwaway.** reins is an ad hoc tool, and git is the history. When a saved format
+  changes, assume there are no existing reviews: no migrations, no fallbacks for old fields, and no
+  keeping a poor name because it is on disk.
+- **Simple and fast.** An action is one call. The page polls `/api/state` and loads again only what it
+  says changed; `reins comment wait` checks the files. No other polling, no live connection.
 
 ## Code
 
 - `src/review` is the core: a review has rounds and comments (`model.ts`), and everything that can
   happen to one is a method on `Review` (`review.ts`). Plain TypeScript: no Express, Commander or
   React. New behaviour goes here first.
-- The rest are thin adapters. `src/server` turns HTTP calls into calls on the core (`hub.ts` holds
-  every review, `routes/` the API). `src/cli` turns commands into the same HTTP calls, as the
-  server holds the live review. `src/client` is the React page, with a folder per
+- The rest are thin adapters. `src/cli` turns commands into calls on the core, and uses HTTP only to
+  start, check and stop the server. `src/server` serves the page, which can't read files itself: it
+  turns the page's HTTP calls into calls on the core (`hub.ts` lists the reviews, `routes/` the API),
+  and watches the code. A route that the page doesn't use doesn't belong there. `src/client` is the React page, with a folder per
   thing it shows (`comments/`, `rounds/`, `diff/`). Its server calls are in `api/`: `api.ts`
   makes them with axios, a service per endpoint names them, and hooks run them with `useQuery` and
   `useMutation`. Retries and errors are set once, in `queryClient.ts`. `src/git` reads the repository.

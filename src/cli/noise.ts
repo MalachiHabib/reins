@@ -1,8 +1,6 @@
 import { Command } from 'commander';
 
-import type { ReviewContents } from '@/review/model';
-
-import { failCommand, callReview, reviewOption } from '@/cli/reviewClient';
+import { failCommand, type ForReview, findReviewAndRecordWork, reviewOption } from '@/cli/command';
 
 export function createNoiseCommand(): Command {
   const noise = new Command('noise').description('Change what a running reins review hides');
@@ -12,11 +10,11 @@ export function createNoiseCommand(): Command {
     .description('Hide files matching globs in this review')
     .argument('<globs...>', 'file globs, like "**/*.generated.ts"')
     .addOption(reviewOption())
-    .action(async (globs: string[], opts: { review: string }) => {
+    .action((globs: string[], options: ForReview) => {
       try {
-        const { hidden } = await callReview<ReviewContents>(opts.review, '/api/hidden', 'POST', {
-          globs,
-        });
+        const review = findReviewAndRecordWork(options);
+        review.hide(globs.map((glob) => glob.trim()).filter(Boolean));
+        const { hiddenGlobs: hidden } = review.contents;
         console.log(JSON.stringify({ success: true, hidden }));
       } catch (error) {
         failCommand(error);

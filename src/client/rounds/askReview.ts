@@ -46,14 +46,17 @@ export function askOutcome(
 
 export function asksOf(content: RoundContent, histories: Record<string, ThreadHistory>): Ask[] {
   const line = (part: RoundThread) =>
-    histories[part.thread.id]?.at[content.round.n]?.start ??
+    histories[part.thread.id]?.rangeAfterRound[content.round.number]?.start ??
     (Array.isArray(part.thread.line) ? part.thread.line[0] : part.thread.line);
   const files = [...content.threads].toSorted(
     (a, b) => a.thread.file.localeCompare(b.thread.file) || line(a) - line(b),
   );
   return [...content.general, ...files]
     .filter((part) => part.sent.length > 0)
-    .map((part) => ({ part, ...askOutcome(part, histories[part.thread.id], content.round.n) }));
+    .map((part) => ({
+      part,
+      ...askOutcome(part, histories[part.thread.id], content.round.number),
+    }));
 }
 
 const span = (range: { start: number; end: number }) =>
@@ -74,7 +77,7 @@ export function askPlace(
   }
   const removedIn = history.removedIn;
   if (removedIn !== undefined && removedIn <= n) {
-    const before = Object.entries(history.at)
+    const before = Object.entries(history.rangeAfterRound)
       .map(([round, range]) => ({ round: Number(round), range }))
       .filter((entry) => entry.round < removedIn)
       .toSorted((a, b) => b.round - a.round)[0]?.range;
@@ -84,7 +87,7 @@ export function askPlace(
       gone: true,
     };
   }
-  const range = history.at[n] ?? { start: history.start, end: history.end };
+  const range = history.rangeAfterRound[n] ?? { start: history.start, end: history.end };
   return { text: `${name}:${span(range)}`, range, gone: false };
 }
 
@@ -236,9 +239,9 @@ export function sourcesOf({
         continue;
       }
       if (part.sent.length > 0) {
-        sources.set(id, { part, round: round.n, item: id });
+        sources.set(id, { part, round: round.number, item: id });
       } else if (fromAgent.some((thread) => thread.id === id)) {
-        sources.set(id, { part, round: round.n, item: 'agent' });
+        sources.set(id, { part, round: round.number, item: 'agent' });
       }
     }
   }
@@ -265,7 +268,7 @@ export function addressedComments(
       }
       seen.add(id);
       const history = histories[id];
-      const segment = history?.segments.find((s) => s.round === round.n);
+      const segment = history?.segments.find((s) => s.round === round.number);
       if (side === 'old' || !history || !segment || !(round.doneAt || next)) {
         continue;
       }
@@ -274,7 +277,7 @@ export function addressedComments(
         continue;
       }
       const { start, end } = history;
-      result.push({ part, round: round.n, item: id, start, end, segment });
+      result.push({ part, round: round.number, item: id, start, end, segment });
     }
   }
   return result;
@@ -404,10 +407,10 @@ export function followUpOn(
           thread.id === threadId ? undefined : `${thread.file.split('/').at(-1)}:${line}`;
         return sent.map(({ id, body }) => ({ id, body, place }));
       });
-  for (const later of contents.filter((content) => content.round.n > n)) {
+  for (const later of contents.filter((content) => content.round.number > n)) {
     const messages = messagesIn([...later.general, ...later.threads]);
     if (messages.length > 0) {
-      return { round: later.round.n, messages };
+      return { round: later.round.number, messages };
     }
   }
   const messages = messagesIn(drafts);

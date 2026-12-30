@@ -7,8 +7,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { callReview } from '@/cli/reviewClient';
-import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '@/types/reviews';
+import { findReview, openReview } from '@/review/openReviews';
+import type { PageState, ReviewOptions, ReviewSummary } from '@/types/reviews';
 import type { DiffResponse } from '@/types/diff';
 import { DiffMode } from '@/types/watch';
 import { createDiffSelection } from '@/utils/diffSelection';
@@ -46,8 +46,6 @@ describe('one server for every review', () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const openReview = async (options: ReviewOptions) =>
-    (await (await fetch(`${base}/api/reviews`, json(options))).json()) as OpenedReview;
   const list = async () => (await (await fetch(`${base}/api/reviews`)).json()) as ReviewSummary[];
   const comment = (id: string, body: string) =>
     fetch(
@@ -74,12 +72,11 @@ describe('one server for every review', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('refuses to open a review for a page on another site', async () => {
-    const options = json(optionsFor(makeRepo('one')));
+  it('takes no changes from a page on another site', async () => {
+    const options = json({ client: {} }, 'PUT');
     const headers = { ...options.headers, Origin: 'https://evil.example' };
-    const response = await fetch(`${base}/api/reviews`, { ...options, headers });
+    const response = await fetch(`${base}/api/user-settings`, { ...options, headers });
     expect(response.status).toBe(403);
-    expect(await list()).toEqual([]);
   });
 
   it('keeps the diffs and comments of two repos apart', async () => {
@@ -89,7 +86,7 @@ describe('one server for every review', () => {
     await comment(first.id, 'only here');
 
     const reviews = await list();
-    expect(reviews.map(({ repoName, threads }) => [repoName, threads])).toEqual([
+    expect(reviews.map(({ repoName, commentCount: threads }) => [repoName, threads])).toEqual([
       ['one', 1],
       ['two', 0],
     ]);
@@ -117,32 +114,9 @@ describe('one server for every review', () => {
     const first = await openReview(optionsFor(makeRepo('one')));
     await openReview(optionsFor(makeRepo('two')));
 
-    await fetch(`${base}/r/${first.id}/api/sends?waiting=1`);
+    findReview(first.id).recordAgentListening();
 
     expect((await list()).map(({ agent }) => agent)).toEqual(['listening', 'away']);
-  });
-
-  it('marks a review as working on any call from the CLI, but not from the page', async () => {
-    vi.stubEnv('REINS_HUB_PORT', new URL(base).port);
-    const { id } = await openReview(optionsFor(makeRepo('one')));
-    const agent = async () => (await list())[0]?.agent;
-
-    await fetch(`${base}/r/${id}/api/review`);
-    await fetch(`${base}/r/${id}/api/sends`);
-    expect(await agent()).toBe('away');
-
-    await callReview(id, '/api/review');
-    expect(await agent()).toBe('working');
-  });
-
-  it('keeps a review listening while the CLI waits, whatever the page calls', async () => {
-    vi.stubEnv('REINS_HUB_PORT', new URL(base).port);
-    const { id } = await openReview(optionsFor(makeRepo('one')));
-
-    await callReview(id, '/api/sends?waiting=1');
-    await fetch(`${base}/r/${id}/api/review`);
-
-    expect((await list())[0]?.agent).toBe('listening');
   });
 
   it('replaces a review opened again, with the same id and its comments', async () => {
@@ -153,7 +127,7 @@ describe('one server for every review', () => {
     const again = await openReview(options);
 
     expect(again.id).toBe(first.id);
-    expect((await list()).map(({ threads }) => threads)).toEqual([1]);
+    expect((await list()).map(({ commentCount: threads }) => threads)).toEqual([1]);
   });
 
   it('keeps attached widgets on a relaunch, still live, until replaced or cleaned', async () => {
@@ -167,14 +141,14 @@ describe('one server for every review', () => {
     };
 
     const { id } = await openReview({ ...options, widgets: [inline] });
-    await fetch(`${base}/r/${id}/api/widget-files`, json({ paths: [file] }));
+    findReview(id).attachWidgets([file]);
     await openReview(options);
     expect(await widgets(id)).toEqual([inline.source, 'flowchart LR\n  A-->B']);
 
-    const before = (await poll('p', id)).review?.code ?? 0;
+    const before = (await poll('p', id)).review?.codeVersion ?? 0;
     writeFileSync(file, 'flowchart LR\n  A-->C');
     await vi.waitFor(
-      async () => expect((await poll('p', id)).review?.code).toBeGreaterThan(before),
+      async () => expect((await poll('p', id)).review?.codeVersion).toBeGreaterThan(before),
       4000,
     );
 
@@ -188,19 +162,14 @@ describe('one server for every review', () => {
     const repo = makeRepo('one');
     await openReview(optionsFor(repo));
 
-    const response = await fetch(
-      `${base}/api/reviews`,
-      json({ repoPath: repo, selection: createDiffSelection('HEAD', 'nope') }),
-    );
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: expect.stringContaining('nope') });
+    const options = { repoPath: repo, selection: createDiffSelection('HEAD', 'nope') };
+    await expect(openReview(options)).rejects.toThrow('nope');
     expect(await list()).toHaveLength(1);
   });
 
   it('answers 404 for a review that is closed', async () => {
     const { id } = await openReview(optionsFor(makeRepo('one')));
-    await fetch(`${base}/api/reviews/${id}`, { method: 'DELETE' });
+    findReview(id).close();
 
     expect(await list()).toEqual([]);
     const closed = await fetch(`${base}/r/${id}/api/diff`);
@@ -213,15 +182,22 @@ describe('one server for every review', () => {
     });
   });
 
-  it('does not open a review for a request that is not JSON', async () => {
-    const response = await fetch(`${base}/api/reviews`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify(optionsFor(makeRepo('one'))),
-    });
+  it('still shows open reviews after a restart, and forgets those of a removed worktree', async () => {
+    const repo = makeRepo('one');
+    const worktree = join(dir, 'side');
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, env, stdio: 'pipe' });
+    git('worktree', 'add', '-q', worktree);
+    const kept = await openReview(optionsFor(repo));
+    await openReview(optionsFor(worktree));
+    expect(await list()).toHaveLength(2);
 
-    expect(response.ok).toBe(false);
-    expect(await list()).toEqual([]);
+    await new Promise((resolve) => server.close(resolve));
+    git('worktree', 'remove', '--force', worktree);
+    server = await startHub(0, '127.0.0.1', 50);
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    expect((await list()).map(({ id }) => id)).toEqual([kept.id]);
+    expect((await fetch(`${base}/r/${kept.id}/api/diff`)).status).toBe(200);
   });
 
   it('tells a page what is open, and what changed on the review it shows', async () => {
@@ -235,8 +211,8 @@ describe('one server for every review', () => {
 
     await comment(id, 'hello');
     const after = await poll('p', id);
-    expect(after.review?.talk).toBeGreaterThan(before.review?.talk ?? 0);
-    expect(after.review?.code).toBe(before.review?.code);
+    expect(after.review?.reviewVersion).toBeGreaterThan(before.review?.reviewVersion ?? 0);
+    expect(after.review?.codeVersion).toBe(before.review?.codeVersion);
   });
 
   it('saves settings and tells every page about a new theme', async () => {
@@ -253,21 +229,6 @@ describe('one server for every review', () => {
     const saved = readFileSync(join(dir, 'config', 'config.json'), 'utf8');
     expect(JSON.parse(saved)).toMatchObject({ client: { sidebarWidth: 320 } });
     expect((await fetch(`${base}/api/user-settings`, json({ client: 1 }, 'PUT'))).status).toBe(400);
-  });
-
-  it('ends a review with its terminal, and gives the terminal its comments', async () => {
-    const { id } = await openReview(optionsFor(makeRepo('one')));
-    await comment(id, 'print me');
-    const terminal = await fetch(`${base}/api/reviews/${id}/terminal`);
-
-    await fetch(`${base}/api/reviews/${id}`, { method: 'DELETE' });
-    expect(await terminal.text()).toContain('print me');
-
-    const again = await openReview(optionsFor(join(dir, 'one')));
-    const controller = new AbortController();
-    await fetch(`${base}/api/reviews/${again.id}/terminal`, { signal: controller.signal });
-    controller.abort();
-    await vi.waitFor(async () => expect(await list()).toEqual([]));
   });
 
   it('closes a review with its page only when asked to', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { EXAMPLE_COMMENTS, parseComments } from '@/review/commentInput';
-import { addComments, editMessage, isNamed, placeOf, removeComment } from '@/review/comments';
+import { addComments, editMessage, isNamed, formatPlace, removeComment } from '@/review/comments';
 import type { Comment } from '@/review/model';
 
 const place = { filePath: 'a.ts', position: { side: 'new', line: 4 } };
@@ -105,7 +105,7 @@ describe('changing comments', () => {
   it('names a comment by its id, or its file and last line', () => {
     const on = { file: 'a.ts', side: 'new' as const, start: 4, end: 9 };
     const comment = { id: 'c', on, messages: [] };
-    expect(placeOf(comment)).toBe('a.ts:L4-L9');
+    expect(formatPlace(comment)).toBe('a.ts:L4-L9');
     expect(['c', 'a.ts:L9', 'a.ts:L4'].map((name) => isNamed(comment, name))).toEqual([
       true,
       true,

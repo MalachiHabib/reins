@@ -26,7 +26,8 @@ function globs(req: Request): string[] {
   return raw.map((glob) => glob.trim());
 }
 
-export function reviewRoutes({ review, changes, diff }: Options): Router {
+export function reviewRoutes(options: Options): Router {
+  const { review, changes, diff } = options;
   const router = Router();
   const contents = () => ({ version: review.version, ...review.contents });
 
@@ -38,16 +39,6 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     const { ids, warnings } = await review.addAndCheck(parseComments(req.body));
     res.json({ ...contents(), ids, warnings });
   });
-  router.post('/api/comments/ack', (req, res) => {
-    const { names } = req.body as { names: string[] };
-    res.json({ ids: review.acknowledge(names, text(req, 'author') || undefined) });
-  });
-  router.get('/api/handoff', (_req, res) => {
-    res.json(review.handoff());
-  });
-  router.get('/api/comments/text', (_req, res) => {
-    res.type('text/plain').send(review.text());
-  });
   router.patch('/api/comments/:id/messages/:messageId', (req, res) => {
     review.edit(req.params.id, req.params.messageId, text(req, 'body'));
     res.json(contents());
@@ -57,67 +48,45 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     res.json(contents());
   });
 
-  router.get('/api/sends', (req, res) => {
-    if (req.query.waiting !== undefined) {
-      review.agent.notePoll();
-    }
-    res.json(review.submissions());
-  });
   router.post('/api/sends', (_req, res) => {
-    review.send();
+    review.endRound();
     res.json(contents());
-  });
-  router.post('/api/sends/done', (req, res) => {
-    const { after } = (req.body ?? {}) as { after?: number };
-    review.agentIsWaiting(after);
-    res.json(review.submissions());
   });
   router.get('/api/rounds/histories', (_req, res) => {
     res.json(changes.histories());
   });
   router.get('/api/rounds/:n/also', (req, res) => {
-    res.json({ files: changes.unexplained(Number(req.params.n)) });
+    res.json({ files: changes.changesOutsideThreads(Number(req.params.n)) });
   });
   router.get('/api/rounds/:n/changes', (req, res) => {
-    res.json({ files: changes.since(Number(req.params.n)) });
+    res.json({ files: changes.linesChangedSince(Number(req.params.n)) });
   });
   router.get('/api/rounds/:n/diff', (req, res) => {
-    res.json({ files: changes.diff(Number(req.params.n)) });
+    res.json({ files: changes.filesChangedIn(Number(req.params.n)) });
   });
 
   router.post('/api/questions', async (req, res) => {
     const { id, start, end } = (req.body ?? {}) as Partial<CodeSpot> & { id?: string };
     const spot = { file: text(req, 'file'), start: Number(start), end: Number(end) };
-    const name = await nameAt(diff, spot.file, spot.start);
-    const question = review.ask({
+    const enclosingName = await nameAt(diff, spot.file, spot.start);
+    const question = review.askQuestion({
       ...spot,
       id,
-      name,
+      enclosingName,
       body: text(req, 'body'),
       viewing: text(req, 'viewing'),
     });
     res.json({ ...contents(), question });
   });
-  router.post('/api/questions/take', (_req, res) => {
-    res.json(review.takeQuestions());
-  });
-  router.post('/api/questions/:id/answer', (req, res) => {
-    review.answer(req.params.id, text(req, 'body'));
-    res.json(contents());
-  });
   router.post('/api/questions/:id/build', (req, res) => {
-    review.build(req.params.id, text(req, 'answerId'), text(req, 'note'));
+    review.buildQuestion(req.params.id, text(req, 'answerId'), text(req, 'note'));
     res.json(contents());
   });
   router.delete('/api/questions/:id', (req, res) => {
-    review.drop(req.params.id);
+    review.dropQuestion(req.params.id);
     res.json(contents());
   });
 
-  router.post('/api/hidden', (req, res) => {
-    review.hide(globs(req));
-    res.json(contents());
-  });
   router.put('/api/hidden', (req, res) => {
     review.setHidden(globs(req));
     res.json(contents());
@@ -128,10 +97,6 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
   });
   router.post('/api/commit/request', (req, res) => {
     review.commit.askForMessage(text(req, 'notes'));
-    res.json(review.commit.state());
-  });
-  router.post('/api/commit/proposal', (req, res) => {
-    review.commit.propose(text(req, 'message'));
     res.json(review.commit.state());
   });
   router.post('/api/commit/approve', (req, res) => {

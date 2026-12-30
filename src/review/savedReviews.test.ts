@@ -5,8 +5,9 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { Worktree } from '@/git/worktree';
 import { ReviewStore } from '@/review/reviewStore';
-import { deleteSavedReviews, findSavedReviews, rememberRepo } from '@/review/savedReviews';
+import { deleteSavedReviews, findSavedReviews, rememberGitFolder } from '@/review/savedReviews';
 
 describe('saved reviews', () => {
   let dir: string;
@@ -27,10 +28,16 @@ describe('saved reviews', () => {
     return repo;
   };
   const saveReview = (repo: string) => {
-    const store = new ReviewStore(repo);
-    store.write('key', { comments: [], rounds: [], questions: [], hidden: [], sends: 0 });
-    store.snapshot('key', 1);
-    rememberRepo(repo);
+    const store = ReviewStore.forWorktree(new Worktree(repo));
+    store.writeSaved('key', {
+      comments: [],
+      rounds: [],
+      questions: [],
+      hiddenGlobs: [],
+      sendCount: 0,
+    });
+    store.keepSnapshot('key', 1, store.snapshotNow());
+    rememberGitFolder(new Worktree(repo));
   };
 
   beforeEach(() => {
@@ -51,31 +58,33 @@ describe('saved reviews', () => {
     writeFileSync(join(one, 'a.txt'), 'not committed\n');
     const before = git(one, 'for-each-ref', 'refs/heads');
 
-    const saved = findSavedReviews(dir);
-    expect(saved.map(({ gitDir, files, refs }) => [gitDir, files.length, refs.length])).toEqual([
+    const saved = findSavedReviews({ near: dir });
+    expect(
+      saved.map(({ gitFolder: gitDir, files, refs }) => [gitDir, files.length, refs.length]),
+    ).toEqual([
       [join(one, '.git'), 2, 2],
       [join(two, '.git'), 1, 1],
     ]);
 
     deleteSavedReviews(saved);
 
-    expect(findSavedReviews(one)).toEqual([]);
-    expect(findSavedReviews(two)).toEqual([]);
+    expect(findSavedReviews({ near: one })).toEqual([]);
+    expect(findSavedReviews({ near: two })).toEqual([]);
     expect(git(one, 'for-each-ref', 'refs/heads')).toBe(before);
     expect(git(one, 'status', '--short')).toBe('M a.txt');
   });
 
   it('finds the repo it is run in, even if it was never noted', () => {
     const repo = makeRepo('old');
-    new ReviewStore(repo).write('key', {
+    ReviewStore.forWorktree(new Worktree(repo)).writeSaved('key', {
       comments: [],
       rounds: [],
       questions: [],
-      hidden: [],
-      sends: 0,
+      hiddenGlobs: [],
+      sendCount: 0,
     });
 
-    expect(findSavedReviews(repo)).toHaveLength(1);
+    expect(findSavedReviews({ near: repo })).toHaveLength(1);
   });
 
   it('skips a repo that is gone', () => {
@@ -83,7 +92,7 @@ describe('saved reviews', () => {
     saveReview(repo);
     rmSync(repo, { recursive: true });
 
-    expect(findSavedReviews(dir)).toEqual([]);
+    expect(findSavedReviews({ near: dir })).toEqual([]);
     expect(() => deleteSavedReviews([])).not.toThrow();
     expect(existsSync(join(dir, 'config', 'repos.json'))).toBe(false);
   });

@@ -45,7 +45,7 @@ const makeProps = (overrides: Partial<Props> = {}): Props => ({
 describe('SendBar', () => {
   it('commits a change you had nothing to say about, and sends one you did', async () => {
     const repo = { branch: 'main', isDirty: true, canPush: false, isPushed: false };
-    const request = { send: 1, status: 'requested' };
+    const request = { sendNumber: 1, status: 'requested' };
     const answer = (body: object) => Response.json(body);
     vi.mocked(global.fetch).mockImplementation(async (url) =>
       answer(String(url).endsWith('/request') ? { request, repo } : { request: null, repo }),
@@ -74,7 +74,7 @@ describe('SendBar', () => {
       file: 'src/cache.ts',
       start: 4,
       end: 9,
-      name: 'readCache',
+      enclosingName: 'readCache',
       messages: [
         { id: 'm1', from: 'reviewer' as const, body: 'why?', at: '' },
         { id: 'm2', from: 'agent' as const, body: 'because', at: '' },

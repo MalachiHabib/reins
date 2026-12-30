@@ -38,7 +38,7 @@ const history = (patch: Partial<ThreadHistory>): ThreadHistory => ({
   start: 4,
   end: 4,
   segments: [],
-  at: {},
+  rangeAfterRound: {},
   ...patch,
 });
 const segment = (round: number, added: number, removed: number) => ({
@@ -76,7 +76,10 @@ describe('askOutcome', () => {
 
 describe('askPlace', () => {
   it('never gives a removed line its stale number', () => {
-    const h = history({ removedIn: 2, at: { 0: { start: 6, end: 6 }, 2: { start: 4, end: 4 } } });
+    const h = history({
+      removedIn: 2,
+      rangeAfterRound: { 0: { start: 6, end: 6 }, 2: { start: 4, end: 4 } },
+    });
     expect(askPlace('src/db.ts', h, 2, true)).toEqual({
       text: 'was db.ts:6 · removed in Round 2',
       range: { start: 6, end: 6 },
@@ -85,12 +88,12 @@ describe('askPlace', () => {
   });
 
   it('gives the lines as the round closed', () => {
-    const h = history({ at: { 1: { start: 12, end: 14 } } });
+    const h = history({ rangeAfterRound: { 1: { start: 12, end: 14 } } });
     expect(askPlace('src/users.ts', h, 1).text).toBe('src/users.ts:12–14');
   });
 
   it('shows lines removed later as they were in an earlier round', () => {
-    const h = history({ removedIn: 3, at: { 2: { start: 6, end: 6 } } });
+    const h = history({ removedIn: 3, rangeAfterRound: { 2: { start: 6, end: 6 } } });
     expect(askPlace('a.ts', h, 2)).toMatchObject({ text: 'a.ts:6', gone: false });
   });
 });
@@ -162,7 +165,7 @@ describe('changeAt', () => {
 
 describe('sourcesOf', () => {
   const contents = [1, 2].map((n) => ({
-    round: { n, send: n, sentAt: '' },
+    round: { number: n, sendNumber: n, sentAt: '' },
     threads: n === 1 ? [part('a.ts')] : [],
     general: [],
     fromAgent: [],
@@ -191,7 +194,7 @@ describe('sourcesOf', () => {
 
 describe('addressedComments', () => {
   const round = (n: number, sent: boolean, doneAt?: string) => ({
-    round: { n, send: n, sentAt: '', doneAt },
+    round: { number: n, sendNumber: n, sentAt: '', doneAt },
     threads: sent ? [part('a.ts')] : [],
     general: [],
     fromAgent: [],
@@ -222,7 +225,10 @@ describe('addressedComments', () => {
   it('leaves one you followed up on, sent or not', () => {
     const contents = [round(1, true, 'x')];
     expect(ids({ contents, drafts: [part('a.ts')] }, changedIn(1))).toEqual([]);
-    const later = [{ ...contents[0]!, next: { n: 2, send: 2, sentAt: '' } }, round(2, true, 'x')];
+    const later = [
+      { ...contents[0]!, next: { number: 2, sendNumber: 2, sentAt: '' } },
+      round(2, true, 'x'),
+    ];
     expect(ids({ contents: later, drafts: [] }, changedIn(1))).toEqual([]);
   });
 });
@@ -277,7 +283,7 @@ describe('followUpOn', () => {
     replies: [],
   });
   const round = (n: number, threads: RoundThread[]) => ({
-    round: { n, send: n, sentAt: '' },
+    round: { number: n, sendNumber: n, sentAt: '' },
     threads,
     general: [],
     fromAgent: [],

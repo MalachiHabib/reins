@@ -1,8 +1,9 @@
+import { isWorkingTreeTarget, ReviewedDiff } from '@/git/reviewedDiff';
 import { createId } from '@/utils/createId';
 import { REVIEWER_AUTHOR } from '@/utils/reviewProtocol';
 
-import { AgentPresence } from '@/review/agentPresence';
-import type { Handoff, ReviewSubmissions, TakenQuestions } from '@/review/agentStatus';
+import { atWork, IDLE, isListening, isWorking } from '@/review/agentPresence';
+import type { Handoff, AgentStatus, TakenQuestions } from '@/review/agentStatus';
 import type { NewComment } from '@/review/commentInput';
 import { addComments, editMessage, isNamed, removeComment } from '@/review/comments';
 import { formatCommentsOutput } from '@/review/commentText';
@@ -12,74 +13,104 @@ import {
   formatOpenQuestions,
   formatQuestion,
   isOpenQuestion,
-  isWaiting,
+  isUnanswered,
 } from '@/review/immediateQuestions';
 import {
   type ImmediateQuestion,
   type CodeSpot,
   type ReviewContents,
   ReviewError,
-  type Round,
 } from '@/review/model';
-import { findPlaceWarnings, type ReviewedFiles } from '@/review/placeWarnings';
-import type { ReviewStore } from '@/review/reviewStore';
+import { findPlaceWarnings } from '@/review/placeWarnings';
+import type { OpenReview, ReviewStore, SavedReview } from '@/review/reviewStore';
+import { loadWidgetFiles, WidgetFiles } from '@/review/widgetFiles';
 
-type ReviewParts = {
-  store: ReviewStore;
-  key: string;
-  repoPath: string;
-  isWorkingTree: boolean;
-  readDiagrams: () => Round['diagrams'];
-  files: ReviewedFiles;
+type NewQuestion = CodeSpot & {
+  id?: string;
+  body: string;
+  viewing?: string;
+  enclosingName?: string;
 };
 
-type NewQuestion = CodeSpot & { id?: string; body: string; viewing?: string; name?: string };
+type ReviewFiles = { open: OpenReview; saved: SavedReview };
 
 export class Review {
-  readonly agent = new AgentPresence();
   readonly commit: CommitFlow;
-  version = 0;
-  private saved: ReviewContents = { comments: [], rounds: [], questions: [], hidden: [] };
-  private key: string;
-  private readonly takenQuestions = new Set<string>();
+  readonly widgets: WidgetFiles;
+  private unsaved: ReviewFiles | undefined;
+  private lastReadOpen: OpenReview;
 
-  constructor(private readonly parts: ReviewParts) {
-    this.key = parts.key;
-    this.load();
+  constructor(
+    private readonly store: ReviewStore,
+    opened: OpenReview,
+    private readonly diff = new ReviewedDiff(opened.options, store.worktree),
+  ) {
+    this.lastReadOpen = opened;
+    const { selection } = opened.options;
+    this.widgets = new WidgetFiles(() => this.open.options);
     this.commit = new CommitFlow({
-      repoPath: parts.repoPath,
-      isWorkingTree: parts.isWorkingTree,
-      wakeAgent: () => {
-        this.agent.wake();
-        this.save();
-        return this.agent.sends;
-      },
-      onChange: () => this.touch(),
+      worktree: store.worktree,
+      isWorkingTree: isWorkingTreeTarget(selection.targetCommitish),
+      read: () => this.open.commit,
+      write: (commit) => this.changeOpen({ commit }),
+      update: (act) => this.update(act),
+      startNextSend: () => this.startNextSend(),
     });
   }
 
+  get id(): string {
+    return this.lastReadOpen.id;
+  }
+
+  get open(): OpenReview {
+    if (this.unsaved) {
+      return this.unsaved.open;
+    }
+    this.lastReadOpen = this.store.readOpen(this.id) ?? this.lastReadOpen;
+    return this.lastReadOpen;
+  }
+
+  get isOpen(): boolean {
+    return this.store.readOpen(this.id) !== undefined;
+  }
+
   get contents(): ReviewContents {
-    return this.saved;
+    const { sendCount: _, ...contents } = this.saved;
+    return contents;
+  }
+
+  get version(): number {
+    return this.open.version;
   }
 
   add(added: NewComment[]): { ids: string[]; warnings: string[] } {
-    const { comments, ids, warnings } = addComments(this.saved.comments, added, this.round);
-    if (comments !== this.saved.comments) {
-      const isNew = ({ id }: { id: string }) =>
-        !this.saved.comments.some((comment) => comment.id === id);
-      const snapshot = comments.some(isNew)
-        ? this.parts.store.snapshot(this.key, `t-${Date.now()}`)
-        : undefined;
-      this.change({
-        comments: comments.map((comment) => (isNew(comment) ? { ...comment, snapshot } : comment)),
-      });
-    }
-    return { ids, warnings };
+    const snapshot = added.some(({ isReply }) => !isReply) ? this.store.snapshotNow() : undefined;
+    return this.update(() => {
+      const { comments, ids, warnings } = addComments(
+        this.saved.comments,
+        added,
+        this.lastRoundNumber,
+      );
+      if (comments !== this.saved.comments) {
+        const existingIds = new Set(this.saved.comments.map(({ id }) => id));
+        this.store.keepSnapshot(this.open.selectionKey, `t-${Date.now()}`, snapshot);
+        this.change({
+          comments: comments.map((comment) =>
+            existingIds.has(comment.id) ? comment : { ...comment, snapshot },
+          ),
+        });
+      }
+      return { ids, warnings };
+    });
   }
 
   async addAndCheck(added: NewComment[]): Promise<{ ids: string[]; warnings: string[] }> {
     const { ids, warnings } = this.add(added);
-    const misplaced = await findPlaceWarnings(added, this.parts.files).catch(() => []);
+    const misplaced = await findPlaceWarnings(added, {
+      isAttached: (path) => this.widgets.isAttached(path),
+      find: (path) => this.diff.findFile(path),
+      countLines: (file, side) => this.diff.countLines(file, side),
+    }).catch(() => []);
     return { ids, warnings: [...misplaced, ...warnings] };
   }
 
@@ -87,11 +118,11 @@ export class Review {
     if (!body) {
       throw new ReviewError('invalid', 'A message needs text');
     }
-    this.changeComments(editMessage(this.saved.comments, id, messageId, body));
+    this.changeComments((comments) => editMessage(comments, id, messageId, body));
   }
 
   remove(id: string, messageId?: string): void {
-    this.changeComments(removeComment(this.saved.comments, id, messageId));
+    this.changeComments((comments) => removeComment(comments, id, messageId));
   }
 
   acknowledge(names: string[], author = 'Agent'): string[] {
@@ -105,11 +136,11 @@ export class Review {
     ).ids;
   }
 
-  text(): string {
+  textForAgent(): string {
     return [
       this.commentsText(),
       formatOpenQuestions(this.openQuestions()),
-      this.commit.textFor(this.agent.sends),
+      this.commit.textForSend(this.saved.sendCount),
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -119,7 +150,7 @@ export class Review {
     return {
       threads: this.saved.comments,
       held: this.openQuestions().map(({ id, file, start, end }) => ({ id, file, start, end })),
-      commit: this.commit.askFor(this.agent.sends),
+      commit: this.commit.taskForSend(this.saved.sendCount),
     };
   }
 
@@ -128,170 +159,292 @@ export class Review {
     return comments.length > 0 ? formatCommentsOutput(comments) : '';
   }
 
-  send(): void {
-    this.commit.cancel();
-    this.agent.wake();
-    const n = this.round + 1;
-    const round: Round = {
-      n,
-      send: this.agent.sends,
-      sentAt: new Date().toISOString(),
-      snapshot: this.parts.store.snapshot(this.key, n),
-      diagrams: this.parts.readDiagrams(),
-    };
-    this.change({
-      comments: this.saved.comments.map((comment) => ({
-        ...comment,
-        messages: comment.messages.map(({ isEdited: _, ...message }) => ({
-          ...message,
-          round: message.round ?? n,
-        })),
-      })),
-      rounds: [...this.saved.rounds, round],
-      questions: this.openQuestions(),
-    });
+  close(): void {
+    this.store.whileLocked(() => this.store.deleteOpen(this.id));
   }
 
-  agentIsWaiting(send?: number): void {
-    this.agent.markIdle();
-    if (send === undefined) {
-      return;
-    }
-    const { rounds } = this.saved;
-    if (rounds.some((round) => round.send === send && !round.doneAt)) {
-      const doneAt = new Date().toISOString();
+  endRound(): void {
+    const snapshot = this.store.snapshotNow();
+    const diagrams = this.widgets.diagrams();
+    this.update(() => {
+      this.commit.cancel();
+      const number = this.lastRoundNumber + 1;
+      this.store.keepSnapshot(this.open.selectionKey, number, snapshot);
+      const round = {
+        number,
+        sendNumber: this.startNextSend(),
+        sentAt: new Date().toISOString(),
+        snapshot,
+        diagrams,
+      };
       this.change({
-        rounds: rounds.map((round) => (round.send === send ? { ...round, doneAt } : round)),
+        comments: this.saved.comments.map((comment) => ({
+          ...comment,
+          messages: comment.messages.map(({ isEdited: _, ...message }) => ({
+            ...message,
+            round: message.round ?? number,
+          })),
+        })),
+        rounds: [...this.saved.rounds, round],
+        questions: this.openQuestions(),
       });
-    }
-    this.commit.settle(send);
-  }
-
-  submissions(): ReviewSubmissions {
-    return this.agent.state(this.untakenQuestions().length);
-  }
-
-  ask({ id, body, viewing, file, start, end, name }: NewQuestion): ImmediateQuestion {
-    const known = this.saved.questions.find((question) => question.id === id);
-    const isSpot = file && Number.isInteger(start) && Number.isInteger(end);
-    if (!body || (!known && !isSpot)) {
-      throw new ReviewError('invalid', 'A question needs text and a place in the code');
-    }
-    const message = {
-      id: createId(),
-      from: 'reviewer' as const,
-      body,
-      at: new Date().toISOString(),
-      ...(viewing && { viewing }),
-    };
-    const question: ImmediateQuestion = known
-      ? { ...known, commentId: undefined, messages: [...known.messages, message] }
-      : { id: createId().slice(0, 8), file, start, end, name, messages: [message] };
-    this.change({
-      questions: [...this.saved.questions.filter((other) => other !== known), question],
     });
-    return question;
+  }
+
+  recordAgentListening(): void {
+    this.store.recordListening(this.id);
+  }
+
+  recordAgentWorking(): void {
+    if (!isListening(this.store.lastListeningAt(this.id))) {
+      this.update(() => this.changeOpen({ agent: atWork(this.open.agent) }));
+    }
+  }
+
+  recordAgentWaiting(finishedSend?: number): void {
+    this.update(() => {
+      this.changeOpen({ agent: IDLE });
+      if (finishedSend === undefined) {
+        return;
+      }
+      const { rounds } = this.saved;
+      if (rounds.some((round) => round.sendNumber === finishedSend && !round.doneAt)) {
+        const doneAt = new Date().toISOString();
+        this.change({
+          rounds: rounds.map((round) =>
+            round.sendNumber === finishedSend ? { ...round, doneAt } : round,
+          ),
+        });
+      }
+      this.commit.recordSendFinished(finishedSend);
+    });
+  }
+
+  agentStatus(): AgentStatus {
+    const { agent } = this.open;
+    const working = isWorking(agent);
+    return {
+      sendCount: this.saved.sendCount,
+      isWorking: working,
+      workingSince: working ? agent.workingSince : null,
+      isListening: isListening(this.store.lastListeningAt(this.id)),
+      untakenQuestionCount: this.untakenQuestions().length,
+    };
+  }
+
+  askQuestion(asked: NewQuestion): ImmediateQuestion {
+    const { id, body, viewing, file, start, end, enclosingName } = asked;
+    return this.update(() => {
+      const existingQuestion = this.saved.questions.find((question) => question.id === id);
+      const isSpot = file && Number.isInteger(start) && Number.isInteger(end);
+      if (!body || (!existingQuestion && !isSpot)) {
+        throw new ReviewError('invalid', 'A question needs text and a place in the code');
+      }
+      const message = {
+        id: createId(),
+        from: 'reviewer' as const,
+        body,
+        at: new Date().toISOString(),
+        ...(viewing && { viewing }),
+      };
+      const question: ImmediateQuestion = existingQuestion
+        ? {
+            ...existingQuestion,
+            commentId: undefined,
+            messages: [...existingQuestion.messages, message],
+          }
+        : {
+            id: createId().slice(0, 8),
+            file,
+            start,
+            end,
+            enclosingName,
+            messages: [message],
+          };
+      this.change({
+        questions: [
+          ...this.saved.questions.filter((other) => other !== existingQuestion),
+          question,
+        ],
+      });
+      return question;
+    });
   }
 
   takeQuestions(): TakenQuestions {
-    const questions = this.untakenQuestions();
-    const text = questions
-      .map((question) => {
-        const isFirst = !question.messages.some((message) => this.takenQuestions.has(message.id));
-        return formatQuestion(question, isFirst);
-      })
-      .join('\n\n');
-    for (const question of questions) {
-      for (const message of question.messages) {
-        this.takenQuestions.add(message.id);
+    return this.update(() => {
+      const questions = this.untakenQuestions();
+      if (questions.length === 0) {
+        return { text: '', questions };
       }
-    }
-    if (text) {
-      this.agent.markWorking();
-    }
-    return { text, questions };
+      const taken = new Set(this.open.takenMessages);
+      const text = questions
+        .map((question) => {
+          const isNewToAgent = !question.messages.some((message) => taken.has(message.id));
+          return formatQuestion(question, isNewToAgent);
+        })
+        .join('\n\n');
+      this.changeOpen({
+        agent: atWork(this.open.agent),
+        takenMessages: [
+          ...taken,
+          ...questions.flatMap(({ messages }) => messages.map((message) => message.id)),
+        ],
+      });
+      return { text, questions };
+    });
   }
 
-  answer(id: string, body: string): void {
-    const question = this.question(id);
-    if (!body) {
-      throw new ReviewError('invalid', 'An answer needs text');
-    }
-    const message = {
-      id: createId(),
-      from: 'agent' as const,
-      body,
-      at: new Date().toISOString(),
-    };
-    this.changeQuestion(question, { messages: [...question.messages, message] });
+  answerQuestion(id: string, body: string): void {
+    this.update(() => {
+      const question = this.question(id);
+      if (!body) {
+        throw new ReviewError('invalid', 'An answer needs text');
+      }
+      const message = {
+        id: createId(),
+        from: 'agent' as const,
+        body,
+        at: new Date().toISOString(),
+      };
+      this.changeQuestion(question, { messages: [...question.messages, message] });
+    });
   }
 
-  build(id: string, answerId: string, note: string): void {
-    const question = this.question(id);
-    const { file, start, end } = question;
-    const body = buildComment(question, answerId, note);
-    const on = { file, side: 'new' as const, start, end };
-    const { ids } = this.add([{ isReply: false, on, body, author: REVIEWER_AUTHOR }]);
-    this.changeQuestion(question, { commentId: ids[0] });
+  buildQuestion(id: string, answerId: string, note: string): void {
+    this.update(() => {
+      const question = this.question(id);
+      const { file, start, end } = question;
+      const body = buildComment(question, answerId, note);
+      const on = { file, side: 'new' as const, start, end };
+      const { ids } = this.add([{ isReply: false, on, body, author: REVIEWER_AUTHOR }]);
+      this.changeQuestion(question, { commentId: ids[0] });
+    });
   }
 
-  drop(id: string): void {
-    this.change({ questions: this.saved.questions.filter((question) => question.id !== id) });
+  dropQuestion(id: string): void {
+    this.update(() =>
+      this.change({ questions: this.saved.questions.filter((question) => question.id !== id) }),
+    );
   }
 
-  moveTo(key: string): void {
-    if (key === this.key) {
+  moveTo(selectionKey: string): void {
+    if (selectionKey === this.open.selectionKey) {
       return;
     }
-    this.key = key;
-    if (this.commit.isCommitting()) {
-      this.save();
-    } else {
-      this.load();
-    }
-    this.touch();
+    this.update(() => {
+      if (!this.commit.isCommitting()) {
+        const { sendCount } = this.saved;
+        const saved = this.store.readSaved(selectionKey);
+        this.change({ ...saved, sendCount: Math.max(sendCount, saved.sendCount) });
+      }
+      this.changeOpen({ selectionKey });
+    });
+  }
+
+  attachWidgets(paths: string[]): void {
+    loadWidgetFiles(paths);
+    this.update(() => {
+      const { options } = this.open;
+      const widgetFiles = [...new Set([...(options.widgetFiles ?? []), ...paths])];
+      this.changeOpen({ options: { ...options, widgetFiles } });
+    });
   }
 
   hide(globs: string[]): void {
     if (globs.length === 0) {
       throw new ReviewError('invalid', 'Expected at least one glob');
     }
-    this.setHidden([...this.saved.hidden, ...globs]);
+    this.update(() => this.setHidden([...this.saved.hiddenGlobs, ...globs]));
   }
 
   setHidden(globs: string[]): void {
-    this.change({ hidden: [...new Set(globs)] });
+    this.update(() => this.change({ hiddenGlobs: [...new Set(globs)] }));
   }
 
-  touch(): void {
-    this.version += 1;
+  private get saved(): SavedReview {
+    return this.unsaved?.saved ?? this.store.readSaved(this.open.selectionKey);
   }
 
-  private get round(): number {
-    return this.saved.rounds.at(-1)?.n ?? 0;
+  private get lastRoundNumber(): number {
+    return this.saved.rounds.at(-1)?.number ?? 0;
   }
 
-  private load(): void {
-    const { sends, ...contents } = this.parts.store.read(this.key);
-    this.saved = contents;
-    this.agent.sends = Math.max(sends, this.agent.sends);
-  }
-
-  private save(): void {
-    this.parts.store.write(this.key, { ...this.saved, sends: this.agent.sends });
-  }
-
-  private change(changed: Partial<ReviewContents>): void {
-    this.saved = { ...this.saved, ...changed };
-    this.save();
-    this.touch();
-  }
-
-  private changeComments(comments: ReviewContents['comments'] | null): void {
-    if (!comments) {
-      throw new ReviewError('missing', 'No such comment');
+  private update<T>(makeChanges: () => T): T {
+    if (this.unsaved) {
+      return makeChanges();
     }
-    this.change({ comments });
+
+    return this.store.whileLocked(() => {
+      const open = this.store.readOpen(this.id);
+      if (!open) {
+        throw new ReviewError('missing', `Review ${this.id} is closed`);
+      }
+      const before: ReviewFiles = { open, saved: this.store.readSaved(open.selectionKey) };
+      this.unsaved = before;
+      try {
+        const result = makeChanges();
+        this.save(before, this.unsaved);
+        return result;
+      } finally {
+        this.unsaved = undefined;
+      }
+    });
+  }
+
+  private save(before: ReviewFiles, after: ReviewFiles): void {
+    const { open, saved } = after;
+    const isOnOtherSelection = open.selectionKey !== before.open.selectionKey;
+    const isSavedReplaced = saved !== before.saved;
+    if (isOnOtherSelection || isSavedReplaced) {
+      this.store.writeSaved(open.selectionKey, saved);
+    }
+    const needsReload = isOnOtherSelection || isSavedReplaced || open.commit !== before.open.commit;
+    if (needsReload || open !== before.open) {
+      this.store.writeOpen({ ...open, version: open.version + (needsReload ? 1 : 0) });
+    }
+    if (isSavedReplaced) {
+      for (const other of this.store.readOpenWithSelection(open.selectionKey)) {
+        if (other.id !== open.id) {
+          this.store.writeOpen({ ...other, version: other.version + 1 });
+        }
+      }
+    }
+  }
+
+  private change(changed: Partial<SavedReview>): void {
+    this.changeUnsaved(({ saved, open }) => ({ open, saved: { ...saved, ...changed } }));
+  }
+
+  private changeOpen(changed: Partial<OpenReview>): void {
+    this.changeUnsaved(({ saved, open }) => ({ saved, open: { ...open, ...changed } }));
+  }
+
+  private changeUnsaved(change: (files: ReviewFiles) => ReviewFiles): void {
+    if (!this.unsaved) {
+      throw new Error('A review changes only inside update()');
+    }
+    this.unsaved = change(this.unsaved);
+  }
+
+  private startNextSend(): number {
+    this.change({ sendCount: this.saved.sendCount + 1 });
+    if (isListening(this.store.lastListeningAt(this.id))) {
+      this.changeOpen({ agent: atWork(this.open.agent) });
+    }
+    return this.saved.sendCount;
+  }
+
+  private changeComments(
+    edit: (comments: ReviewContents['comments']) => ReviewContents['comments'] | null,
+  ): void {
+    this.update(() => {
+      const comments = edit(this.saved.comments);
+      if (!comments) {
+        throw new ReviewError('missing', 'No such comment');
+      }
+      this.change({ comments });
+    });
   }
 
   private question(id: string): ImmediateQuestion {
@@ -316,9 +469,9 @@ export class Review {
   }
 
   private untakenQuestions(): ImmediateQuestion[] {
+    const taken = new Set(this.open.takenMessages);
     return this.openQuestions().filter(
-      (question) =>
-        isWaiting(question) && !this.takenQuestions.has(question.messages.at(-1)?.id ?? ''),
+      (question) => isUnanswered(question) && !taken.has(question.messages.at(-1)?.id ?? ''),
     );
   }
 }

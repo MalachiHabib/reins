@@ -8,7 +8,7 @@ describe('formatCommitRequest', () => {
       status: 'requested',
       notes: 'mention the dead modules',
       message: '',
-      send: 1,
+      sendNumber: 1,
     });
 
     expect(output).toContain('reins commit propose');
@@ -21,7 +21,7 @@ describe('formatCommitRequest', () => {
       status: 'requested',
       notes: 'shorter',
       message: 'feat: a long subject',
-      send: 2,
+      sendNumber: 2,
     });
 
     expect(output).toContain('Your last proposal:\nfeat: a long subject');
@@ -32,7 +32,7 @@ describe('formatCommitRequest', () => {
       status: 'approved',
       notes: '',
       message: 'feat: subject',
-      send: 3,
+      sendNumber: 3,
     });
 
     expect(output).toContain("Don't push");
@@ -40,7 +40,7 @@ describe('formatCommitRequest', () => {
   });
 
   it('says to push only once the reviewer has', () => {
-    const request = { notes: '', message: 'feat: subject', send: 4 };
+    const request = { notes: '', message: 'feat: subject', sendNumber: 4 };
 
     expect(formatCommitRequest({ ...request, status: 'committed' })).toBe('');
     expect(formatCommitRequest({ ...request, status: 'pushing' })).toContain(
@@ -50,7 +50,7 @@ describe('formatCommitRequest', () => {
 
   it('returns nothing while the reviewer is deciding, or with no request', () => {
     expect(
-      formatCommitRequest({ status: 'proposed', notes: '', message: 'feat: x', send: 1 }),
+      formatCommitRequest({ status: 'proposed', notes: '', message: 'feat: x', sendNumber: 1 }),
     ).toBe('');
     expect(formatCommitRequest(null)).toBe('');
   });

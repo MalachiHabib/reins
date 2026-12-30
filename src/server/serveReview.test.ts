@@ -1,39 +1,16 @@
+import { execFileSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { serveReview } from '@/server/testReview';
+import type { Review } from '@/review/review';
+import type { ReviewOptions } from '@/types/reviews';
+
+import { serveTestReview } from '@/server/testReview';
 
 const parserInstances = vi.hoisted(() => [] as any[]);
-
-vi.mock('@/review/reviewStore', () => {
-  const reviews = new Map<string, unknown>();
-  return {
-    ReviewStore: class {
-      read(key: string) {
-        return (
-          structuredClone(reviews.get(key)) ?? {
-            comments: [],
-            rounds: [],
-            questions: [],
-            hidden: [],
-            sends: 0,
-          }
-        );
-      }
-      write() {}
-      clear() {}
-      snapshot() {
-        return undefined;
-      }
-      snapshotNow() {
-        return undefined;
-      }
-    },
-  };
-});
 
 vi.mock('@/git/git-diff', () => {
   class GitDiffParserMock {
@@ -76,9 +53,14 @@ vi.mock('@/git/git-diff', () => {
 
 describe('Server Integration Tests', () => {
   let servers: any[] = [];
+  let repoPath: string;
+  const serveReview = (options: ReviewOptions) => serveTestReview({ repoPath, ...options });
   let exitSpy: { mockRestore: () => void };
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    repoPath = await fs.mkdtemp(join(tmpdir(), 'reins-serve-'));
+    execFileSync('git', ['init', '-q', repoPath]);
+    vi.stubEnv('REINS_CONFIG_DIR', join(repoPath, '.git', 'config-of-reins'));
     exitSpy = vi.spyOn(process, 'exit').mockImplementation(vi.fn() as any);
     parserInstances.length = 0;
   });
@@ -94,6 +76,8 @@ describe('Server Integration Tests', () => {
       }
     }
     servers = [];
+    vi.unstubAllEnvs();
+    await fs.rm(repoPath, { recursive: true, force: true });
   });
 
   describe('Server startup', () => {
@@ -104,6 +88,7 @@ describe('Server Integration Tests', () => {
       });
       servers.push(result.server);
 
+      await fetch(`${result.url}/api/diff`);
       const parser = parserInstances.at(-1);
       expect(parser?.parseDiff).toHaveBeenCalledWith(
         { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
@@ -115,13 +100,14 @@ describe('Server Integration Tests', () => {
 
   describe('API endpoints', () => {
     let port: number;
+    let review: Review;
 
     beforeEach(async () => {
       const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
       });
       servers.push(result.server);
-      port = result.port;
+      ({ port, review } = result);
     });
 
     it('GET /api/diff returns diff data', async () => {
@@ -177,25 +163,18 @@ describe('Server Integration Tests', () => {
       const path = join(dir, 'summary.md');
       await fs.writeFile(path, '# Summary');
       const url = `http://localhost:${port}`;
-      const attach = (paths: unknown) =>
-        fetch(`${url}/api/widget-files`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paths }),
-        });
       const sources = async () =>
         ((await (await fetch(`${url}/api/diff`)).json()).widgets ?? []).map(
           (widget: { source: string }) => widget.source,
         );
 
-      const failed = await attach([path, join(dir, 'nope.md')]);
-      expect(failed.status).toBe(400);
-      expect((await failed.json()).error).toContain('nope.md: file not found');
-      expect((await attach(['summary.md'])).status).toBe(400);
+      expect(() => review.attachWidgets([path, join(dir, 'nope.md')])).toThrow(
+        'nope.md: file not found',
+      );
       expect(await sources()).toEqual([]);
 
-      expect((await attach([path])).status).toBe(200);
-      expect((await attach([path])).status).toBe(200);
+      review.attachWidgets([path]);
+      review.attachWidgets([path]);
       expect(await sources()).toEqual(['# Summary']);
     });
 
@@ -306,7 +285,7 @@ describe('Server Integration Tests', () => {
         expect(response.ok).toBe(true);
       }
 
-      expect(parser?.parseDiff).toHaveBeenCalledTimes(1);
+      expect(parser?.parseDiff).toHaveBeenCalledTimes(2);
       expect(parser?.parseDiff).toHaveBeenCalledWith(
         { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
         true,
@@ -349,21 +328,18 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('error', 'File path outside repository');
     });
 
-    it('adds globs to the hidden list, or replaces it, and refuses anything else', async () => {
-      const call = (method: string, globs: unknown) =>
+    it('replaces the hidden globs, and refuses anything else', async () => {
+      const hide = (globs: unknown) =>
         fetch(`http://localhost:${port}/api/hidden`, {
-          method,
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ globs }),
         });
 
-      expect((await call('POST', ['**/*.lock'])).ok).toBe(true);
-      const added = await call('POST', ['**/*.lock', ' src/gen/** ']);
-      expect(await added.json()).toMatchObject({ hidden: ['**/*.lock', 'src/gen/**'] });
-
-      expect((await call('POST', [])).status).toBe(400);
-      expect((await call('POST', ['ok', 3])).status).toBe(400);
-      expect(await (await call('PUT', [])).json()).toMatchObject({ hidden: [] });
+      const hidden = await hide(['**/*.lock', ' src/gen/** ']);
+      expect(await hidden.json()).toMatchObject({ hiddenGlobs: ['**/*.lock', 'src/gen/**'] });
+      expect((await hide(['ok', 3])).status).toBe(400);
+      expect(await (await hide([])).json()).toMatchObject({ hiddenGlobs: [] });
     });
   });
 

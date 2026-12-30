@@ -18,8 +18,8 @@ export type Comment = {
 };
 
 export type Round = {
-  n: number;
-  send: number;
+  number: number;
+  sendNumber: number;
   sentAt: string;
   doneAt?: string;
   snapshot?: string;
@@ -38,7 +38,7 @@ export type QuestionMessage = {
 
 export type ImmediateQuestion = CodeSpot & {
   id: string;
-  name?: string;
+  enclosingName?: string;
   messages: QuestionMessage[];
   commentId?: string;
 };
@@ -47,7 +47,7 @@ export type ReviewContents = {
   comments: Comment[];
   rounds: Round[];
   questions: ImmediateQuestion[];
-  hidden: string[];
+  hiddenGlobs: string[];
 };
 
 export class ReviewError extends Error {

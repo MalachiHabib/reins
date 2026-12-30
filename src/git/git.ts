@@ -15,9 +15,9 @@ export const DIFF_OUTPUT_ARGS = [
   '--color=never',
 ];
 
-const run = (repoPath: string, args: string[], maxBuffer: number, env?: NodeJS.ProcessEnv) =>
+const run = (folder: string, args: string[], maxBuffer: number, env?: NodeJS.ProcessEnv) =>
   execFileSync('git', args, {
-    cwd: repoPath,
+    cwd: folder,
     encoding: 'utf8',
     env: { ...cleanEnv, ...env },
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -25,19 +25,16 @@ const run = (repoPath: string, args: string[], maxBuffer: number, env?: NodeJS.P
     windowsHide: true,
   });
 
-export const git = (repoPath: string, args: string[], env?: NodeJS.ProcessEnv): string =>
-  run(repoPath, args, 64 * 1024 * 1024, env).trim();
+export const git = (folder: string, args: string[], env?: NodeJS.ProcessEnv): string =>
+  run(folder, args, 64 * 1024 * 1024, env).trim();
 
-export const gitDiff = (repoPath: string, args: string[]): string =>
-  run(repoPath, ['diff', ...DIFF_OUTPUT_ARGS, ...args], Infinity);
+export const gitDiff = (folder: string, args: string[]): string =>
+  run(folder, ['diff', ...DIFF_OUTPUT_ARGS, ...args], Infinity);
 
-export function tryGit(repoPath: string, args: string[]): string | undefined {
+export function tryGit(folder: string, args: string[]): string | undefined {
   try {
-    return git(repoPath, args) || undefined;
+    return git(folder, args) || undefined;
   } catch {
     return undefined;
   }
 }
-
-export const sharedGitDir = (repoPath: string): string | undefined =>
-  tryGit(repoPath, ['rev-parse', '--path-format=absolute', '--git-common-dir']);

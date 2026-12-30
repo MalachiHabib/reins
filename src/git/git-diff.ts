@@ -9,7 +9,7 @@ import { getMergeBaseTargetRef, normalizeBaseMode } from '@/utils/diffSelection'
 
 import { isGeneratedFile } from '@/git/generated-file-check';
 import { DIFF_OUTPUT_ARGS } from '@/git/git';
-import { repositoryRelativePath } from '@/git/repositoryPath';
+import type { Worktree } from '@/git/worktree';
 
 const WORKING_TREE_REFS = new Set(['working', '.']);
 const GENERATED_HEADER_BYTES = 4 * 1024;
@@ -42,11 +42,9 @@ type ComparedRange = {
 
 export class GitDiffParser {
   private readonly git: SimpleGit;
-  private readonly repoPath: string;
 
-  constructor(repoPath = process.cwd()) {
-    this.repoPath = repoPath;
-    this.git = simpleGit(repoPath);
+  constructor(private readonly worktree: Worktree) {
+    this.git = simpleGit(worktree.path);
   }
 
   private async resolveBaseCommitish(selection: DiffSelection): Promise<string> {
@@ -247,7 +245,7 @@ export class GitDiffParser {
     if (filepath.length === 0) {
       throw new Error('Invalid file path');
     }
-    const root = `${realpathSync(resolve(this.repoPath))}${sep}`;
+    const root = `${realpathSync(this.worktree.path)}${sep}`;
     const path = realpathSync(resolve(root, filepath.replaceAll('\\', '/')));
     if (!path.startsWith(root)) {
       throw new Error('File path outside repository');
@@ -256,11 +254,11 @@ export class GitDiffParser {
   }
 
   private readCommittedFile(filepath: string, ref: string): Buffer {
-    const checked = repositoryRelativePath(this.repoPath, filepath);
+    const checked = this.worktree.relativePath(filepath);
     if (!checked.ok) {
       throw new Error(checked.error);
     }
-    const options = { cwd: this.repoPath, maxBuffer: MAX_BLOB_BYTES, windowsHide: true };
+    const options = { cwd: this.worktree.path, maxBuffer: MAX_BLOB_BYTES, windowsHide: true };
     if (ref === 'staged') {
       return execFileSync('git', ['show', `:${checked.path}`], options);
     }

@@ -1,46 +1,53 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCommentCommand } from '@/cli/comment';
+import { parseComments } from '@/review/commentInput';
+import { findReview, openReview } from '@/review/openReviews';
+import type { Review } from '@/review/review';
+import { createDiffSelection } from '@/utils/diffSelection';
 
-type Call = { method: string; path: string; body: unknown; cli: string | null };
-type Answer = object | string | Error;
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+);
+const thread = (body: string) => ({
+  type: 'thread',
+  filePath: 'a.ts',
+  position: { side: 'new', line: 1 },
+  body,
+});
 
 describe('reins comment', () => {
-  let calls: Call[];
-  let answers: Record<string, Answer | Answer[]>;
+  let dir: string;
+  let review: Review;
   let printed: string[];
   let failed: string[];
 
-  const run = (...args: string[]) =>
-    createCommentCommand().parseAsync(['node', 'reins', ...args, '--review', 'a1b2']);
-  const paths = () => calls.map(({ method, path }) => `${method} ${path}`);
+  const runOn = (id: string, ...args: string[]) =>
+    createCommentCommand().parseAsync(['node', 'reins', ...args, '--review', id]);
+  const run = (...args: string[]) => runOn(review.id, ...args);
+  const say = (body: string) => review.add(parseComments(thread(body))).ids[0] ?? '';
 
-  beforeEach(() => {
-    calls = [];
-    answers = {};
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'reins-comment-'));
+    vi.stubEnv('REINS_CONFIG_DIR', join(dir, 'config'));
+    const repoPath = join(dir, 'repo');
+    execFileSync('git', ['init', '-q', repoPath], { env });
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repoPath, env });
+    writeFileSync(join(repoPath, 'a.ts'), 'one\n');
+    git('add', '.');
+    git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'one');
+    writeFileSync(join(repoPath, 'a.ts'), 'two\n');
+    const { id } = await openReview({ repoPath, selection: createDiffSelection('HEAD', '.') });
+    review = findReview(id);
+
     printed = [];
     failed = [];
-    vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => {
-      const { method = 'GET', body } = init;
-      const path = url.replace('http://127.0.0.1:4960/r/a1b2/api', '');
-      const cli = new Headers(init.headers).get('x-reins-cli');
-      calls.push({
-        method,
-        path,
-        body: typeof body === 'string' ? JSON.parse(body) : undefined,
-        cli,
-      });
-      const known = answers[`${method} ${path}`] ?? new TypeError('fetch failed');
-      const answer = Array.isArray(known) && known.length > 1 ? known.shift() : [known].flat()[0];
-      if (answer instanceof Error) {
-        return Promise.reject(answer);
-      }
-      if (typeof answer === 'string') {
-        return Promise.resolve(new Response(answer));
-      }
-      const status = answer && 'error' in answer ? 404 : 200;
-      return Promise.resolve(Response.json(answer, { status }));
-    });
+    vi.spyOn(process, 'cwd').mockReturnValue(repoPath);
     vi.spyOn(process, 'exit').mockImplementation((code) => {
       throw new Error(`exit ${code}`);
     });
@@ -48,156 +55,150 @@ describe('reins comment', () => {
     vi.spyOn(console, 'error').mockImplementation((text: string) => void failed.push(text));
   });
   afterEach(() => {
-    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
     process.exitCode = undefined;
+    rmSync(dir, { recursive: true, force: true });
   });
 
-  it('adds comments, and says the call came from the CLI', async () => {
-    answers['POST /comments'] = { ids: ['c'], warnings: [] };
-    await run('add', '{"type":"thread","body":"Hi"}');
-    expect(calls).toEqual([
-      {
-        method: 'POST',
-        path: '/comments',
-        body: [{ type: 'thread', body: 'Hi' }],
-        cli: '1',
-      },
+  it('adds comments, and shows the agent at work', async () => {
+    await run('add', JSON.stringify(thread('Hi')));
+    const [comment] = review.contents.comments;
+    expect(comment?.messages[0]?.body).toBe('Hi');
+    expect(printed).toEqual([
+      JSON.stringify({ success: true, count: 1, ids: [comment?.id], warnings: [] }),
     ]);
-    expect(printed).toEqual(['{"success":true,"count":1,"ids":["c"],"warnings":[]}']);
+    expect(review.agentStatus().isWorking).toBe(true);
   });
 
-  it('says why it failed: bad JSON, what the server said, or no server', async () => {
+  it('says why it failed: bad JSON, a bad comment, or no such review', async () => {
     await expect(run('add', '{')).rejects.toThrow('exit 1');
-    answers['POST /comments'] = { error: 'Invalid comment import field: body' };
-    await expect(run('add', '{}')).rejects.toThrow('exit 1');
-    delete answers['POST /comments'];
-    await expect(run('add', '{}')).rejects.toThrow('exit 1');
-    answers['POST /comments'] = Object.assign(new Error('Unable to connect'), {
-      code: 'ConnectionRefused',
-    });
-    await expect(run('add', '{}')).rejects.toThrow('exit 1');
+    await expect(run('add', JSON.stringify(thread('')))).rejects.toThrow('exit 1');
+    await expect(runOn('nope', 'add', '{}')).rejects.toThrow('exit 1');
     expect(failed).toEqual([
       'Error: Invalid comment JSON',
       'Error: Invalid comment import field: body',
-      'Error: Cannot connect to reins on http://127.0.0.1:4960. Is it running?',
-      'Error: Cannot connect to reins on http://127.0.0.1:4960. Is it running?',
+      `Error: No open review "nope". Open reviews: ${review.id}.`,
     ]);
   });
 
   it('acknowledges comments by name', async () => {
-    answers['POST /comments/ack'] = { ids: ['c'] };
-    await run('ack', 'src/a.ts:L4');
-    expect(calls[0]?.body).toEqual({ names: ['src/a.ts:L4'], author: 'Agent' });
-    expect(printed).toEqual(['{"success":true,"acknowledged":["c"]}']);
+    const id = say('Why?');
+    await run('ack', 'a.ts:L1');
+    expect(printed).toEqual([JSON.stringify({ success: true, acknowledged: [id] })]);
+    expect(review.contents.comments[0]?.messages.at(-1)).toMatchObject({
+      author: 'Agent',
+      body: '✓',
+    });
   });
 
   it('prints the comments as text or JSON', async () => {
-    answers['GET /comments/text'] = 'a.ts:L1';
-    answers['GET /review'] = { comments: [] };
+    say('Why?');
     await run('get');
     await run('get', '--format', 'json');
-    expect(printed).toEqual(['a.ts:L1', '{"comments":[]}']);
+    expect(printed[0]).toContain('a.ts:L1\nWhy?');
+    expect(JSON.parse(printed[1] ?? '')).toMatchObject({
+      comments: [{ messages: [{ body: 'Why?' }] }],
+    });
   });
 
   it('removes every comment it can and reports the rest', async () => {
-    answers['DELETE /comments/a%2Fb'] = {};
-    answers['DELETE /comments/nope'] = { error: 'No such comment' };
-    await expect(run('remove', 'nope', 'a/b')).rejects.toThrow('exit 1');
+    const id = say('Why?');
+    await expect(run('remove', 'nope', id)).rejects.toThrow('exit 1');
     expect(JSON.parse(printed[0] ?? '')).toEqual({
       success: false,
-      resolved: ['a/b'],
+      resolved: [id],
       errors: [{ threadId: 'nope', error: 'No such comment' }],
     });
   });
 
   describe('wait', () => {
-    const wait = (...args: string[]) => run('wait', '--interval', '0', ...args);
-    beforeEach(() => {
-      answers['POST /sends/done'] = {};
-      answers['GET /comments/text'] = 'a.ts:L1';
-    });
+    const wait = (...args: string[]) => run('wait', '--interval', '1', ...args);
+    const ask = () =>
+      review.askQuestion({ file: 'a.ts', start: 1, end: 1, body: 'Who uses this?' });
 
-    it('says the agent is done, then prints the comments of the next send', async () => {
-      answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 1 }, { count: 2 }];
-      await wait();
-      expect(paths()).toEqual([
-        'GET /sends?waiting=1',
-        'POST /sends/done',
-        'GET /sends?waiting=1',
-        'GET /sends?waiting=1',
-        'GET /comments/text',
-      ]);
-      expect(calls[1]?.body).toEqual({});
-      expect(printed).toEqual(['a.ts:L1', 'Send #2. Wait for the next one with --after 2.']);
+    it('says the agent is listening, then prints the comments of the next send', async () => {
+      say('Why?');
+      const waiting = wait();
+      expect(review.agentStatus()).toMatchObject({ isListening: true, isWorking: false });
+      review.endRound();
+      await waiting;
+      expect(printed[0]).toContain('Why?');
+      expect(printed[1]).toBe('Send #1. Wait for the next one with --after 1.');
     });
 
     it('says which send it dealt with, unless another is already there', async () => {
-      answers['GET /sends?waiting=1'] = [{ count: 2 }, { count: 3 }];
-      await wait('--after', '2');
-      expect(calls[1]?.body).toEqual({ after: 2 });
+      review.endRound();
+      review.endRound();
+      await wait('--after', '1');
+      expect(review.contents.rounds[0]?.doneAt).toBeUndefined();
 
-      calls = [];
-      await wait('--after', '2');
-      expect(paths()).not.toContain('POST /sends/done');
+      const waiting = wait('--after', '2');
+      expect(review.contents.rounds[1]?.doneAt).toBeDefined();
+      review.endRound();
+      await waiting;
     });
 
     it('prints an immediate question without waiting for a send', async () => {
-      answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 1, questions: 1 }];
-      answers['POST /questions/take'] = { text: 'Immediate question q' };
-      await wait();
-      expect(printed[0]).toContain('Immediate question q\n\nAnswer with: reins question answer');
-      expect(printed[1]).toBe('Nothing was sent. Wait again with --after 1.');
+      const waiting = wait();
+      ask();
+      await waiting;
+      expect(printed[0]).toContain('Who uses this?');
+      expect(printed[0]).toContain('Answer with: reins question answer');
+      expect(printed[1]).toBe('Nothing was sent. Wait again with --after 0.');
     });
 
     it('prints a send, its questions and its commit request as one JSON object', async () => {
-      const handoff = { threads: [{ id: 't' }], held: [], commit: { action: 'propose' } };
-      answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 2, questions: 1 }];
-      answers['GET /handoff'] = handoff;
-      answers['POST /questions/take'] = { text: 'q', questions: [{ id: 'q' }] };
-      await wait('--json');
-      expect(printed.map((text) => JSON.parse(text) as unknown)).toEqual([
-        { event: 'sent', after: 2, questions: [{ id: 'q' }], ...handoff },
-      ]);
+      const waiting = wait('--json');
+      const id = say('Why?');
+      const question = ask();
+      review.commit.askForMessage('');
+      await waiting;
+      expect(printed).toHaveLength(1);
+      expect(JSON.parse(printed[0] ?? '')).toMatchObject({
+        event: 'sent',
+        after: 1,
+        questions: [{ id: question.id }],
+        threads: [{ id }],
+        held: [{ id: question.id }],
+        commit: { action: 'propose' },
+      });
     });
 
     it('prints only the question as JSON when nothing was sent', async () => {
-      answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 1, questions: 1 }];
-      answers['POST /questions/take'] = { text: 'q', questions: [{ id: 'q' }] };
-      await wait('--json');
-      expect(JSON.parse(printed[0] ?? '')).toEqual({
+      const waiting = wait('--json');
+      const { id } = ask();
+      await waiting;
+      expect(JSON.parse(printed[0] ?? '')).toMatchObject({
         event: 'question',
-        after: 1,
-        questions: [{ id: 'q' }],
+        after: 0,
+        questions: [{ id }],
         threads: [],
         held: [],
         commit: null,
       });
     });
 
-    it('says closed as JSON, still with code 2', async () => {
-      answers['GET /sends?waiting=1'] = [{ count: 1 }, new TypeError('fetch failed')];
-      await wait('--json');
-      expect(JSON.parse(printed[0] ?? '')).toMatchObject({ event: 'closed', after: 1 });
+    it.for([
+      [[], `Review ID is closed.`],
+      [
+        ['--json'],
+        '{"event":"closed","after":0,"questions":[],"threads":[],"held":[],"commit":null}',
+      ],
+    ] as const)('exits with code 2 when the review closes %j', async ([args, said]) => {
+      const waiting = wait(...args);
+      review.close();
+      await waiting;
+      expect(printed).toEqual([said.replace('ID', review.id)]);
       expect(process.exitCode).toBe(2);
     });
 
     it('fails for a review that was never open, rather than calling it closed', async () => {
-      answers['GET /sends?waiting=1'] = { error: 'No open review "a1b2". None are open.' };
-      await expect(wait()).rejects.toThrow('exit 1');
-      await expect(wait('--json')).rejects.toThrow('exit 1');
+      await expect(runOn('nope', 'wait')).rejects.toThrow('exit 1');
+      await expect(runOn('nope', 'wait', '--json')).rejects.toThrow('exit 1');
       expect(printed).toEqual([]);
-      expect(failed).toEqual([
-        'Error: No open review "a1b2". None are open.',
-        '{"success":false,"error":"No open review \\"a1b2\\". None are open."}',
-      ]);
-    });
-
-    it('exits with code 2 when the review closes', async () => {
-      answers['GET /sends?waiting=1'] = [{ count: 1 }, new TypeError('fetch failed')];
-      await wait();
-      expect(printed).toEqual(['Review a1b2 is closed.']);
-      expect(process.exitCode).toBe(2);
+      expect(failed[0]).toContain('Error: No open review "nope".');
+      expect(JSON.parse(failed[1] ?? '')).toMatchObject({ success: false });
     });
   });
 });

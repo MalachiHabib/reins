@@ -141,7 +141,7 @@ it('goes through a round: ask, send, look at each answer, follow up', async () =
     },
   ]);
   write({ 'a.txt': numbered(30, { 3: 'the third', 20: 'TWENTY', 28: 'extra' }) });
-  await review.call('POST', 'sends/done', { after: 1 });
+  review.review.recordAgentWaiting(1);
 
   const round = screen.getByRole('button', { name: /^Round 1/ });
   await waitFor(() => expect(round.textContent).toBe('Round 1'));
@@ -216,10 +216,8 @@ it('looks closer at a line and asks about it', async () => {
   expect(questions).toMatchObject([
     { file: 'a.txt', start: 2, end: 2, messages: [{ body: 'Why?' }] },
   ]);
-  await review.call('POST', 'questions/take');
-  await review.call('POST', `questions/${questions[0]?.id}/answer`, {
-    body: 'Order does not matter',
-  });
+  review.review.takeQuestions();
+  review.review.answerQuestion(questions[0]?.id ?? '', 'Order does not matter');
   await look.findByText('Order does not matter');
   fireEvent.click(look.getByRole('button', { name: 'Build this' }));
   await waitFor(() => expect(nextRound().getByText('· 1 line comment')).toBeInTheDocument());
@@ -232,7 +230,7 @@ it('commits and pushes through the agent', async () => {
   fireEvent.click(nextRound().getByRole('button', { name: 'Commit' }));
   fireEvent.click(nextRound().getAllByRole('button', { name: 'Commit' })[0] ?? document.body);
   await screen.findByText('Writing the commit message…');
-  await review.call('POST', 'commit/proposal', { message: 'feat: two' });
+  review.review.commit.propose('feat: two');
   const message = await screen.findByLabelText('Commit message');
   expect(message).toHaveValue('feat: two');
   fireEvent.change(message, { target: { value: 'feat: two, not one' } });
@@ -243,13 +241,13 @@ it('commits and pushes through the agent', async () => {
   });
   git('add', '-A');
   git('commit', '-qm', 'feat: two, not one');
-  await review.call('POST', 'sends/done', { after: 2 });
+  review.review.recordAgentWaiting(2);
   await screen.findByRole('button', { name: 'Push' });
   expect(screen.getByText('Committed')).toBeInTheDocument();
   click('Push');
   await screen.findByText('Pushing…');
   git('push', '-q', '-u', 'origin', 'main');
-  await review.call('POST', 'sends/done', { after: 3 });
+  review.review.recordAgentWaiting(3);
   await screen.findByText('Pushed');
 }, 20_000);
 

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GitDiffParser } from '@/git/git-diff';
+import { Worktree } from '@/git/worktree';
 
 describe('GitDiffParser on a real repository', () => {
   let repo: string;
@@ -21,7 +22,7 @@ describe('GitDiffParser on a real repository', () => {
     git('commit', '-qm', 'change');
   };
   const changed = async (target = '.', base = 'HEAD') => {
-    const { files } = await new GitDiffParser(repo).parseDiff({
+    const { files } = await new GitDiffParser(new Worktree(repo)).parseDiff({
       targetCommitish: target,
       baseCommitish: base,
     });
@@ -118,7 +119,7 @@ describe('GitDiffParser on a real repository', () => {
     commitAll();
     const patch = git('format-patch', '-1', '--stdout');
 
-    const [file] = new GitDiffParser(repo).parsePatch(patch);
+    const [file] = new GitDiffParser(new Worktree(repo)).parsePatch(patch);
     expect([file.additions, file.deletions]).toEqual([1, 0]);
   });
 });

@@ -1,4 +1,4 @@
-import type { AgentState, ReviewSubmissions } from '@/review/agentStatus';
+import type { AgentState, AgentStatus } from '@/review/agentStatus';
 
 import type { CodeView, DiffSelection, ReviewWidget } from '@/types/diff';
 import type { DiffMode } from '@/types/watch';
@@ -26,17 +26,17 @@ export type ReviewSummary = {
   title?: string;
   description?: string;
   hue: number;
-  threads: number;
+  commentCount: number;
   agent: AgentState;
   workingSince?: string;
 };
 
-export type OpenedReview = { id: string; isEmpty: boolean; warnings: string[] };
+export type OpenReviewResult = { id: string; isEmpty: boolean; warnings: string[] };
 
 export type ReviewState = {
-  code: number;
-  talk: number;
-  agent: ReviewSubmissions;
+  codeVersion: number;
+  reviewVersion: number;
+  agent: AgentStatus;
 };
 
 export type PageState = {

@@ -16,7 +16,7 @@ vi.mock('@/client/useReview', () => ({
     comments: mockComments,
     rounds: mockRounds,
     questions: [],
-    hidden: [],
+    hiddenGlobs: [],
     send: mockSend,
   })),
 }));
@@ -38,7 +38,7 @@ vi.mock('@/client/diff/useViewedFiles', () => ({
 let codeVersion = 0;
 vi.mock('@/client/page/usePageState', () => ({
   usePageState: () => ({
-    state: { reviews: [], review: { code: codeVersion, talk: 0, agent: { count: 0 } } },
+    state: { reviews: [], review: { codeVersion, reviewVersion: 0, agent: { sendCount: 0 } } },
     refresh: vi.fn(),
   }),
 }));
@@ -394,7 +394,7 @@ describe('App Component - Round keys', () => {
 
   beforeEach(() => {
     mockComments = [ask('one'), ask('two')];
-    mockRounds = [{ n: 1, send: 1, sentAt: '2024-01-01T00:00:00.000Z' }];
+    mockRounds = [{ number: 1, sendNumber: 1, sentAt: '2024-01-01T00:00:00.000Z' }];
     mockFetch({ ...mockDiffResponse, widgets: [{ type: 'nope', source: 'A -> B' }] });
   });
   afterEach(() => {

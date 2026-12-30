@@ -1,13 +1,14 @@
 import { Command } from 'commander';
 
 import {
-  callReview,
   failCommand,
+  type ForReview,
   jsonOption,
   type JsonOption,
   printResult,
+  findReviewAndRecordWork,
   reviewOption,
-} from '@/cli/reviewClient';
+} from '@/cli/command';
 import { detectStdinSource, readStdin } from '@/cli/utils';
 
 export function createQuestionCommand(): Command {
@@ -22,15 +23,13 @@ export function createQuestionCommand(): Command {
     .argument('[body]', 'the answer (default: stdin)')
     .addOption(reviewOption())
     .addOption(jsonOption())
-    .action(async (id: string, body: string | undefined, opts: { review: string } & JsonOption) => {
+    .action(async (id: string, body: string | undefined, options: ForReview & JsonOption) => {
       try {
         const text = body ?? (detectStdinSource() === 'tty' ? '' : await readStdin());
-        await callReview(opts.review, `/api/questions/${encodeURIComponent(id)}/answer`, 'POST', {
-          body: text,
-        });
-        printResult(opts, 'Answered. Wait for the reviewer with `reins comment wait`.');
+        findReviewAndRecordWork(options).answerQuestion(id, text.trim());
+        printResult(options, 'Answered. Wait for the reviewer with `reins comment wait`.');
       } catch (error) {
-        failCommand(error, opts);
+        failCommand(error, options);
       }
     });
 

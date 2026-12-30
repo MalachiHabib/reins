@@ -1,4 +1,4 @@
-import type { RepoState } from '@/git/repoState';
+import type { RepoState } from '@/git/worktree';
 
 type CommitRequestStatus = 'requested' | 'proposed' | 'approved' | 'committed' | 'pushing';
 
@@ -6,7 +6,7 @@ export type CommitRequest = {
   status: CommitRequestStatus;
   notes: string;
   message: string;
-  send: number;
+  sendNumber: number;
 };
 
 export type CommitState = {
@@ -14,20 +14,20 @@ export type CommitState = {
   repo: RepoState | null;
 };
 
-const ASKED_ACTIONS = { requested: 'propose', approved: 'commit', pushing: 'push' } as const;
+const TASK_ACTIONS = { requested: 'propose', approved: 'commit', pushing: 'push' } as const;
 
-export type CommitAsk = {
-  action: (typeof ASKED_ACTIONS)[keyof typeof ASKED_ACTIONS];
+export type CommitTask = {
+  action: (typeof TASK_ACTIONS)[keyof typeof TASK_ACTIONS];
   message: string;
   notes: string;
 };
 
-export function commitAsk(request: CommitRequest | null): CommitAsk | null {
+export function toCommitTask(request: CommitRequest | null): CommitTask | null {
   if (!request || request.status === 'proposed' || request.status === 'committed') {
     return null;
   }
   const { status, message, notes } = request;
-  return { action: ASKED_ACTIONS[status], message, notes };
+  return { action: TASK_ACTIONS[status], message, notes };
 }
 
 const section = (title: string, lines: string[]) =>
