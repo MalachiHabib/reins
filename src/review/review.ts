@@ -163,7 +163,7 @@ export class Review {
     this.store.whileLocked(() => this.store.deleteOpen(this.id));
   }
 
-  endRound(): void {
+  sendRound(): void {
     const snapshot = this.store.snapshotNow();
     const diagrams = this.widgets.diagrams();
     this.update(() => {

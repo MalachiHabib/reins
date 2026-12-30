@@ -80,12 +80,12 @@ describe('Review', () => {
     const threadId = say('User', 'Why?');
     expect(rounds()).toEqual([[undefined]]);
 
-    review.endRound();
+    review.sendRound();
     say('Agent', 'Because.', { type: 'reply', threadId });
     say('User', 'OK', { type: 'reply', threadId });
     expect(rounds()).toEqual([[1, 1, undefined]]);
 
-    review.endRound();
+    review.sendRound();
     expect(rounds()).toEqual([[1, 1, 2]]);
     expect(review.contents.rounds.map(({ number: n, sendNumber: send }) => [n, send])).toEqual([
       [1, 1],
@@ -95,7 +95,7 @@ describe('Review', () => {
 
   it('keeps a copy of the code for each round and new comment', () => {
     say('User', 'Why?');
-    review.endRound();
+    review.sendRound();
     const { comments, rounds: sent } = review.contents;
     expect(comments[0]?.snapshot).toMatch(/^[0-9a-f]{40}$/);
     expect(sent[0]?.snapshot).toMatch(/^[0-9a-f]{40}$/);
@@ -115,7 +115,7 @@ describe('Review', () => {
   });
 
   it('is done with a round once the agent waits for the send after it', () => {
-    review.endRound();
+    review.sendRound();
     review.recordAgentWaiting();
     expect(review.contents.rounds[0]?.doneAt).toBeUndefined();
     review.recordAgentWaiting(1);
@@ -134,7 +134,7 @@ describe('Review', () => {
 
   it('comes back after a relaunch with its send count', () => {
     say('User', 'Why?');
-    review.endRound();
+    review.sendRound();
     review.commit.askForMessage('');
     const before = review.contents;
 
@@ -194,7 +194,7 @@ describe('Review', () => {
     it('works on a send from listening until it waits again', () => {
       review.recordAgentListening();
       expect(agent()).toBe('listening');
-      review.endRound();
+      review.sendRound();
       expect(agent()).toBe('working');
       review.recordAgentWaiting(1);
       expect(agent()).toBe('listening');
@@ -204,7 +204,7 @@ describe('Review', () => {
       review.recordAgentListening();
       vi.setSystemTime(Date.now() + 5000);
       expect(agent()).toBe('away');
-      review.endRound();
+      review.sendRound();
       expect(agent()).toBe('away');
     });
 
@@ -252,7 +252,7 @@ describe('Review', () => {
 
     it('hold their code back from a round until dropped', () => {
       const { id } = ask();
-      review.endRound();
+      review.sendRound();
       expect(review.textForAgent()).toContain('- a.ts:L1-L2');
       review.dropQuestion(id);
       expect(review.textForAgent()).toBe('');
@@ -273,7 +273,7 @@ describe('Review', () => {
       expect(review.textForAgent()).toContain('Still being designed');
 
       review.buildQuestion(id, answerId, '');
-      review.endRound();
+      review.sendRound();
       expect(review.contents.questions).toEqual([]);
     });
 
