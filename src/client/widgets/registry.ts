@@ -5,6 +5,7 @@ import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 import { MarkdownWidget } from '@/client/widgets/MarkdownWidget';
 import { MermaidWidget } from '@/client/widgets/MermaidWidget';
+import { TestRunWidget } from '@/client/widgets/TestRunWidget';
 
 export type WidgetProps = {
   source: string;
@@ -34,6 +35,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   mermaid: MermaidWidget,
   likec4: LazyLikeC4Widget,
   markdown: MarkdownWidget,
+  junit: TestRunWidget,
 };
 
 export function getWidgetComponent(type: string): ComponentType<WidgetProps> | undefined {

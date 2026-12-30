@@ -42,10 +42,15 @@ function markdownTitle(source: string): string | undefined {
   return /^#[ \t]+(.+?)[ \t#]*$/m.exec(source)?.[1]?.trim() || undefined;
 }
 
+function testRunTitle(): string {
+  return 'Tests';
+}
+
 const TITLE_READERS = new Map([
   ['likec4', likeC4IndexTitle],
   ['html', htmlTitle],
   ['markdown', markdownTitle],
+  ['junit', testRunTitle],
 ]);
 
 function liftFrontMatterTitle(source: string): {
@@ -95,6 +100,7 @@ const RAW_WIDGET_TYPES: [RegExp, string, string][] = [
   [/\.(c4|likec4)$/i, 'likec4', 'LikeC4'],
   [/\.html?$/i, 'html', 'HTML'],
   [/\.(md|markdown)$/i, 'markdown', 'Markdown'],
+  [/\.xml$/i, 'junit', 'JUnit'],
 ];
 
 export function parseWidgetFile(path: string, content: string): ReviewWidget[] {

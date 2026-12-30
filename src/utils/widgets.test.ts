@@ -52,6 +52,14 @@ describe('parseWidgetOptions', () => {
     expect(() => parseWidgetFile('plan.html', ' ')).toThrow('HTML file is empty');
   });
 
+  it('reads .xml files as JUnit test reports titled Tests', () => {
+    const source = '<testsuites><testsuite name="a"><testcase name="b" /></testsuite></testsuites>';
+    expect(parseWidgetFile('junit.xml', source)).toEqual([
+      { type: 'junit', title: 'Tests', source, file: { path: 'junit.xml', content: source } },
+    ]);
+    expect(() => parseWidgetFile('junit.xml', ' ')).toThrow('JUnit file is empty');
+  });
+
   it('reads .md files as markdown pages titled by their first heading', () => {
     const source = 'Intro\n\n# Part 4 pseudocode\n\n```java\nport.publish(changed);\n```';
     expect(parseWidgetFile('design.md', source)).toEqual([
