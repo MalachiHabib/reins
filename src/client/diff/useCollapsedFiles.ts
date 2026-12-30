@@ -48,17 +48,13 @@ export function useCollapsedFiles({
       const shouldScrollToHeader = !wasViewed && isFileScrolledPastContainerTop(filePath);
       await toggleFileViewed(filePath, file);
 
-      setCollapsedFiles((prev) => {
-        const newSet = new Set(prev);
-        if (wasViewed) newSet.delete(filePath);
-        else newSet.add(filePath);
-        return newSet;
-      });
-
+      if (wasViewed) {
+        setCollapsedFiles((prev) => withoutPaths(prev, [filePath]));
+      } else {
+        setCollapsedFiles((prev) => withPaths(prev, [filePath]));
+      }
       if (shouldScrollToHeader) {
-        setTimeout(() => {
-          scrollFileIntoDiffContainer(filePath);
-        }, 100);
+        setTimeout(() => scrollFileIntoDiffContainer(filePath), 100);
       }
     },
     [
@@ -79,39 +75,33 @@ export function useCollapsedFiles({
 
       await setFilesViewed(folderFiles, reviewed);
 
-      setCollapsedFiles((prev) => {
-        const newSet = new Set(prev);
-        folderFiles.forEach((file) => {
-          if (reviewed) {
-            newSet.add(file.path);
-          } else {
-            newSet.delete(file.path);
-          }
-        });
-        return newSet;
-      });
+      const paths = folderFiles.map((file) => file.path);
+      if (reviewed) {
+        setCollapsedFiles((prev) => withPaths(prev, paths));
+      } else {
+        setCollapsedFiles((prev) => withoutPaths(prev, paths));
+      }
     },
     [diffData, setFilesViewed],
   );
 
   const toggleFileCollapsed = useCallback((filePath: string) => {
     setCollapsedFiles((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(filePath)) {
-        newSet.delete(filePath);
-      } else {
-        newSet.add(filePath);
+      if (prev.has(filePath)) {
+        return withoutPaths(prev, [filePath]);
       }
-      return newSet;
+      return withPaths(prev, [filePath]);
     });
   }, []);
 
   const toggleAllFilesCollapsed = useCallback(
     (shouldCollapse: boolean) => {
-      if (!diffData) return;
+      if (!diffData) {
+        return;
+      }
 
       if (shouldCollapse) {
-        setCollapsedFiles(new Set(diffData.files.map((f) => f.path)));
+        setCollapsedFiles(new Set(diffData.files.map((file) => file.path)));
       } else {
         setCollapsedFiles(new Set());
       }
@@ -126,4 +116,12 @@ export function useCollapsedFiles({
     toggleFileCollapsed,
     toggleAllFilesCollapsed,
   };
+}
+
+function withPaths(files: Set<string>, paths: string[]): Set<string> {
+  return new Set([...files, ...paths]);
+}
+
+function withoutPaths(files: Set<string>, paths: string[]): Set<string> {
+  return new Set([...files].filter((path) => !paths.includes(path)));
 }

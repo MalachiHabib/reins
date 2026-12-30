@@ -17,125 +17,88 @@ type UseLazyDiffRenderingOptions = {
   setDiffData: (update: (previous: DiffResponse | null) => DiffResponse | null) => void;
 };
 
-type UseLazyDiffRenderingReturn = {
-  renderedFilePaths: Set<string>;
-  ensureFileRendered: (filePath: string) => void;
-  ensureFilesRenderedUpTo: (filePath: string) => void;
-  registerLazyFileContainer: (filePath: string, node: HTMLDivElement | null) => void;
-  scrollFileIntoDiffContainer: (filePath: string) => void;
-  isFileScrolledPastContainerTop: (filePath: string) => boolean;
-};
-
 export function useLazyDiffRendering({
   diffData,
   diffScrollContainerRef,
   setDiffData,
-}: UseLazyDiffRenderingOptions): UseLazyDiffRenderingReturn {
+}: UseLazyDiffRenderingOptions) {
   const review = useReviewAddress();
   const queryClient = useQueryClient();
   const [renderedFilePaths, setRenderedFilePaths] = useState<Set<string>>(new Set());
-  const renderedFilePathsRef = useRef<Set<string>>(new Set());
-  const lazyFileObserverRef = useRef<IntersectionObserver | null>(null);
-  const lazyFileNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const renderedFilePathsRef = useRef(renderedFilePaths);
+  renderedFilePathsRef.current = renderedFilePaths;
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const fileNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const scrollRequestRef = useRef(0);
+
+  const revisionKey = diffData === null ? null : revisionKeyOf(diffData);
   const renderedRevisionKeyRef = useRef<string | null>(null);
-  const scrollRequestIdRef = useRef(0);
-
   useEffect(() => {
-    if (!diffData) {
-      const nextPaths = new Set<string>();
-      renderedFilePathsRef.current = nextPaths;
-      setRenderedFilePaths(nextPaths);
-      renderedRevisionKeyRef.current = null;
-      return;
-    }
-
-    const revisionKey = `${diffData.requestedBaseCommitish ?? ''}:${diffData.requestedTargetCommitish ?? ''}:${diffData.requestedBaseMode ?? 'direct'}`;
     if (renderedRevisionKeyRef.current === revisionKey) {
       return;
     }
     renderedRevisionKeyRef.current = revisionKey;
+    const firstPaths = pathsIn(diffData).slice(0, INITIAL_RENDERED_FILE_COUNT);
+    setRenderedFilePaths(new Set(firstPaths));
+  }, [diffData, revisionKey]);
 
-    const initialPaths = diffData.files
-      .slice(0, INITIAL_RENDERED_FILE_COUNT)
-      .map((file) => file.path);
-    const nextPaths = new Set(initialPaths);
-    renderedFilePathsRef.current = nextPaths;
-    setRenderedFilePaths(nextPaths);
-  }, [diffData]);
-
-  const ensureFileRendered = useCallback((filePath: string) => {
-    const node = lazyFileNodesRef.current.get(filePath);
-    if (node && lazyFileObserverRef.current) {
-      lazyFileObserverRef.current.unobserve(node);
-    }
-
+  const renderFiles = useCallback((paths: string[]) => {
     setRenderedFilePaths((prev) => {
-      if (prev.has(filePath)) return prev;
-      const next = new Set(prev);
-      next.add(filePath);
-      renderedFilePathsRef.current = next;
-      return next;
+      const isAlreadyRendered = paths.every((path) => prev.has(path));
+      if (isAlreadyRendered) {
+        return prev;
+      }
+      return new Set([...prev, ...paths]);
     });
   }, []);
 
+  const ensureFileRendered = useCallback(
+    (filePath: string) => renderFiles([filePath]),
+    [renderFiles],
+  );
+
+  const ensureFilesRenderedUpTo = useCallback(
+    (filePath: string) => {
+      const paths = pathsIn(diffData);
+      renderFiles(paths.slice(0, paths.indexOf(filePath) + 1));
+    },
+    [diffData, renderFiles],
+  );
+
   const registerLazyFileContainer = useCallback((filePath: string, node: HTMLDivElement | null) => {
-    const observer = lazyFileObserverRef.current;
-    const previousNode = lazyFileNodesRef.current.get(filePath);
-    if (previousNode && observer) {
-      observer.unobserve(previousNode);
+    const previousNode = fileNodesRef.current.get(filePath);
+    if (previousNode) {
+      observerRef.current?.unobserve(previousNode);
     }
-
     if (!node) {
-      lazyFileNodesRef.current.delete(filePath);
+      fileNodesRef.current.delete(filePath);
       return;
     }
-
-    lazyFileNodesRef.current.set(filePath, node);
-    if (renderedFilePathsRef.current.has(filePath) || !observer) {
-      return;
+    fileNodesRef.current.set(filePath, node);
+    if (!renderedFilePathsRef.current.has(filePath)) {
+      observerRef.current?.observe(node);
     }
-    observer.observe(node);
   }, []);
 
   useEffect(() => {
-    if (lazyFileObserverRef.current) {
-      lazyFileObserverRef.current.disconnect();
-    }
-
     if (!diffData) {
-      lazyFileObserverRef.current = null;
-      return;
+      return undefined;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        setRenderedFilePaths((prev) => {
-          let changed = false;
-          const next = new Set(prev);
+    function handleIntersect(entries: IntersectionObserverEntry[]): void {
+      const paths = entries
+        .filter((entry) => entry.isIntersecting)
+        .map((entry) => (entry.target as HTMLElement).dataset.filePath)
+        .filter((path) => path !== undefined);
+      renderFiles(paths);
+    }
 
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            const path = (entry.target as HTMLElement).dataset.filePath;
-            if (!path || next.has(path)) return;
-            next.add(path);
-            observer.unobserve(entry.target);
-            changed = true;
-          });
-
-          if (changed) {
-            renderedFilePathsRef.current = next;
-          }
-          return changed ? next : prev;
-        });
-      },
-      {
-        root: diffScrollContainerRef.current,
-        rootMargin: LAZY_RENDER_ROOT_MARGIN,
-      },
-    );
-
-    lazyFileObserverRef.current = observer;
-    lazyFileNodesRef.current.forEach((node, filePath) => {
+    const observer = new IntersectionObserver(handleIntersect, {
+      root: diffScrollContainerRef.current,
+      rootMargin: LAZY_RENDER_ROOT_MARGIN,
+    });
+    observerRef.current = observer;
+    fileNodesRef.current.forEach((node, filePath) => {
       if (!renderedFilePathsRef.current.has(filePath)) {
         observer.observe(node);
       }
@@ -143,145 +106,103 @@ export function useLazyDiffRendering({
 
     return () => {
       observer.disconnect();
-      lazyFileObserverRef.current = null;
+      observerRef.current = null;
     };
-  }, [diffData, diffScrollContainerRef]);
+  }, [diffData, diffScrollContainerRef, renderFiles]);
 
-  const ensureFilesRenderedUpTo = useCallback(
-    (filePath: string) => {
-      if (!diffData) return;
-      const targetIndex = diffData.files.findIndex((file) => file.path === filePath);
-      if (targetIndex < 0) return;
-
-      const observer = lazyFileObserverRef.current;
-
-      setRenderedFilePaths((prev) => {
-        let changed = false;
-        const next = new Set(prev);
-        for (let i = 0; i <= targetIndex; i++) {
-          const path = diffData.files[i]?.path;
-          if (path && !next.has(path)) {
-            next.add(path);
-            changed = true;
-            const node = lazyFileNodesRef.current.get(path);
-            if (node && observer) {
-              observer.unobserve(node);
-            }
-          }
-        }
-        if (changed) {
-          renderedFilePathsRef.current = next;
-        }
-        return changed ? next : prev;
-      });
+  const distanceFromTop = useCallback(
+    (filePath: string): number | null => {
+      const container = diffScrollContainerRef.current;
+      const file = document.getElementById(getFileElementId(filePath));
+      if (container === null || file === null) {
+        return null;
+      }
+      return file.getBoundingClientRect().top - container.getBoundingClientRect().top;
     },
-    [diffData],
+    [diffScrollContainerRef],
   );
 
   const isFileScrolledPastContainerTop = useCallback(
     (filePath: string) => {
-      const scrollContainer = diffScrollContainerRef.current;
-      const target = document.getElementById(getFileElementId(filePath));
-      if (!scrollContainer || !target) {
-        return false;
-      }
-
-      const containerRect = scrollContainer.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      return targetRect.top < containerRect.top - 1;
+      const distance = distanceFromTop(filePath);
+      return distance !== null && distance < -1;
     },
-    [diffScrollContainerRef],
+    [distanceFromTop],
   );
 
   const scrollFileIntoDiffContainer = useCallback(
     (filePath: string) => {
       ensureFilesRenderedUpTo(filePath);
 
-      const targetIndex = diffData?.files.findIndex((file) => file.path === filePath) ?? -1;
-      const requiredSectionIds =
-        diffData && targetIndex >= 0
-          ? diffData.files.slice(0, targetIndex + 1).map((file) => getFileElementId(file.path))
-          : [getFileElementId(filePath)];
-      const requestId = scrollRequestIdRef.current + 1;
-      scrollRequestIdRef.current = requestId;
+      const paths = pathsIn(diffData);
+      const above = paths.slice(0, Math.max(0, paths.indexOf(filePath)));
+      const sectionIds = [...above, filePath].map(getFileElementId);
+      scrollRequestRef.current += 1;
+      const request = scrollRequestRef.current;
 
-      const areRequiredSectionsReady = () => {
-        for (const sectionId of requiredSectionIds) {
-          const sectionNode = document.getElementById(sectionId);
-          if (!sectionNode || sectionNode.dataset.rendered !== 'true') {
-            return false;
-          }
-        }
-        return true;
-      };
+      function isCurrent(): boolean {
+        return scrollRequestRef.current === request;
+      }
 
-      const scrollToFile = () => {
-        const scrollContainer = diffScrollContainerRef.current;
-        const target = document.getElementById(getFileElementId(filePath));
-        if (!scrollContainer || !target) {
+      function scrollToFile(): boolean {
+        const container = diffScrollContainerRef.current;
+        const distance = distanceFromTop(filePath);
+        if (container === null || distance === null) {
           return false;
         }
-
-        const containerRect = scrollContainer.getBoundingClientRect();
-        const targetRect = target.getBoundingClientRect();
-        const targetScrollTop = scrollContainer.scrollTop + (targetRect.top - containerRect.top);
-
-        scrollContainer.scrollTo({
-          top: Math.max(0, targetScrollTop),
-        });
+        container.scrollTo({ top: Math.max(0, container.scrollTop + distance) });
         return true;
-      };
+      }
 
-      let attempts = 0;
-      const attemptScroll = () => {
+      function correctScroll(): void {
+        if (isCurrent()) {
+          scrollToFile();
+        }
+      }
+
+      function attemptScroll(retries: number): void {
         requestAnimationFrame(() => {
-          if (scrollRequestIdRef.current !== requestId) {
+          if (!isCurrent()) {
             return;
           }
 
-          if (!areRequiredSectionsReady()) {
-            if (attempts < SIDEBAR_SCROLL_MAX_ATTEMPTS) {
-              attempts++;
-              attemptScroll();
-            }
+          const hasScrolled = areSectionsReady(sectionIds) && scrollToFile();
+          if (hasScrolled) {
+            window.setTimeout(correctScroll, SIDEBAR_SCROLL_CORRECTION_DELAY_MS);
             return;
           }
-
-          if (!scrollToFile()) {
-            if (attempts < SIDEBAR_SCROLL_MAX_ATTEMPTS) {
-              attempts++;
-              attemptScroll();
-            }
-            return;
+          if (retries > 0) {
+            attemptScroll(retries - 1);
           }
-
-          window.setTimeout(() => {
-            if (scrollRequestIdRef.current !== requestId) {
-              return;
-            }
-            scrollToFile();
-          }, SIDEBAR_SCROLL_CORRECTION_DELAY_MS);
         });
-      };
-      attemptScroll();
+      }
+      attemptScroll(SIDEBAR_SCROLL_MAX_ATTEMPTS);
     },
-    [diffData, diffScrollContainerRef, ensureFilesRenderedUpTo],
+    [diffData, diffScrollContainerRef, distanceFromTop, ensureFilesRenderedUpTo],
   );
 
   useEffect(() => {
-    if (!diffData || diffData.targetCommitish === 'stdin') return;
+    if (!diffData || diffData.targetCommitish === 'stdin') {
+      return;
+    }
 
     const ref = diffData.targetCommitish || 'HEAD';
+    const revision = revisionKeyOf(diffData);
 
-    diffData.files.forEach((file) => {
-      if (
-        !renderedFilePaths.has(file.path) ||
-        file.isGenerated !== false ||
-        file.status === 'deleted'
-      ) {
-        return;
-      }
+    function markGenerated(path: string): void {
+      setDiffData((prev) => {
+        if (!prev || revisionKeyOf(prev) !== revision) {
+          return prev;
+        }
+        return withGeneratedFile(prev, path);
+      });
+    }
 
+    const unchecked = diffData.files.filter(
+      (file) =>
+        renderedFilePaths.has(file.path) && file.isGenerated === false && file.status !== 'deleted',
+    );
+    unchecked.forEach((file) => {
       queryClient
         .fetchQuery({
           queryKey: ['generated', review, file.path, ref],
@@ -290,29 +211,9 @@ export function useLazyDiffRendering({
           meta: { isQuiet: true },
         })
         .then((isGenerated) => {
-          if (!isGenerated) return;
-
-          setDiffData((prev) => {
-            if (!prev) return prev;
-            if (
-              prev.requestedBaseCommitish !== diffData.requestedBaseCommitish ||
-              prev.requestedTargetCommitish !== diffData.requestedTargetCommitish ||
-              prev.requestedBaseMode !== diffData.requestedBaseMode
-            ) {
-              return prev;
-            }
-
-            let changed = false;
-            const nextFiles = prev.files.map((candidate) => {
-              if (candidate.path !== file.path || candidate.isGenerated) {
-                return candidate;
-              }
-              changed = true;
-              return { ...candidate, isGenerated: true };
-            });
-
-            return changed ? { ...prev, files: nextFiles } : prev;
-          });
+          if (isGenerated) {
+            markGenerated(file.path);
+          }
         })
         .catch(() => {});
     });
@@ -326,4 +227,35 @@ export function useLazyDiffRendering({
     scrollFileIntoDiffContainer,
     isFileScrolledPastContainerTop,
   };
+}
+
+function revisionKeyOf(diff: DiffResponse): string {
+  const base = diff.requestedBaseCommitish || '';
+  const target = diff.requestedTargetCommitish || '';
+  const mode = diff.requestedBaseMode || 'direct';
+  return `${base}:${target}:${mode}`;
+}
+
+function pathsIn(diff: DiffResponse | null): string[] {
+  if (diff === null) {
+    return [];
+  }
+  return diff.files.map((file) => file.path);
+}
+
+function areSectionsReady(sectionIds: string[]): boolean {
+  return sectionIds.every((id) => {
+    const section = document.getElementById(id);
+    return section !== null && section.dataset.rendered === 'true';
+  });
+}
+
+function withGeneratedFile(diff: DiffResponse, path: string): DiffResponse {
+  const files = diff.files.map((file) => {
+    if (file.path === path) {
+      return { ...file, isGenerated: true };
+    }
+    return file;
+  });
+  return { ...diff, files };
 }

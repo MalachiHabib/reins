@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -11,7 +11,7 @@ export function snapshotWorkingTree(repoPath: string): string | undefined {
   try {
     const realIndex = resolve(repoPath, git(repoPath, ['rev-parse', '--git-path', 'index']));
     const index = join(dir, 'index');
-    if (existsSync(realIndex)) copyFileSync(realIndex, index);
+    if (existsSync(realIndex)) cpSync(realIndex, index, { preserveTimestamps: true });
     const env = { GIT_INDEX_FILE: index };
     git(repoPath, ['add', '-A'], env);
     const tree = git(repoPath, ['write-tree'], env);
