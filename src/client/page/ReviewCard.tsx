@@ -15,7 +15,9 @@ type Status = { text: string; dot: string };
 
 function since(iso: string): string {
   const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) {
+    return `${seconds}s`;
+  }
   const minutes = Math.round(seconds / 60);
   return minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`;
 }
@@ -25,7 +27,9 @@ function statusOf(review: ReviewSummary): Status {
     const time = review.workingSince ? ` · ${since(review.workingSince)}` : '';
     return { text: `Working${time}`, dot: 'bg-(--review) animate-pulse' };
   }
-  if (review.agent === 'listening') return { text: 'Agent ready', dot: 'bg-github-accent' };
+  if (review.agent === 'listening') {
+    return { text: 'Agent ready', dot: 'bg-github-accent' };
+  }
   return { text: 'No agent', dot: 'bg-github-warning' };
 }
 

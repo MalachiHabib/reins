@@ -106,7 +106,9 @@ describe('SendBar', () => {
     fireEvent.click(screen.getByRole('button', { name: /1 line comment, 1 on the whole change/ }));
 
     const lineItem = screen.getByText('Fix this line').closest('li');
-    if (!lineItem) throw new Error('Expected the line draft to render in the list');
+    if (!lineItem) {
+      throw new Error('Expected the line draft to render in the list');
+    }
     const removeButton = within(lineItem as HTMLElement).getByRole('button', {
       name: 'Remove this comment',
     });

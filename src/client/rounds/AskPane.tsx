@@ -304,7 +304,9 @@ export function Peekable({
       <div
         className="cursor-zoom-in rounded-lg hover:ring-2 hover:ring-github-border"
         onClick={() => {
-          if (window.getSelection()?.isCollapsed !== false) onPeek();
+          if (window.getSelection()?.isCollapsed !== false) {
+            onPeek();
+          }
         }}
       >
         {children}

@@ -32,8 +32,12 @@ describe('reins comment', () => {
       });
       const known = answers[`${method} ${path}`] ?? new TypeError('fetch failed');
       const answer = Array.isArray(known) && known.length > 1 ? known.shift() : [known].flat()[0];
-      if (answer instanceof Error) return Promise.reject(answer);
-      if (typeof answer === 'string') return Promise.resolve(new Response(answer));
+      if (answer instanceof Error) {
+        return Promise.reject(answer);
+      }
+      if (typeof answer === 'string') {
+        return Promise.resolve(new Response(answer));
+      }
       const status = answer && 'error' in answer ? 404 : 200;
       return Promise.resolve(Response.json(answer, { status }));
     });

@@ -11,14 +11,21 @@ export function useGoKeys(actions: Record<string, () => void>, enabled: boolean)
   useHotkeys(
     '*',
     (event) => {
-      if (event.key === 'Shift') return;
+      if (event.key === 'Shift') {
+        return;
+      }
       const isAfterG =
         startedAt.current !== null && event.timeStamp - startedAt.current < GO_TIMEOUT_MS;
       startedAt.current = null;
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
       const action = isAfterG ? actions[event.key] : undefined;
-      if (action) action();
-      else if (event.key === 'g') startedAt.current = event.timeStamp;
+      if (action) {
+        action();
+      } else if (event.key === 'g') {
+        startedAt.current = event.timeStamp;
+      }
     },
     { enabled, scopes: SHORTCUT_SCOPE },
     [actions],

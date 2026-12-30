@@ -44,29 +44,49 @@ function fail(field: string): never {
 }
 
 function optionalText(value: unknown, field: string): string | undefined {
-  if (value !== undefined && typeof value !== 'string') fail(field);
+  if (value !== undefined && typeof value !== 'string') {
+    fail(field);
+  }
   return value;
 }
 
 function parsePlace(filePath: unknown, position: unknown): Comment['on'] {
-  if (typeof filePath !== 'string' || !filePath.trim()) fail('filePath');
-  if (!isRecord(position)) fail('position');
+  if (typeof filePath !== 'string' || !filePath.trim()) {
+    fail('filePath');
+  }
+  if (!isRecord(position)) {
+    fail('position');
+  }
   const { side, line } = position;
-  if (side !== 'old' && side !== 'new') fail('position.side');
+  if (side !== 'old' && side !== 'new') {
+    fail('position.side');
+  }
   const { start, end } = isRecord(line) ? line : { start: line, end: line };
-  if (!isLine(start) || !isLine(end) || start > end) fail('position.line');
+  if (!isLine(start) || !isLine(end) || start > end) {
+    fail('position.line');
+  }
   return filePath === WHOLE_REVIEW ? 'review' : { file: filePath, side, start, end };
 }
 
 function parseComment(value: unknown): NewComment {
-  if (!isRecord(value)) throw new ReviewError('invalid', 'Comment import must be an object');
+  if (!isRecord(value)) {
+    throw new ReviewError('invalid', 'Comment import must be an object');
+  }
   const { type, body, createdAt, codeSnapshot } = value;
-  if (type !== 'thread' && type !== 'reply') fail('type');
-  if (typeof body !== 'string' || !body.trim()) fail('body');
+  if (type !== 'thread' && type !== 'reply') {
+    fail('type');
+  }
+  if (typeof body !== 'string' || !body.trim()) {
+    fail('body');
+  }
   const at = optionalText(createdAt, 'createdAt');
-  if (at !== undefined && Number.isNaN(Date.parse(at))) fail('createdAt');
+  if (at !== undefined && Number.isNaN(Date.parse(at))) {
+    fail('createdAt');
+  }
   const threadId = optionalText(value.threadId, 'threadId');
-  if (codeSnapshot !== undefined && !isRecord(codeSnapshot)) fail('codeSnapshot');
+  if (codeSnapshot !== undefined && !isRecord(codeSnapshot)) {
+    fail('codeSnapshot');
+  }
   const isReply = type === 'reply';
   return {
     isReply,

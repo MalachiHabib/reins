@@ -141,7 +141,9 @@ it('expands hidden lines above, below and between changes', async () => {
 
   const expand = (index: number) => {
     const button = inFile('a.txt').getAllByRole('button', { name: /^Expand (all|\d+)/ })[index];
-    if (button) fireEvent.click(button);
+    if (button) {
+      fireEvent.click(button);
+    }
   };
   expand(0);
   await waitFor(() => expect(rows('a.txt')).toHaveLength(38));
@@ -416,7 +418,9 @@ it('switches between reviews, and says when one is closed', async () => {
 
   const open = (id: string) => {
     const link = links().find((each) => each.getAttribute('href') === `/r/${id}`);
-    if (link) fireEvent.click(link);
+    if (link) {
+      fireEvent.click(link);
+    }
   };
   open(second.id);
   await waitFor(() => expect(filesShown()).toEqual(['z.txt']));

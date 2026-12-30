@@ -69,7 +69,9 @@ export function RoundAsks(props: Props) {
 
   const after = content ? (diagramsAfter(content, diagramSource) ?? '') : '';
   const diagrams = useMemo(() => {
-    if (!content || !after) return [];
+    if (!content || !after) {
+      return [];
+    }
     const found = diagramChanges(diagramsAt(content.round) ?? '', after);
     return [
       ...found.added.map((id) => ({ id, how: 'added' })),
@@ -104,7 +106,9 @@ export function RoundAsks(props: Props) {
 
   const { focus, onFocused } = props;
   useEffect(() => {
-    if (focus === null) return;
+    if (focus === null) {
+      return;
+    }
     setSelected(focus);
     setReplyingTo(null);
     setPeek(null);
@@ -138,7 +142,9 @@ export function RoundAsks(props: Props) {
   keyRef.current = keyState;
   const areShortcutsOn = useAreShortcutsOn();
   useEffect(() => {
-    if (!areShortcutsOn) return;
+    if (!areShortcutsOn) {
+      return;
+    }
     const onKey = (event: KeyboardEvent) => {
       const {
         current: at,
@@ -147,7 +153,9 @@ export function RoundAsks(props: Props) {
         peek: open,
         canPeek: can,
       } = keyRef.current;
-      if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
       if (open) {
         if (event.key === ' ' || event.key === 'Escape') {
           event.preventDefault();
@@ -163,7 +171,9 @@ export function RoundAsks(props: Props) {
       const index = list.indexOf(at);
       const move = (offset: number) => {
         const next = list[index + offset];
-        if (next !== undefined) go(next);
+        if (next !== undefined) {
+          go(next);
+        }
       };
       const actions: Record<string, () => void> = {
         j: () => move(1),
@@ -174,7 +184,9 @@ export function RoundAsks(props: Props) {
         d: () => lookRef.current?.(),
       };
       const action = actions[event.key];
-      if (!action) return;
+      if (!action) {
+        return;
+      }
       event.preventDefault();
       action();
     };
@@ -195,7 +207,9 @@ export function RoundAsks(props: Props) {
       : undefined;
   lookRef.current = look;
 
-  if (!content) return null;
+  if (!content) {
+    return null;
+  }
 
   const settledCount = ids.filter((id) => isSettled(id)).length;
   const isLatest = !content.next;
@@ -382,7 +396,9 @@ export function RoundAsks(props: Props) {
             syntaxTheme={props.syntaxTheme}
             onComment={async (line, body, code) => {
               const id = await props.onLineComment(peekFile, line, body, code);
-              if (peekAsk) linkComment(id, n, peekAsk.part.thread.id);
+              if (peekAsk) {
+                linkComment(id, n, peekAsk.part.thread.id);
+              }
             }}
             onClose={() => setPeek(null)}
           />

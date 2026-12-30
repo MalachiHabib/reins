@@ -28,18 +28,24 @@ export function useCodeView(launchView: CodeView | undefined): UseCodeViewResult
   const launchAppliedRef = useRef(false);
 
   useEffect(() => {
-    if (!launchView || launchAppliedRef.current) return;
+    if (!launchView || launchAppliedRef.current) {
+      return;
+    }
     launchAppliedRef.current = true;
     setViewState(launchView);
   }, [launchView]);
 
   useFirstClientSettings((client) => {
-    if (launchAppliedRef.current) return;
+    if (launchAppliedRef.current) {
+      return;
+    }
     if (isCodeView(client.codeView)) {
       setViewState(client.codeView);
     } else {
       const local = getStoredCodeView();
-      if (local) saveClientSettings({ codeView: local });
+      if (local) {
+        saveClientSettings({ codeView: local });
+      }
     }
   });
 
@@ -59,8 +65,11 @@ export function useCodeView(launchView: CodeView | undefined): UseCodeViewResult
       setFileViews((current) => {
         const next = new Map(current);
         const flipped: CodeView = (current.get(path) ?? view) === 'file' ? 'diff' : 'file';
-        if (flipped === view) next.delete(path);
-        else next.set(path, flipped);
+        if (flipped === view) {
+          next.delete(path);
+        } else {
+          next.set(path, flipped);
+        }
         return next;
       });
     },

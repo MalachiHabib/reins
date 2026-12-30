@@ -131,7 +131,9 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
   useHotkeys('?', () => onClose(), { enabled: isOpen, useKey: true }, [onClose, isOpen]);
   usePauseShortcuts(isOpen);
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <FloatingWindow

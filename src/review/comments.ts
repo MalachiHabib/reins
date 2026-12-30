@@ -7,13 +7,19 @@ import type { Comment, Message } from '@/review/model';
 export const WHOLE_REVIEW = 'general';
 
 export function placeOf({ on }: Pick<Comment, 'on'>): string {
-  if (on === 'review') return WHOLE_REVIEW;
+  if (on === 'review') {
+    return WHOLE_REVIEW;
+  }
   return `${on.file}:L${on.start}${on.end === on.start ? '' : `-L${on.end}`}`;
 }
 
 export function isNamed({ id, on }: Comment, name: string): boolean {
-  if (name === id) return true;
-  if (on === 'review') return name === WHOLE_REVIEW || name === `${WHOLE_REVIEW}:L1`;
+  if (name === id) {
+    return true;
+  }
+  if (on === 'review') {
+    return name === WHOLE_REVIEW || name === `${WHOLE_REVIEW}:L1`;
+  }
   return name === `${on.file}:L${on.end}`;
 }
 
@@ -31,7 +37,9 @@ const isSameMessage = (message: Message, { id, author, body, at }: NewComment): 
 const lastAt = ({ messages }: Comment) => messages.at(-1)?.at ?? '';
 
 function findTarget(comments: Comment[], { threadId, on }: NewComment): Comment | undefined {
-  if (threadId) return comments.find(({ id }) => id === threadId);
+  if (threadId) {
+    return comments.find(({ id }) => id === threadId);
+  }
   return comments
     .filter((comment) => isSamePlace(comment.on, on))
     .reduce<Comment | undefined>(
@@ -61,7 +69,9 @@ export function addComments(existing: Comment[], added: NewComment[], round: num
       }
       ids.push(target.id);
       const said = isReviewer(item.author) ? target.messages.slice(-1) : target.messages;
-      if (said.some((other) => isSameMessage(other, item))) continue;
+      if (said.some((other) => isSameMessage(other, item))) {
+        continue;
+      }
       comments = comments.map((comment) =>
         comment === target ? { ...comment, messages: [...comment.messages, message] } : comment,
       );
@@ -72,7 +82,9 @@ export function addComments(existing: Comment[], added: NewComment[], round: num
           id === item.id || (isSamePlace(place, on) && first && isSameMessage(first, item)),
       );
       ids.push(same?.id ?? message.id);
-      if (!same) comments = [...comments, { id: message.id, on, code, messages: [message] }];
+      if (!same) {
+        comments = [...comments, { id: message.id, on, code, messages: [message] }];
+      }
     }
   }
   return { comments, ids, warnings };
@@ -85,7 +97,9 @@ export function editMessage(
   body: string,
 ): Comment[] | null {
   const comment = comments.find((other) => other.id === id);
-  if (!comment?.messages.some((message) => message.id === messageId)) return null;
+  if (!comment?.messages.some((message) => message.id === messageId)) {
+    return null;
+  }
   const messages = comment.messages.map((message) =>
     message.id === messageId
       ? { ...message, body, ...(message.round !== undefined && { isEdited: true }) }
@@ -100,11 +114,15 @@ export function removeComment(
   messageId?: string,
 ): Comment[] | null {
   const comment = comments.find((other) => other.id === id);
-  if (!comment) return null;
+  if (!comment) {
+    return null;
+  }
   if (messageId === undefined || comment.messages[0]?.id === messageId) {
     return comments.filter((other) => other !== comment);
   }
   const messages = comment.messages.filter((message) => message.id !== messageId);
-  if (messages.length === comment.messages.length) return null;
+  if (messages.length === comment.messages.length) {
+    return null;
+  }
   return comments.map((other) => (other === comment ? { ...comment, messages } : other));
 }

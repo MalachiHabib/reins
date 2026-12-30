@@ -49,7 +49,9 @@ function markedSpot(target: EventTarget | null, marks: Marks): Spot | null {
       ? target.closest<HTMLElement>('tr[data-new-line] > td:first-child')
       : null;
   const path = anchor?.closest<HTMLElement>('[data-file-path]')?.dataset.filePath;
-  if (!anchor || path === undefined) return null;
+  if (!anchor || path === undefined) {
+    return null;
+  }
   const line = Number(anchor.parentElement?.dataset.newLine);
   return isMarked(marks, path, line) ? { path, line, anchor } : null;
 }
@@ -79,13 +81,21 @@ export function ChangedLines(props: Props) {
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
-      if (event.shiftKey) return;
+      if (event.shiftKey) {
+        return;
+      }
       const spot = markedSpot(event.target, marks);
-      if (!spot) return;
+      if (!spot) {
+        return;
+      }
       event.stopPropagation();
       setOpen((was) => {
-        if (was?.spot.anchor === spot.anchor) return null;
-        if (was && isPlaced.current) return { spot, window: was.window };
+        if (was?.spot.anchor === spot.anchor) {
+          return null;
+        }
+        if (was && isPlaced.current) {
+          return { spot, window: was.window };
+        }
         isPlaced.current = false;
         return { spot, window: (was?.window ?? 0) + 1 };
       });
@@ -96,17 +106,25 @@ export function ChangedLines(props: Props) {
 
   const isOpen = open !== null;
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      return;
+    }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (event.target instanceof Element && event.target.closest('input, textarea')) return;
+      if (event.key !== 'Escape') {
+        return;
+      }
+      if (event.target instanceof Element && event.target.closest('input, textarea')) {
+        return;
+      }
       setOpen(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen]);
 
-  if (css === null) return null;
+  if (css === null) {
+    return null;
+  }
   return (
     <>
       <style>{css}</style>
@@ -131,12 +149,16 @@ function markCss(marks: Marks): string | null {
     const scope = `[data-file-path="${CSS.escape(file.path)}"]`;
     for (const range of file.ranges) {
       for (let line = range.start; line <= range.end; line += 1) {
-        if (selectors.length >= MAX_MARKED_LINES) break;
+        if (selectors.length >= MAX_MARKED_LINES) {
+          break;
+        }
         selectors.push(`${scope} tr[data-new-line="${line}"] > td`);
       }
     }
   }
-  if (selectors.length === 0) return null;
+  if (selectors.length === 0) {
+    return null;
+  }
   const gutters = selectors.map((selector) => `${selector}:first-child`);
   const hovered = gutters.map((selector) => `${selector}:hover`);
   return `${gutters.join(',\n')} { box-shadow: inset 2px 0 #a371f7; background-image: linear-gradient(rgb(163 113 247 / 0.1), rgb(163 113 247 / 0.1)); cursor: pointer; }
@@ -145,7 +167,9 @@ ${hovered.join(',\n')} { box-shadow: inset 4px 0 #a371f7; background-image: line
 
 function useRoundChunks(n: number, path: string): DiffChunk[] | null {
   const { data, isPending } = useQuery(roundDiffQuery(useReviewAddress(), n));
-  if (isPending) return null;
+  if (isPending) {
+    return null;
+  }
   return data?.files?.find((file) => file.path === path)?.chunks ?? [];
 }
 
@@ -190,8 +214,12 @@ function ChangeWindow({
   }
   for (const done of isLoading ? [] : addressed) {
     const { part, start, end, segment } = done;
-    if (part.thread.file !== spot.path || spot.line < start || spot.line > end) continue;
-    if (changes.some((c) => c.sources.some((s) => s.item === done.item))) continue;
+    if (part.thread.file !== spot.path || spot.line < start || spot.line > end) {
+      continue;
+    }
+    if (changes.some((c) => c.sources.some((s) => s.item === done.item))) {
+      continue;
+    }
     changes.push({
       round: done.round,
       chunks: focusChunks(segment.chunks ?? [], segment.patch),
@@ -287,7 +315,9 @@ function Conversation({ source, link }: { source: ChangeSource; link: ReactNode 
 }
 
 function Words({ who, messages }: { who: string; messages: Message[] }) {
-  if (messages.length === 0) return null;
+  if (messages.length === 0) {
+    return null;
+  }
   const isAgent = who.startsWith('Agent');
   return (
     <div

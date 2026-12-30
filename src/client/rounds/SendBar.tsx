@@ -25,7 +25,9 @@ type Props = {
 };
 
 const placeOf = ({ thread }: RoundThread) => {
-  if (thread.file === WHOLE_REVIEW) return 'whole change';
+  if (thread.file === WHOLE_REVIEW) {
+    return 'whole change';
+  }
   const line = Array.isArray(thread.line) ? thread.line[0] : thread.line;
   return `${thread.file.split('/').at(-1)}:${line}`;
 };
@@ -43,7 +45,9 @@ export function SendBar(props: Props) {
   const open = isGone ? null : panel;
 
   const send = async () => {
-    if (!canSend) return;
+    if (!canSend) {
+      return;
+    }
     setIsSending(true);
     setPanel(null);
     try {
@@ -56,10 +60,16 @@ export function SendBar(props: Props) {
   sendRef.current = send;
   const areShortcutsOn = useAreShortcutsOn();
   useEffect(() => {
-    if (!areShortcutsOn) return;
+    if (!areShortcutsOn) {
+      return;
+    }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
-      if (event.target instanceof Element && event.target.closest('input, textarea')) return;
+      if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
+        return;
+      }
+      if (event.target instanceof Element && event.target.closest('input, textarea')) {
+        return;
+      }
       event.preventDefault();
       void sendRef.current();
     };
@@ -67,9 +77,13 @@ export function SendBar(props: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [areShortcutsOn]);
   useEffect(() => {
-    if (open !== 'list') return;
+    if (open !== 'list') {
+      return;
+    }
     const onDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !bar.current?.contains(event.target)) setPanel(null);
+      if (event.target instanceof Node && !bar.current?.contains(event.target)) {
+        setPanel(null);
+      }
     };
     window.addEventListener('pointerdown', onDown);
     return () => window.removeEventListener('pointerdown', onDown);
@@ -83,7 +97,9 @@ export function SendBar(props: Props) {
       aria-label="Next round"
       className="relative z-30 shrink-0 border-t border-github-border bg-github-bg-secondary"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') setPanel(null);
+        if (event.key === 'Escape') {
+          setPanel(null);
+        }
       }}
     >
       {open === 'whole' && (
@@ -217,7 +233,9 @@ export function SendBar(props: Props) {
             aria-expanded={open === 'commit'}
             onClick={() => {
               setPanel(open === 'commit' ? null : 'commit');
-              if (!commit.request) void act('request');
+              if (!commit.request) {
+                void act('request');
+              }
             }}
             className="flex shrink-0 items-center gap-2 rounded-md bg-github-accent px-3.5 py-1.5 text-sm font-semibold text-white hover:opacity-90"
           >

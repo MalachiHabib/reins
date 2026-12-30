@@ -19,8 +19,11 @@ function useReviewMap<T extends string>(key: string, reviewKey: string) {
     (name: string, value: T | null) => {
       setMap((current) => {
         const next = { ...current };
-        if (value) next[name] = value;
-        else delete next[name];
+        if (value) {
+          next[name] = value;
+        } else {
+          delete next[name];
+        }
         try {
           localStorage.setItem(key, JSON.stringify({ ...readAll(key), [reviewKey]: next }));
         } catch {}

@@ -84,7 +84,9 @@ export class Review {
   }
 
   edit(id: string, messageId: string, body: string): void {
-    if (!body) throw new ReviewError('invalid', 'A message needs text');
+    if (!body) {
+      throw new ReviewError('invalid', 'A message needs text');
+    }
     this.changeComments(editMessage(this.saved.comments, id, messageId, body));
   }
 
@@ -152,7 +154,9 @@ export class Review {
 
   agentIsWaiting(send?: number): void {
     this.agent.markIdle();
-    if (send === undefined) return;
+    if (send === undefined) {
+      return;
+    }
     const { rounds } = this.saved;
     if (rounds.some((round) => round.send === send && !round.doneAt)) {
       const doneAt = new Date().toISOString();
@@ -198,15 +202,21 @@ export class Review {
       })
       .join('\n\n');
     for (const question of questions) {
-      for (const message of question.messages) this.takenQuestions.add(message.id);
+      for (const message of question.messages) {
+        this.takenQuestions.add(message.id);
+      }
     }
-    if (text) this.agent.markWorking();
+    if (text) {
+      this.agent.markWorking();
+    }
     return { text, questions };
   }
 
   answer(id: string, body: string): void {
     const question = this.question(id);
-    if (!body) throw new ReviewError('invalid', 'An answer needs text');
+    if (!body) {
+      throw new ReviewError('invalid', 'An answer needs text');
+    }
     const message = {
       id: createId(),
       from: 'agent' as const,
@@ -230,15 +240,22 @@ export class Review {
   }
 
   moveTo(key: string): void {
-    if (key === this.key) return;
+    if (key === this.key) {
+      return;
+    }
     this.key = key;
-    if (this.commit.isCommitting()) this.save();
-    else this.load();
+    if (this.commit.isCommitting()) {
+      this.save();
+    } else {
+      this.load();
+    }
     this.touch();
   }
 
   hide(globs: string[]): void {
-    if (globs.length === 0) throw new ReviewError('invalid', 'Expected at least one glob');
+    if (globs.length === 0) {
+      throw new ReviewError('invalid', 'Expected at least one glob');
+    }
     this.setHidden([...this.saved.hidden, ...globs]);
   }
 
@@ -271,13 +288,17 @@ export class Review {
   }
 
   private changeComments(comments: ReviewContents['comments'] | null): void {
-    if (!comments) throw new ReviewError('missing', 'No such comment');
+    if (!comments) {
+      throw new ReviewError('missing', 'No such comment');
+    }
     this.change({ comments });
   }
 
   private question(id: string): ImmediateQuestion {
     const question = this.saved.questions.find((other) => other.id === id);
-    if (!question) throw new ReviewError('missing', `No immediate question ${id}`);
+    if (!question) {
+      throw new ReviewError('missing', `No immediate question ${id}`);
+    }
     return question;
   }
 

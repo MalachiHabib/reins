@@ -33,15 +33,23 @@ type Definition = { name: string; start: number; end: number; isValue: boolean; 
 const indentOf = (line: string) => line.length - line.trimStart().length;
 
 function definedOn(line: string): { name: string; isValue: boolean } | undefined {
-  if (IMPORT.test(line) || COMMENT.test(line)) return undefined;
+  if (IMPORT.test(line) || COMMENT.test(line)) {
+    return undefined;
+  }
   const named = NAMED.exec(line);
-  if (named?.[1] && named[2]) return { name: named[2], isValue: VALUE_KEYWORDS.has(named[1]) };
-  if (NOT_METHODS.test(line)) return undefined;
+  if (named?.[1] && named[2]) {
+    return { name: named[2], isValue: VALUE_KEYWORDS.has(named[1]) };
+  }
+  if (NOT_METHODS.test(line)) {
+    return undefined;
+  }
   const method = METHOD.exec(line);
   if (!method?.[1] || (!/\{\s*$/.test(line) && !/^\s*[\w$<>[\],.?@]+\s+\S/.test(line))) {
     return undefined;
   }
-  if (/=>\s*\{\s*$/.test(line)) return undefined;
+  if (/=>\s*\{\s*$/.test(line)) {
+    return undefined;
+  }
   return { name: method[1], isValue: false };
 }
 
@@ -50,14 +58,20 @@ function blockEnd(lines: string[], start: number): number {
   let end = start;
   for (let n = start + 1; n <= lines.length; n += 1) {
     const line = lines[n - 1] ?? '';
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     if (indentOf(line) > indent) {
       end = n;
       continue;
     }
-    if (indentOf(line) < indent || !/^\s*[)\]}]/.test(line)) break;
+    if (indentOf(line) < indent || !/^\s*[)\]}]/.test(line)) {
+      break;
+    }
     end = n;
-    if (!/[{(:]\s*$/.test(line)) break;
+    if (!/[{(:]\s*$/.test(line)) {
+      break;
+    }
   }
   return end;
 }
@@ -67,11 +81,17 @@ export function enclosing(lines: string[], line: number): Definition | undefined
   for (let n = Math.min(line, lines.length); n >= 1; n -= 1) {
     const text = lines[n - 1] ?? '';
     const found = definedOn(text);
-    if (!found) continue;
+    if (!found) {
+      continue;
+    }
     const end = blockEnd(lines, n);
-    if (end < line) continue;
+    if (end < line) {
+      continue;
+    }
     const definition = { ...found, start: n, end, indent: indentOf(text) };
-    if (!found.isValue || definition.indent === 0) return definition;
+    if (!found.isValue || definition.indent === 0) {
+      return definition;
+    }
     value ??= definition;
   }
   return value;
@@ -92,7 +112,9 @@ function grep(repoPath: string, ref: string | undefined, args: string[]): Promis
       (_error, stdout) => {
         const hits = stdout.split('\n').flatMap((row): Hit[] => {
           const [path, line, ...text] = row.split('\0');
-          if (!path || !line) return [];
+          if (!path || !line) {
+            return [];
+          }
           const file = ref && path.startsWith(`${ref}:`) ? path.slice(ref.length + 1) : path;
           return [{ file, line: Number(line), text: text.join('\0') }];
         });
@@ -120,7 +142,9 @@ const folderOf = (file: string) => file.split('/').slice(0, -1).join('/');
 
 const byCode = (from: string) => (a: { file: string }, b: { file: string }) => {
   const rank = ({ file }: { file: string }) => {
-    if (file === from) return 0;
+    if (file === from) {
+      return 0;
+    }
     return TEST_PATH.test(file) ? 2 : 1;
   };
   return rank(a) - rank(b);
@@ -140,7 +164,9 @@ export async function lookAround(options: Options): Promise<LookAround> {
   const texts = new Map<string, Promise<string[]>>();
   const linesOf = (path: string) => {
     const known = texts.get(path);
-    if (known) return known;
+    if (known) {
+      return known;
+    }
     const loading = options.read(path).then(
       (text) => text.split('\n'),
       () => [],
@@ -163,7 +189,9 @@ export async function lookAround(options: Options): Promise<LookAround> {
   const end = spot?.end ?? Math.min(lines.length, line + 4);
 
   const findUses = async (): Promise<LookPlace[]> => {
-    if (!spot) return [];
+    if (!spot) {
+      return [];
+    }
     const hits = (await grep(repoPath, ref, ['-wF', '-e', spot.name]))
       .filter((hit) => !(hit.file === file && hit.line >= start && hit.line <= end))
       .filter((hit) => !IMPORT.test(hit.text) && !COMMENT.test(hit.text))
@@ -179,12 +207,18 @@ export async function lookAround(options: Options): Promise<LookAround> {
     const likely = hits.filter((hit) => related.has(hit.file));
     const places = new Map<string, LookPlace>();
     for (const hit of likely.length > 0 ? likely : hits) {
-      if (places.size >= MAX_PLACES) break;
+      if (places.size >= MAX_PLACES) {
+        break;
+      }
       const around = enclosing(await linesOf(hit.file), hit.line);
       const name = around?.name ?? hit.file.split('/').at(-1) ?? hit.file;
       const key = `${hit.file}:${name}`;
-      if (/^\s*[\w$]+,?\s*$/.test(hit.text) && !around) continue;
-      if (!places.has(key)) places.set(key, { file: hit.file, line: hit.line, name });
+      if (/^\s*[\w$]+,?\s*$/.test(hit.text) && !around) {
+        continue;
+      }
+      if (!places.has(key)) {
+        places.set(key, { file: hit.file, line: hit.line, name });
+      }
     }
     return [...places.values()];
   };
@@ -198,7 +232,9 @@ export async function lookAround(options: Options): Promise<LookAround> {
     const names = [...new Set(body.match(/[A-Za-z_$][\w$]*/g) ?? [])].filter(
       (name) => name.length > 2 && name !== spot?.name,
     );
-    if (names.length === 0) return [];
+    if (names.length === 0) {
+      return [];
+    }
     const any = `(${names.map(escape).join('|')})`;
     const hits = await grep(repoPath, ref, [
       '-E',
@@ -216,10 +252,18 @@ export async function lookAround(options: Options): Promise<LookAround> {
     const places = new Map<string, LookPlace>();
     for (const hit of hits.toSorted(byCode(file))) {
       const found = definedOn(hit.text);
-      if (!found || !names.includes(found.name) || places.has(found.name)) continue;
-      if (found.isValue && indentOf(hit.text) > 0) continue;
-      if (hit.file === file && hit.line >= start && hit.line <= end) continue;
-      if (!isReachable(hit, found.name) || NOT_CODE.test(hit.file)) continue;
+      if (!found || !names.includes(found.name) || places.has(found.name)) {
+        continue;
+      }
+      if (found.isValue && indentOf(hit.text) > 0) {
+        continue;
+      }
+      if (hit.file === file && hit.line >= start && hit.line <= end) {
+        continue;
+      }
+      if (!isReachable(hit, found.name) || NOT_CODE.test(hit.file)) {
+        continue;
+      }
       places.set(found.name, { file: hit.file, line: hit.line, name: found.name });
     }
     return names.flatMap((name) => places.get(name) ?? []).slice(0, MAX_PLACES);

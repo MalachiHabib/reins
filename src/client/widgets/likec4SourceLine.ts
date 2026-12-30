@@ -30,7 +30,9 @@ export function findSourceLine(source: string, subject: DiagramSubject): number 
 }
 
 export function describeSubject(subject: DiagramSubject): string {
-  if (subject.kind === 'element') return lastSegment(subject.fqn);
+  if (subject.kind === 'element') {
+    return lastSegment(subject.fqn);
+  }
   const label = subject.label ? ` '${subject.label}'` : '';
   return `${lastSegment(subject.source)} -> ${lastSegment(subject.target)}${label}`;
 }

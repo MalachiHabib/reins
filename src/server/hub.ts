@@ -59,17 +59,25 @@ export function startHub(
   };
 
   const closeReview = async (open: OpenReview) => {
-    if (reviews.get(open.id) !== open) return;
+    if (reviews.get(open.id) !== open) {
+      return;
+    }
     reviews.delete(open.id);
     const comments = open.review.commentsText();
-    for (const terminal of open.terminals) terminal.end(comments);
+    for (const terminal of open.terminals) {
+      terminal.end(comments);
+    }
     await open.review.close();
   };
 
   const closeReviewsLeftBehind = () => {
-    if (pages.size > 0) return;
+    if (pages.size > 0) {
+      return;
+    }
     for (const open of reviews.values()) {
-      if (open.endsWithPage && open.hasBeenViewed) void closeReview(open);
+      if (open.endsWithPage && open.hasBeenViewed) {
+        void closeReview(open);
+      }
     }
   };
 
@@ -90,9 +98,13 @@ export function startHub(
     const hue = previous?.hue ?? pickHue();
     try {
       const review = await openReview(options, hue, previous?.review.widgetFiles);
-      if (options.repoPath) rememberRepo(options.repoPath);
+      if (options.repoPath) {
+        rememberRepo(options.repoPath);
+      }
       const replaced = reviews.get(id);
-      if (replaced) await closeReview(replaced);
+      if (replaced) {
+        await closeReview(replaced);
+      }
       reviews.set(id, {
         id,
         startedAt: new Date().toISOString(),
@@ -135,9 +147,13 @@ export function startHub(
 
   app.get('/api/state', (req, res) => {
     const { page, review } = req.query;
-    if (typeof page === 'string') pages.add(page);
+    if (typeof page === 'string') {
+      pages.add(page);
+    }
     const open = typeof review === 'string' ? reviews.get(review) : undefined;
-    if (open) open.hasBeenViewed = true;
+    if (open) {
+      open.hasBeenViewed = true;
+    }
     res.json({
       reviews: summaries(),
       appearance,
@@ -163,7 +179,9 @@ export function startHub(
     }
     try {
       const config = await updateUserClientSettings(patch);
-      if ('appearance' in patch) appearance = patch.appearance;
+      if ('appearance' in patch) {
+        appearance = patch.appearance;
+      }
       res.json(config);
     } catch (error) {
       console.error('Error saving user settings:', error);
@@ -177,8 +195,11 @@ export function startHub(
       return;
     }
     const open = reviews.get(req.params.id);
-    if (open) open.review.router(req, res, next);
-    else res.status(404).json(reviewNotOpen(req.params.id));
+    if (open) {
+      open.review.router(req, res, next);
+    } else {
+      res.status(404).json(reviewNotOpen(req.params.id));
+    }
   });
 
   app.use(pageRoutes());
@@ -195,7 +216,9 @@ export function startHub(
       setTimeout(() => server.closeAllConnections(), 100).unref();
     });
     server.on('close', () => {
-      for (const open of reviews.values()) void open.review.close();
+      for (const open of reviews.values()) {
+        void open.review.close();
+      }
     });
   });
 }

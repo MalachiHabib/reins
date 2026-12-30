@@ -68,7 +68,9 @@ function wordDiffsByLine(lines: DiffLine[]) {
     const { deleted, added, addStart, end } = changeRunAt(lines, i);
     for (const [k, line] of deleted.entries()) {
       const wordDiff = wordDiffOf(line, added[k]);
-      if (!wordDiff) continue;
+      if (!wordDiff) {
+        continue;
+      }
       segments.set(i + k, wordDiff.oldSegments);
       segments.set(addStart + k, wordDiff.newSegments);
     }
@@ -82,7 +84,9 @@ export const DiffChunk = memo(function DiffChunk({
   isWholeFile = false,
   ...props
 }: DiffChunkProps) {
-  if (mode === 'split' && !isWholeFile) return <SideBySideDiffChunk {...props} />;
+  if (mode === 'split' && !isWholeFile) {
+    return <SideBySideDiffChunk {...props} />;
+  }
   return <UnifiedDiffChunk {...props} mode={mode} isWholeFile={isWholeFile} />;
 });
 
@@ -189,7 +193,9 @@ function UnifiedDiffChunk({
                   }}
                   onMouseLeave={() => setHoveredLine(null)}
                   onMouseMove={() => {
-                    if (currentLineNumber) dragTo(currentLineNumber);
+                    if (currentLineNumber) {
+                      dragTo(currentLineNumber);
+                    }
                   }}
                   onCommentButtonMouseDown={(e) => handleCommentButtonMouseDown(e, selection)}
                   syntaxTheme={syntaxTheme}
@@ -206,7 +212,9 @@ function UnifiedDiffChunk({
                       openRangeComment(selection);
                       return;
                     }
-                    if (selection) setSelectionAnchor(selection);
+                    if (selection) {
+                      setSelectionAnchor(selection);
+                    }
                     onLineClick?.(fileIndex, chunkIndex, index, side);
                   }}
                 />

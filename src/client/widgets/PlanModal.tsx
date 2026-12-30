@@ -71,7 +71,9 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
     });
   }, [frameDoc, commentedLines]);
 
-  if (!active) return null;
+  if (!active) {
+    return null;
+  }
 
   const selectPage = (index: number) => {
     setSelected(index);
@@ -81,7 +83,9 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
 
   const handleLoad = (event: SyntheticEvent<HTMLIFrameElement>) => {
     const doc = event.currentTarget.contentDocument;
-    if (!doc || !comments) return;
+    if (!doc || !comments) {
+      return;
+    }
     attachBlockComments(doc, (line, snapshot) => setDraft({ line, snapshot }));
     setFrameDoc(doc);
     if (pendingLine.current !== undefined) {
@@ -188,7 +192,9 @@ function attachBlockComments(doc: Document, onAdd: (line: number, snapshot: stri
   }
   doc.addEventListener('mouseover', (event) => {
     window.clearTimeout(hideTimer);
-    if (event.target === button) return;
+    if (event.target === button) {
+      return;
+    }
     const block = (event.target as Element).closest<HTMLElement>('[data-reins-block]');
     if (!block) {
       hideTimer = window.setTimeout(hide, 300);
@@ -202,7 +208,9 @@ function attachBlockComments(doc: Document, onAdd: (line: number, snapshot: stri
   });
   doc.addEventListener('scroll', hide, true);
   button.addEventListener('click', () => {
-    if (!hovered) return;
+    if (!hovered) {
+      return;
+    }
     onAdd(
       Number(hovered.dataset.reinsBlock),
       (hovered.innerText || hovered.textContent || '').trim().slice(0, SNAPSHOT_LENGTH),
@@ -229,7 +237,9 @@ function frameStyle(): string {
 
 function flashBlock(doc: Document, line: number) {
   const block = doc.querySelector<HTMLElement>(`[data-reins-block="${line}"]`);
-  if (!block) return;
+  if (!block) {
+    return;
+  }
   block.scrollIntoView({ behavior: 'smooth', block: 'center' });
   block.setAttribute('data-reins-flash', '');
   window.setTimeout(() => block.removeAttribute('data-reins-flash'), 1500);

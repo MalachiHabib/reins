@@ -32,7 +32,9 @@ export function parseHunks(patch: string): Hunk[] {
   let current: Hunk | undefined;
   let lines: string[] = [];
   const close = () => {
-    if (current) hunks.push({ ...current, text: lines.join('\n') });
+    if (current) {
+      hunks.push({ ...current, text: lines.join('\n') });
+    }
     current = undefined;
     lines = [];
   };
@@ -50,14 +52,18 @@ export function parseHunks(patch: string): Hunk[] {
       lines = [line];
       continue;
     }
-    if (current && /^[ +\-\\]/.test(line)) lines.push(line);
+    if (current && /^[ +\-\\]/.test(line)) {
+      lines.push(line);
+    }
   }
   close();
   return hunks;
 }
 
 function oldRange(hunk: Hunk): { start: number; end: number } {
-  if (hunk.oldCount === 0) return { start: hunk.oldStart, end: hunk.oldStart };
+  if (hunk.oldCount === 0) {
+    return { start: hunk.oldStart, end: hunk.oldStart };
+  }
   return { start: hunk.oldStart, end: hunk.oldStart + hunk.oldCount - 1 };
 }
 
@@ -67,8 +73,12 @@ export function followRange(hunks: Hunk[], start: number, end: number) {
   for (const hunk of hunks) {
     const delta = hunk.newCount - hunk.oldCount;
     const range = oldRange(hunk);
-    if (range.end < start) shiftStart += delta;
-    if (range.start <= end) shiftEnd += delta;
+    if (range.end < start) {
+      shiftStart += delta;
+    }
+    if (range.start <= end) {
+      shiftEnd += delta;
+    }
   }
   const into = hunks.find((hunk) => {
     const range = oldRange(hunk);
@@ -90,7 +100,9 @@ export function removesRange(hunks: Hunk[], start: number, end: number): boolean
       const range = oldRange(h);
       return h.oldCount > 0 && line >= range.start && line <= range.end;
     });
-    if (!hunk || hunk.newCount > 0) return false;
+    if (!hunk || hunk.newCount > 0) {
+      return false;
+    }
     covered += 1;
   }
   return covered > 0;
@@ -108,8 +120,11 @@ function countChanges(hunks: Hunk[]) {
   let removed = 0;
   for (const hunk of hunks) {
     for (const line of hunk.text.split('\n').slice(1)) {
-      if (line.startsWith('+')) added += 1;
-      else if (line.startsWith('-')) removed += 1;
+      if (line.startsWith('+')) {
+        added += 1;
+      } else if (line.startsWith('-')) {
+        removed += 1;
+      }
     }
   }
   return { added, removed };
@@ -128,7 +143,9 @@ export function buildThreadHistory(
   for (let index = 0; index + 1 < stops.length; index += 1) {
     const from = stops[index];
     const to = stops[index + 1];
-    if (!from || !to) continue;
+    if (!from || !to) {
+      continue;
+    }
     if (from.commit === to.commit) {
       at[from.round] = range;
       continue;
@@ -161,7 +178,9 @@ export function hunksHolding(contextPatch: string, changes: Hunk[], path: string
       return inner.end >= range.start && inner.start <= range.end;
     });
   });
-  if (picked.length === 0) return '';
+  if (picked.length === 0) {
+    return '';
+  }
   return [
     `diff --git a/${path} b/${path}`,
     `--- a/${path}`,

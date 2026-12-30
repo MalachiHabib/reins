@@ -14,8 +14,12 @@ export function cursorLineAt(
   const file = files[position.fileIndex];
   const lines = file?.chunks[position.chunkIndex]?.lines;
   const line = lines?.[position.lineIndex];
-  if (!file || !lines || !line) return null;
-  if (line.type !== 'delete') return { path: file.path, newLine: line.newLineNumber };
+  if (!file || !lines || !line) {
+    return null;
+  }
+  if (line.type !== 'delete') {
+    return { path: file.path, newLine: line.newLineNumber };
+  }
 
   const nearest =
     lines.slice(position.lineIndex).find((other) => other.newLineNumber !== undefined) ??
@@ -32,7 +36,9 @@ export function findCursorLine(
   files: readonly DiffFile[],
 ): CursorPosition | null {
   const file = files[position.fileIndex];
-  if (file?.path !== target.path) return null;
+  if (file?.path !== target.path) {
+    return null;
+  }
 
   let closest: CursorPosition | null = null;
   let closestDistance = Infinity;
@@ -44,7 +50,9 @@ export function findCursorLine(
           return { ...position, chunkIndex, lineIndex };
         }
       }
-      if (isDeleted || line.newLineNumber === undefined || target.newLine === undefined) continue;
+      if (isDeleted || line.newLineNumber === undefined || target.newLine === undefined) {
+        continue;
+      }
       const distance = Math.abs(line.newLineNumber - target.newLine);
       if (distance < closestDistance) {
         closestDistance = distance;

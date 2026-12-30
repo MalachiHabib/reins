@@ -21,7 +21,9 @@ export function buildMergedChunksState(
 
   renderedFilePaths.forEach((path) => {
     const file = filesByPath.get(path);
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     next.set(path, getMergedChunks(file));
   });
 
@@ -48,7 +50,9 @@ export function expansionFor(
   line: number,
   context = 3,
 ): { chunkIndex: number; direction: 'up' | 'down'; count: number } | undefined {
-  if (chunks.some((chunk) => chunk.lines.some((l) => l.newLineNumber === line))) return undefined;
+  if (chunks.some((chunk) => chunk.lines.some((l) => l.newLineNumber === line))) {
+    return undefined;
+  }
   const next = chunks.find((chunk) => chunk.newStart > line);
   if (next) {
     const count = Math.min(next.hiddenLinesBefore, next.newStart - line + context);
@@ -59,7 +63,9 @@ export function expansionFor(
   }
   const last = chunks.at(-1);
   const chunkIndex = last?.originalIndices.at(-1);
-  if (!last || chunkIndex === undefined) return undefined;
+  if (!last || chunkIndex === undefined) {
+    return undefined;
+  }
   const count = line - (last.newStart + last.newLines - 1) + context;
   return count > 0 ? { chunkIndex, direction: 'down', count } : undefined;
 }

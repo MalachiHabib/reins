@@ -6,7 +6,9 @@ import type { ReviewOptions } from '@/types/reviews';
 import { parseWidgetFile } from '@/utils/widgets';
 
 function unreadableReason(error: unknown): string {
-  if (!(error instanceof Error)) return 'unreadable';
+  if (!(error instanceof Error)) {
+    return 'unreadable';
+  }
   return 'code' in error && error.code === 'ENOENT' ? 'file not found' : error.message;
 }
 
@@ -49,9 +51,13 @@ export class WidgetFiles {
   attach(paths: string[]): void {
     loadWidgetFiles(paths);
     for (const path of paths.map((relative) => resolve(relative))) {
-      if (this.paths.includes(path)) continue;
+      if (this.paths.includes(path)) {
+        continue;
+      }
       this.paths.push(path);
-      if (this.onChange) this.watchPath(path, this.onChange);
+      if (this.onChange) {
+        this.watchPath(path, this.onChange);
+      }
     }
     this.onChange?.();
   }
@@ -74,22 +80,30 @@ export class WidgetFiles {
 
   watch(onChange: () => void): () => void {
     this.onChange = onChange;
-    for (const path of this.paths) this.watchPath(path, onChange);
+    for (const path of this.paths) {
+      this.watchPath(path, onChange);
+    }
     return () => {
       this.onChange = undefined;
-      for (const stop of this.unwatch.splice(0)) stop();
+      for (const stop of this.unwatch.splice(0)) {
+        stop();
+      }
     };
   }
 
   private copy(): WidgetFiles {
     const copy = new WidgetFiles(this.paths, this.inline);
-    for (const [path, widgets] of this.lastGood) copy.lastGood.set(path, widgets);
+    for (const [path, widgets] of this.lastGood) {
+      copy.lastGood.set(path, widgets);
+    }
     return copy;
   }
 
   private watchPath(path: string, onChange: () => void): void {
     const listener = (current: Stats, previous: Stats) => {
-      if (current.mtimeMs !== previous.mtimeMs) onChange();
+      if (current.mtimeMs !== previous.mtimeMs) {
+        onChange();
+      }
     };
     watchFile(path, { interval: 500 }, listener);
     this.unwatch.push(() => unwatchFile(path, listener));

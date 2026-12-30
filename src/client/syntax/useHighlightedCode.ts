@@ -39,7 +39,9 @@ export function useHighlightedCode(lang: string) {
   );
 
   useEffect(() => {
-    if (ready) return;
+    if (ready) {
+      return;
+    }
 
     if (DEFAULT_LANGUAGES.has(lang)) {
       setReady(true);

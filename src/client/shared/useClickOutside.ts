@@ -9,7 +9,9 @@ export function useClickOutside<T extends HTMLElement>(
   handlerRef.current = onClickOutside;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
 
     const handleMouseDown = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) {

@@ -2,7 +2,9 @@ export function flashThread(threadId: string): void {
   const flash = (tries: number) => {
     const card = document.getElementById(`comment-thread-${threadId}`);
     if (!card) {
-      if (tries > 0) window.setTimeout(() => flash(tries - 1), 100);
+      if (tries > 0) {
+        window.setTimeout(() => flash(tries - 1), 100);
+      }
       return;
     }
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });

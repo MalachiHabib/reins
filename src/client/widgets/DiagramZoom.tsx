@@ -44,9 +44,13 @@ export function PageScroll({ className, children }: { className: string; childre
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = frame.current;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     const onWheel = (event: WheelEvent) => {
-      if (!isZoomWheel(event)) event.stopPropagation();
+      if (!isZoomWheel(event)) {
+        event.stopPropagation();
+      }
     };
     element.addEventListener('wheel', onWheel, { capture: true });
     return () => element.removeEventListener('wheel', onWheel, { capture: true });
@@ -70,9 +74,13 @@ export function ZoomPane({ className, children }: { className: string; children:
 
   useEffect(() => {
     const element = frame.current;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     const onWheel = (event: WheelEvent) => {
-      if (!isZoomWheel(event)) return;
+      if (!isZoomWheel(event)) {
+        return;
+      }
       event.preventDefault();
       const box = element.getBoundingClientRect();
       const point = {
@@ -101,16 +109,22 @@ export function ZoomPane({ className, children }: { className: string; children:
         className="flex h-full min-h-44 flex-col justify-center cursor-grab select-none active:cursor-grabbing"
         onPointerDown={(event) => {
           wasDragged.current = false;
-          if (event.button !== 0 || event.pointerType === 'touch') return;
+          if (event.button !== 0 || event.pointerType === 'touch') {
+            return;
+          }
           drag.current = { x: event.clientX, y: event.clientY, from: view, moved: false };
         }}
         onPointerMove={(event) => {
           const start = drag.current;
-          if (!start) return;
+          if (!start) {
+            return;
+          }
           const dx = event.clientX - start.x;
           const dy = event.clientY - start.y;
           if (!start.moved) {
-            if (Math.hypot(dx, dy) < DRAG_PX) return;
+            if (Math.hypot(dx, dy) < DRAG_PX) {
+              return;
+            }
             start.moved = true;
             event.currentTarget.setPointerCapture(event.pointerId);
           }
@@ -124,10 +138,14 @@ export function ZoomPane({ className, children }: { className: string; children:
           drag.current = null;
         }}
         onPointerLeave={() => {
-          if (!drag.current?.moved) drag.current = null;
+          if (!drag.current?.moved) {
+            drag.current = null;
+          }
         }}
         onClickCapture={(event) => {
-          if (wasDragged.current) event.stopPropagation();
+          if (wasDragged.current) {
+            event.stopPropagation();
+          }
           wasDragged.current = false;
         }}
       >

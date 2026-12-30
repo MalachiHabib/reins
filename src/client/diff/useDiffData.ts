@@ -37,7 +37,9 @@ export function useDiffData(codeVersion: number | undefined) {
 
   const name = rawDiffData?.title || (rawDiffData?.branch && `${rawDiffData.branch} · reins`);
   useEffect(() => {
-    if (name) document.title = name;
+    if (name) {
+      document.title = name;
+    }
   }, [name]);
 
   const isOutOfDate =
@@ -45,7 +47,9 @@ export function useDiffData(codeVersion: number | undefined) {
     codeVersion !== undefined &&
     codeVersion > (rawDiffData.codeVersion ?? 0);
   useEffect(() => {
-    if (!isOutOfDate) return;
+    if (!isOutOfDate) {
+      return;
+    }
     const load = () => {
       if (!document.querySelector('form[data-empty="false"]')) {
         void refetch({ cancelRefetch: false });

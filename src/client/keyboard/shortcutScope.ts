@@ -6,7 +6,9 @@ export const SHORTCUT_SCOPE = 'navigation';
 export function usePauseShortcuts(isPaused: boolean): void {
   const { enableScope, disableScope } = useHotkeysContext();
   useEffect(() => {
-    if (!isPaused) return;
+    if (!isPaused) {
+      return;
+    }
     disableScope(SHORTCUT_SCOPE);
     return () => enableScope(SHORTCUT_SCOPE);
   }, [isPaused, enableScope, disableScope]);

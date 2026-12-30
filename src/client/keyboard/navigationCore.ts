@@ -55,7 +55,9 @@ function nextLine(position: CursorPosition, files: DiffFile[]): CursorPosition |
 
     chunkIndex++;
     lineIndex = 0;
-    if (files[fileIndex]?.chunks[chunkIndex]) continue;
+    if (files[fileIndex]?.chunks[chunkIndex]) {
+      continue;
+    }
 
     fileIndex++;
     chunkIndex = 0;
@@ -87,7 +89,9 @@ function previousLine(position: CursorPosition, files: DiffFile[]): CursorPositi
       lineIndex = (files[fileIndex]?.chunks[chunkIndex]?.lines.length ?? 0) - 1;
     }
 
-    if (lineIndex < 0) continue;
+    if (lineIndex < 0) {
+      continue;
+    }
     if (files[fileIndex]?.chunks[chunkIndex]?.lines[lineIndex]) {
       return { ...position, fileIndex, chunkIndex, lineIndex };
     }

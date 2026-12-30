@@ -388,7 +388,9 @@ it('comments on either side in split view', async () => {
   const old = within(fileSection('a.txt'))
     .getAllByRole('cell')
     .find((cell) => cell.textContent === '3');
-  if (!old) throw new Error('There is no old line 3');
+  if (!old) {
+    throw new Error('There is no old line 3');
+  }
   fireEvent.mouseEnter(old);
   fireEvent.mouseMove(old);
   fireEvent.mouseOver(old);

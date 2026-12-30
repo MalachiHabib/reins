@@ -36,7 +36,9 @@ function getReinsThemeVariables(theme: ResolvedTheme): Record<string, string | b
   const textPrimary = read('--color-github-text-primary');
   const textSecondary = read('--color-github-text-secondary');
   const textMuted = read('--color-github-text-muted');
-  if (!bgPrimary || !textPrimary || !border) return null;
+  if (!bgPrimary || !textPrimary || !border) {
+    return null;
+  }
 
   return {
     darkMode: theme === 'dark',
@@ -107,7 +109,9 @@ export function MermaidDiagram({ chart, className, onRender }: MermaidDiagramPro
     const container = containerRef.current;
 
     const renderDiagram = async () => {
-      if (!container) return;
+      if (!container) {
+        return;
+      }
 
       container.innerHTML = '';
       setError(null);
@@ -126,14 +130,20 @@ export function MermaidDiagram({ chart, className, onRender }: MermaidDiagramPro
 
         const { svg, bindFunctions } = await mermaid.render(`mermaid-diagram-${diagramId}`, chart);
 
-        if (isCancelled) return;
+        if (isCancelled) {
+          return;
+        }
 
         container.innerHTML = svg;
         bindFunctions?.(container);
         const svgElement = container.querySelector('svg');
-        if (svgElement) onRenderRef.current?.(svgElement);
+        if (svgElement) {
+          onRenderRef.current?.(svgElement);
+        }
       } catch (failure) {
-        if (isCancelled) return;
+        if (isCancelled) {
+          return;
+        }
 
         container.innerHTML = '';
 

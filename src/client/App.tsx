@@ -170,7 +170,9 @@ function App() {
   const hasCleanedRef = useRef(false);
   const shouldClear = diffData?.clearComments;
   useEffect(() => {
-    if (!shouldClear || hasCleanedRef.current) return;
+    if (!shouldClear || hasCleanedRef.current) {
+      return;
+    }
     hasCleanedRef.current = true;
     clearViewedFiles();
   }, [shouldClear, clearViewedFiles]);
@@ -298,10 +300,14 @@ function App() {
 
   const isCursorAwaitingRender = useRef(false);
   useEffect(() => {
-    if (!diffData || !cursor) return;
+    if (!diffData || !cursor) {
+      return;
+    }
 
     const filePath = diffData.files[cursor.fileIndex]?.path;
-    if (!filePath) return;
+    if (!filePath) {
+      return;
+    }
 
     if (!renderedFilePaths.has(filePath)) {
       isCursorAwaitingRender.current = true;
@@ -361,7 +367,9 @@ function App() {
     );
 
   const handleNavigateToComment = (thread: CommentThread) => {
-    if (!diffData) return;
+    if (!diffData) {
+      return;
+    }
 
     const position = findCommentPosition(thread, diffData.files);
     if (position) {
@@ -377,8 +385,12 @@ function App() {
       setPlanFocus({ page, line: Array.isArray(thread.line) ? thread.line[0] : thread.line });
       return;
     }
-    if (!widgetFilePaths.has(thread.file)) setMainView('files');
-    if (filesByPath.has(thread.file)) ensureFilesRenderedUpTo(thread.file);
+    if (!widgetFilePaths.has(thread.file)) {
+      setMainView('files');
+    }
+    if (filesByPath.has(thread.file)) {
+      ensureFilesRenderedUpTo(thread.file);
+    }
     handleNavigateToComment(thread);
     flashThread(thread.id);
   };
@@ -544,7 +556,9 @@ function App() {
               {arrival.arrived !== null &&
                 (() => {
                   const round = rounds.find((r) => r.n === arrival.arrived);
-                  if (!round) return null;
+                  if (!round) {
+                    return null;
+                  }
                   return (
                     <ArrivalCard
                       round={round}

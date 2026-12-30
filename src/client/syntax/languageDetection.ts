@@ -88,14 +88,18 @@ function getLanguageFromExtension(
   extension: string | null,
   map: Record<string, string>,
 ): string | undefined {
-  if (!extension) return undefined;
+  if (!extension) {
+    return undefined;
+  }
   return map[extension.toLowerCase()];
 }
 
 export function getPrismLanguageFromFilename(filename: string): string {
   const basename = getFileName(filename).toLowerCase();
   const special = PRISM_FILENAME_LANGUAGE_MAP[basename];
-  if (special) return special;
+  if (special) {
+    return special;
+  }
   return (
     getLanguageFromExtension(getFileExtension(filename), PRISM_EXTENSION_LANGUAGE_MAP) || 'text'
   );

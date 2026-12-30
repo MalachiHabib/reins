@@ -30,7 +30,9 @@ export type LookPaneProps = {
 const shortName = (file: string) => file.split('/').at(-1) ?? file;
 
 function whereIs(place: LookPlace, shownFile: string) {
-  if (place.name === shortName(place.file)) return `line ${place.line}`;
+  if (place.name === shortName(place.file)) {
+    return `line ${place.line}`;
+  }
   return place.file === shownFile ? 'this file' : shortName(place.file);
 }
 
@@ -67,18 +69,29 @@ export function LookPane(props: LookPaneProps) {
   keyRef.current = { back, onClose, hasTrail: trail.length > 0, hasDraft };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (keyRef.current.hasDraft) setHasTriedEscape(true);
-        else keyRef.current.onClose();
+        if (keyRef.current.hasDraft) {
+          setHasTriedEscape(true);
+        } else {
+          keyRef.current.onClose();
+        }
         return;
       }
-      if (isTyping(event.target)) return;
-      if (event.key === 'Backspace' && keyRef.current.hasTrail) keyRef.current.back();
+      if (isTyping(event.target)) {
+        return;
+      }
+      if (event.key === 'Backspace' && keyRef.current.hasTrail) {
+        keyRef.current.back();
+      }
       const isControl = event.target instanceof Element && event.target.closest('button, a');
-      if (!isControl) event.stopImmediatePropagation();
+      if (!isControl) {
+        event.stopImmediatePropagation();
+      }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -278,16 +291,22 @@ function Conversation({
   const last = useRef<HTMLLIElement>(null);
   const count = messages.length;
   useEffect(() => {
-    if (count > 0) last.current?.scrollIntoView({ block: 'start' });
+    if (count > 0) {
+      last.current?.scrollIntoView({ block: 'start' });
+    }
   }, [count]);
 
   const ask = async () => {
-    if (!text.trim() || isAsking) return;
+    if (!text.trim() || isAsking) {
+      return;
+    }
     setIsAsking(true);
     const isSent = await onAsk(text.trim());
     setIsAsking(false);
     setHasFailed(!isSent);
-    if (isSent) onText('');
+    if (isSent) {
+      onText('');
+    }
   };
   const answer = messages.at(-1)?.from === 'agent' ? messages.at(-1) : undefined;
 
@@ -342,7 +361,9 @@ function Conversation({
           autoFocus
           onChange={(event) => onText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) {
+              return;
+            }
             event.preventDefault();
             void ask();
           }}

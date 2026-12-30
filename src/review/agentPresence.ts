@@ -13,11 +13,15 @@ export class AgentPresence {
 
   wake(): void {
     this.sends += 1;
-    if (this.isListening()) this.markWorking();
+    if (this.isListening()) {
+      this.markWorking();
+    }
   }
 
   markWorking(): void {
-    if (!this.isWorking()) this.workingSince = new Date().toISOString();
+    if (!this.isWorking()) {
+      this.workingSince = new Date().toISOString();
+    }
     this.isIdle = false;
     this.lastActivityAt = Date.now();
   }
@@ -32,7 +36,9 @@ export class AgentPresence {
   }
 
   noteCall(): void {
-    if (!this.isListening()) this.markWorking();
+    if (!this.isListening()) {
+      this.markWorking();
+    }
   }
 
   state(questions: number): ReviewSubmissions {

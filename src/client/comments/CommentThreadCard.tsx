@@ -49,7 +49,9 @@ function ThreadMessageItem({
   };
 
   const handleSaveEdit = async (nextBody: string) => {
-    if (nextBody !== message.body) await onUpdate(nextBody);
+    if (nextBody !== message.body) {
+      await onUpdate(nextBody);
+    }
     setIsEditing(false);
   };
 
@@ -166,7 +168,9 @@ export function CommentThreadCard({
   };
 
   const rootMessage = thread.messages[0];
-  if (!rootMessage) return null;
+  if (!rootMessage) {
+    return null;
+  }
   const replies = thread.messages.slice(1);
   const hiddenReplies = showAllReplies || replies.length <= 3 ? 0 : replies.length - 2;
   const lastMessage = thread.messages.at(-1) ?? rootMessage;
@@ -327,7 +331,9 @@ export function CommentThreadCard({
                 onPick={(letter) => {
                   setIsWritingOther(false);
                   setIsReplying(false);
-                  if (answer.chosen?.letter === letter && answer.isPending) return;
+                  if (answer.chosen?.letter === letter && answer.isPending) {
+                    return;
+                  }
                   setHasPickFailed(false);
                   answerThread(thread, answer, letter, { onReplyToThread, onUpdateMessage }).catch(
                     () => setHasPickFailed(true),
@@ -410,7 +416,9 @@ function answerThread(
 }
 
 function optionTone(isPicked: boolean, isRecommended: boolean) {
-  if (isPicked) return 'border-github-accent bg-github-accent text-white';
+  if (isPicked) {
+    return 'border-github-accent bg-github-accent text-white';
+  }
   const border = isRecommended ? 'border-github-accent' : 'border-github-border';
   return `${border} bg-github-bg-primary text-github-text-primary hover:bg-github-bg-secondary`;
 }

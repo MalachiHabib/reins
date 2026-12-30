@@ -18,7 +18,9 @@ const isUnreachable = (error: Error): boolean =>
   ('code' in error && ['ConnectionRefused', 'ECONNREFUSED'].includes(String(error.code)));
 
 function reasonFor(error: unknown): string {
-  if (!(error instanceof Error)) return 'Unknown error';
+  if (!(error instanceof Error)) {
+    return 'Unknown error';
+  }
   return isUnreachable(error)
     ? `Cannot connect to reins on ${hubUrl()}. Is it running?`
     : error.message;
@@ -44,7 +46,9 @@ async function request(id: string, path: string, method: string, body?: unknown)
     headers: { [CLI_HEADER]: '1', 'Content-Type': 'application/json' },
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
-  if (response.ok) return response;
+  if (response.ok) {
+    return response;
+  }
   const { error } = (await response.json().catch(() => ({}))) as { error?: string };
   throw new Error(error ?? `${response.status} ${response.statusText}`);
 }
@@ -63,7 +67,9 @@ export async function openReview(options: ReviewOptions): Promise<OpenedReview> 
     body: JSON.stringify(options),
   });
   const result = (await response.json()) as OpenedReview & { error?: string };
-  if (!response.ok) throw new Error(result.error ?? 'Failed to open the review');
+  if (!response.ok) {
+    throw new Error(result.error ?? 'Failed to open the review');
+  }
   return result;
 }
 
@@ -71,7 +77,9 @@ export async function closeReview(id: string): Promise<void> {
   const response = await fetch(`${hubUrl()}/api/reviews/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
-  if (response.ok) return;
+  if (response.ok) {
+    return;
+  }
   const { error } = (await response.json().catch(() => ({}))) as { error?: string };
   throw new Error(error ?? 'Failed to close the review');
 }

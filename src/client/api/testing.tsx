@@ -26,7 +26,9 @@ http.defaults.adapter = async (config) => {
     headers: {},
     config,
   };
-  if (answer.ok) return response;
+  if (answer.ok) {
+    return response;
+  }
   throw new AxiosError(`${answer.status} ${answer.statusText}`, undefined, config, null, response);
 };
 

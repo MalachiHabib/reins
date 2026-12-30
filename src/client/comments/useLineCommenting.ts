@@ -51,9 +51,13 @@ export function useLineCommenting({
 
   useEffect(() => {
     const line = commentTrigger ? lines[commentTrigger.lineIndex] : undefined;
-    if (!line || !(line.newLineNumber || line.oldLineNumber)) return;
+    if (!line || !(line.newLineNumber || line.oldLineNumber)) {
+      return;
+    }
     const place = placeOf(line);
-    if (place) setCommentingLine(place);
+    if (place) {
+      setCommentingLine(place);
+    }
     onCommentTriggerHandled?.();
   }, [commentTrigger, lines, onCommentTriggerHandled, placeOf]);
 
@@ -76,8 +80,12 @@ export function useLineCommenting({
     selection: LineSelection | null,
   ) => {
     event.stopPropagation();
-    if (event.shiftKey) event.preventDefault();
-    if (!selection) return;
+    if (event.shiftKey) {
+      event.preventDefault();
+    }
+    if (!selection) {
+      return;
+    }
     if (event.shiftKey) {
       openRangeComment(selection);
       return;
@@ -93,7 +101,9 @@ export function useLineCommenting({
     );
 
   useEffect(() => {
-    if (!drag) return undefined;
+    if (!drag) {
+      return undefined;
+    }
 
     const handleGlobalMouseUp = () => {
       setTimeout(() => {
@@ -119,10 +129,14 @@ export function useLineCommenting({
   };
 
   const getSelectedCode = () => {
-    if (!commentRange) return '';
+    if (!commentRange) {
+      return '';
+    }
     const { side, start, end } = commentRange;
     const numberOf = (line: DiffLine) => (side === 'old' ? line.oldLineNumber : line.newLineNumber);
-    if (start === end) return lines.find((line) => numberOf(line) === start)?.content ?? '';
+    if (start === end) {
+      return lines.find((line) => numberOf(line) === start)?.content ?? '';
+    }
     return lines
       .filter((line) => {
         const lineNumber = numberOf(line);
@@ -155,7 +169,9 @@ export function useLineCommenting({
     dragTo,
     formProps: {
       onSubmit: async (body: string) => {
-        if (!commentingLine) return;
+        if (!commentingLine) {
+          return;
+        }
         await onAddComment(commentingLine.lineNumber, body, selectedCode, commentingLine.side);
         setCommentingLine(null);
       },

@@ -12,7 +12,9 @@ export function agentNotes(threads: CommentThread[]): CommentThread[] {
 }
 
 export function threadLocation(thread: CommentThread): string {
-  if (thread.file === WHOLE_REVIEW) return 'General';
+  if (thread.file === WHOLE_REVIEW) {
+    return 'General';
+  }
   const line = Array.isArray(thread.line) ? `${thread.line[0]}-${thread.line[1]}` : thread.line;
   return `${thread.file}:${line}`;
 }

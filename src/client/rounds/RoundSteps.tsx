@@ -23,7 +23,9 @@ function useSeenRounds(reviewKey: string) {
     }
   });
   const markSeen = (n: number) => {
-    if (seen.includes(n)) return;
+    if (seen.includes(n)) {
+      return;
+    }
     const next = [...seen, n];
     setSeen(next);
     try {
@@ -38,7 +40,9 @@ export function useRoundStep(rounds: Round[]) {
   const [step, setStep] = useState<number | null>(null);
   const opened = useRef(false);
   useEffect(() => {
-    if (opened.current || rounds.length === 0) return;
+    if (opened.current || rounds.length === 0) {
+      return;
+    }
     opened.current = true;
     const ready = [...rounds].toReversed().find((round) => isReady(round, rounds));
     setStep(ready?.n ?? null);
@@ -58,10 +62,14 @@ export function useArrival(rounds: Round[], step: number | null) {
     wasReady.current = latestReady;
   }, [latestReady, latest, step]);
   useEffect(() => {
-    if (arrived !== null && step === arrived) setArrived(null);
+    if (arrived !== null && step === arrived) {
+      setArrived(null);
+    }
   }, [arrived, step]);
   useEffect(() => {
-    if (arrived === null) return;
+    if (arrived === null) {
+      return;
+    }
     const title = document.title;
     document.title = `● Round ${arrived} ready · ${title}`;
     return () => {
@@ -82,10 +90,14 @@ export function ArrivalCard({
 }) {
   const areShortcutsOn = useAreShortcutsOn();
   useEffect(() => {
-    if (!areShortcutsOn) return;
+    if (!areShortcutsOn) {
+      return;
+    }
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) {
+        return;
+      }
       if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         onOpen();
@@ -125,7 +137,9 @@ export function ArrivalCard({
 }
 
 function stepTone(isPicked: boolean, isReadyToOpen: boolean) {
-  if (isPicked) return 'border-github-accent bg-github-accent font-semibold text-white';
+  if (isPicked) {
+    return 'border-github-accent bg-github-accent font-semibold text-white';
+  }
   return isReadyToOpen
     ? 'border-github-border bg-github-bg-primary text-github-text-primary hover:border-github-accent'
     : 'border-dashed border-github-border bg-transparent text-github-text-muted';
@@ -146,7 +160,9 @@ export function RoundSteps({
   const current = rounds.find((round) => round.n === step);
   const currentReady = current ? isReady(current, rounds) : false;
   useEffect(() => {
-    if (current && currentReady) markSeen(current.n);
+    if (current && currentReady) {
+      markSeen(current.n);
+    }
   });
 
   const nav = useRef<HTMLElement>(null);
@@ -161,17 +177,29 @@ export function RoundSteps({
   const index = steps.indexOf(step);
   const go = (offset: number) => {
     const next = steps[index + offset];
-    if (next !== undefined) onStep(next);
+    if (next !== undefined) {
+      onStep(next);
+    }
   };
   const areShortcutsOn = useAreShortcutsOn();
   useEffect(() => {
-    if (!areShortcutsOn) return;
+    if (!areShortcutsOn) {
+      return;
+    }
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
-      if (hasCommandKey(event)) return;
-      if (event.key === '[') go(-1);
-      if (event.key === ']') go(1);
+      if (target?.closest('input, textarea, [contenteditable="true"]')) {
+        return;
+      }
+      if (hasCommandKey(event)) {
+        return;
+      }
+      if (event.key === '[') {
+        go(-1);
+      }
+      if (event.key === ']') {
+        go(1);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
