@@ -12,7 +12,7 @@ import {
 
 type Options = {
   read: () => ReviewContents;
-  store: ReviewStore | undefined;
+  store: ReviewStore;
   repoPath: string;
   parser: GitDiffParser;
 };
@@ -31,7 +31,7 @@ export class RoundChanges {
   constructor(private readonly options: Options) {}
 
   histories() {
-    const now = this.options.store?.snapshotNow();
+    const now = this.options.store.snapshotNow();
     if (!now) return {};
     return Object.fromEntries(
       this.historiesUntil(now).map(({ id, file, history }) => {
@@ -63,7 +63,7 @@ export class RoundChanges {
       ),
     );
     return splitGitPatch(this.patch({ from, to, now, paths: [], context: 0 })).flatMap((patch) => {
-      const path = this.options.parser.parseStdinDiff(patch).files[0]?.path;
+      const path = this.options.parser.parsePatch(patch)[0]?.path;
       if (!path) return [];
       const hunks = parseHunks(patch).filter((hunk) => !explained.has(`${path}:${hunk.oldStart}`));
       if (hunks.length === 0) return [];
@@ -86,11 +86,11 @@ export class RoundChanges {
 
   private filesBetween(from: string, to: string) {
     const patch = patchBetween(this.options.repoPath, from, to);
-    return patch ? this.options.parser.parseStdinDiff(patch).files : [];
+    return patch ? this.options.parser.parsePatch(patch) : [];
   }
 
   private now(): string {
-    const now = this.options.store?.snapshotNow();
+    const now = this.options.store.snapshotNow();
     if (!now) throw new ReviewError('missing', 'Could not read the working tree');
     return now;
   }
@@ -135,6 +135,6 @@ export class RoundChanges {
   }
 
   private chunksOf(patch: string) {
-    return patch ? (this.options.parser.parseStdinDiff(patch).files[0]?.chunks ?? []) : [];
+    return patch ? (this.options.parser.parsePatch(patch)[0]?.chunks ?? []) : [];
   }
 }

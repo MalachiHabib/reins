@@ -182,7 +182,7 @@ export function useLazyDiffRendering({
   );
 
   useEffect(() => {
-    if (!diffData || diffData.targetCommitish === 'stdin') {
+    if (!diffData) {
       return;
     }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { detectStdinSource, parseCommentJson, shouldReadStdin } from '@/cli/utils';
+import { detectStdinSource, parseCommentJson } from '@/cli/utils';
 
 describe('CLI Utils', () => {
   describe('stdin detection', () => {
@@ -22,62 +22,6 @@ describe('CLI Utils', () => {
           isSocket: () => false,
         }),
       ).toBe('tty');
-    });
-
-    it('reads stdin when commitish is explicit stdin marker', () => {
-      expect(
-        shouldReadStdin({
-          commitish: '-',
-          hasPositionalArgs: true,
-          stdinSource: 'tty',
-        }),
-      ).toBe(true);
-    });
-
-    it('does not read stdin when positional args are explicitly passed', () => {
-      expect(
-        shouldReadStdin({
-          commitish: '.',
-          hasPositionalArgs: true,
-          stdinSource: 'pipe',
-        }),
-      ).toBe(false);
-    });
-
-    it('auto-detects stdin for pipe/file/socket only when no explicit git mode is selected', () => {
-      expect(
-        shouldReadStdin({
-          commitish: 'HEAD',
-          hasPositionalArgs: false,
-          stdinSource: 'pipe',
-        }),
-      ).toBe(true);
-
-      expect(
-        shouldReadStdin({
-          commitish: 'HEAD',
-          hasPositionalArgs: false,
-          stdinSource: 'file',
-        }),
-      ).toBe(true);
-
-      expect(
-        shouldReadStdin({
-          commitish: 'HEAD',
-          hasPositionalArgs: false,
-          stdinSource: 'socket',
-        }),
-      ).toBe(true);
-    });
-
-    it('does not auto-read stdin for tty source', () => {
-      expect(
-        shouldReadStdin({
-          commitish: 'HEAD',
-          hasPositionalArgs: false,
-          stdinSource: 'tty',
-        }),
-      ).toBe(false);
     });
   });
 

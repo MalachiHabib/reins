@@ -1,19 +1,37 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import type { Comment } from '@/review/model';
+import { createDiffSelection } from '@/utils/diffSelection';
 
 import { serveReview } from '@/server/testReview';
 
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+);
+
+let repoPath: string;
 let server: Server;
 let url: string;
 beforeEach(async () => {
-  ({ server, url } = await serveReview({
-    stdinDiff: 'diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-one\n+two\n',
-  }));
+  repoPath = mkdtempSync(join(tmpdir(), 'reins-routes-'));
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: repoPath, env });
+  git('init', '-q');
+  writeFileSync(join(repoPath, 'a.ts'), 'one\n');
+  git('add', '.');
+  git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'one');
+  writeFileSync(join(repoPath, 'a.ts'), 'two\n');
+  ({ server, url } = await serveReview({ repoPath, selection: createDiffSelection('HEAD', '.') }));
 });
-afterEach(() => new Promise((resolve) => server.close(resolve)));
+afterEach(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(repoPath, { recursive: true, force: true });
+});
 
 type Answer = { version: number; comments: Comment[]; ids: string[]; error?: string };
 const call = async (method: string, path: string, body?: unknown) => {

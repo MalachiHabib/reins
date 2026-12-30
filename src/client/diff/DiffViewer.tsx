@@ -222,8 +222,7 @@ export const DiffViewer = memo(function DiffViewer({
   const [isVisible, setIsVisible] = useState(false);
 
   const viewer = getViewerForFile(file);
-  const hasBlobContent = baseCommitish !== 'stdin' && targetCommitish !== 'stdin';
-  const canExpandHiddenLines = hasBlobContent && (viewer.canExpandHiddenLines?.(file) ?? false);
+  const canExpandHiddenLines = viewer.canExpandHiddenLines?.(file) ?? false;
   const wholeFileHighlight = viewer.id === 'default' && isWholeFileHighlightExtension(file.path);
   const isShowingWholeFile =
     wantsWholeFile && wholeFile?.status === 'ready' && mergedChunks[0] === wholeFile.chunk;

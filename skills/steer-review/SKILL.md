@@ -87,12 +87,12 @@ Keep review edits uncommitted so they show live and acks stay on their lines. Re
 the base moves; then add `--clean` and re-add the open threads (the user's with
 `"author": "User"`).
 
-## Design questions
+## Immediate questions
 
 The user can look closer at one spot and ask about it. That isn't a send: `reins comment wait`
-prints `Design question <id>` with the place, and how to answer.
+prints `Immediate question <id>` with the place, and how to answer.
 
-- Answer with `reins look answer --review <id> <question-id> "<markdown>"`, then wait again with the same
+- Answer with `reins question answer --review <id> <question-id> "<markdown>"`, then wait again with the same
   `--after <n>`. Answer first, before other work: the user is waiting on that screen.
 - Show it, don't describe it. A line that is only `` `src/a.ts:10-24` `` draws that code, so never
   paste existing code. Use a ` ```mermaid ` diagram for how parts interact, and a short code block for

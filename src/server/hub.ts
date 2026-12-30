@@ -1,15 +1,13 @@
 import { createHash } from 'node:crypto';
-import { realpathSync } from 'node:fs';
 import type { Server } from 'node:http';
-import { dirname, join } from 'node:path';
 
 import express, { type Response } from 'express';
 
 import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '@/types/reviews';
-import { createId } from '@/utils/createId';
 import { getDiffSelectionKey } from '@/utils/diffSelection';
 
 import { openReview, type ServedReview } from '@/server/openReview';
+import { pageRoutes } from '@/server/routes/page';
 import { ownRequestsOnly } from '@/server/ownRequestsOnly';
 import { rememberRepo } from '@/review/savedReviews';
 import {
@@ -17,8 +15,6 @@ import {
   readUserConfig,
   updateUserClientSettings,
 } from '@/utils/user-config';
-
-const CLIENT_DIR = join(dirname(realpathSync(process.execPath)), 'client');
 
 const REVIEW_HUES = [215, 28, 140, 275, 330, 180, 0, 50, 245, 90, 300, 195];
 
@@ -34,10 +30,8 @@ type OpenReview = {
   terminals: Set<Response>;
 };
 
-function reviewId({ stdinDiff, repoPath, selection }: ReviewOptions): string {
-  const source = stdinDiff
-    ? createId()
-    : `${repoPath ?? ''}\n${selection ? getDiffSelectionKey(selection) : ''}`;
+function reviewId({ repoPath, selection }: ReviewOptions): string {
+  const source = `${repoPath ?? ''}\n${getDiffSelectionKey(selection)}`;
   return createHash('sha256').update(source).digest('hex').slice(0, 8);
 }
 
@@ -96,7 +90,7 @@ export function startHub(
     const hue = previous?.hue ?? pickHue();
     try {
       const review = await openReview(options, hue, previous?.review.widgetFiles);
-      if (options.repoPath && !options.stdinDiff) rememberRepo(options.repoPath);
+      if (options.repoPath) rememberRepo(options.repoPath);
       const replaced = reviews.get(id);
       if (replaced) await closeReview(replaced);
       reviews.set(id, {
@@ -187,10 +181,7 @@ export function startHub(
     else res.status(404).json(reviewNotOpen(req.params.id));
   });
 
-  app.use(express.static(CLIENT_DIR, { index: false }));
-  app.get(['/', '/r/:id'], (_req, res) => {
-    res.sendFile('index.html', { root: CLIENT_DIR });
-  });
+  app.use(pageRoutes());
 
   return new Promise((resolve, reject) => {
     const server = app.listen(port, host, (error?: Error) =>

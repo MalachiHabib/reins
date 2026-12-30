@@ -16,8 +16,8 @@
   "scripts": {
     "dev": "bun dev/dev.js",
     "dev:cli": "bun run build:cli && NODE_ENV=development dist/reins",
-    "build": "bun run build:cli && vite build",
-    "build:cli": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/cli/index.ts --outfile dist/reins",
+    "build": "vite build && tar -cf dist/client.tar -C dist/client . && bun run build:cli dist/client.tar",
+    "build:cli": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --asset-naming '[name].[ext]' src/cli/index.ts --outfile dist/reins",
     "start": "bun run build && dist/reins",
     "check": "oxlint . --type-aware --type-check --deny-warnings --report-unused-disable-directives",
     "check:fix": "oxlint . --type-aware --type-check --deny-warnings --report-unused-disable-directives --fix",

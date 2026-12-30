@@ -37,8 +37,8 @@ const makeProps = (overrides: Partial<Props> = {}): Props => ({
   onJump: overrides.onJump ?? vi.fn(),
   onRemove: overrides.onRemove ?? vi.fn(),
   onSend: overrides.onSend ?? vi.fn(async () => {}),
-  looks: overrides.looks ?? [],
-  onLook: overrides.onLook ?? vi.fn(),
+  questions: overrides.questions ?? [],
+  onQuestion: overrides.onQuestion ?? vi.fn(),
   commitVersion: overrides.commitVersion ?? null,
 });
 
@@ -69,7 +69,7 @@ describe('SendBar', () => {
   });
 
   it('goes back to an open design conversation and says when it has an answer', () => {
-    const look = {
+    const question = {
       id: 'k1',
       file: 'src/cache.ts',
       start: 4,
@@ -80,11 +80,11 @@ describe('SendBar', () => {
         { id: 'm2', from: 'agent' as const, body: 'because', at: '' },
       ],
     };
-    const onLook = vi.fn();
-    render(<SendBar {...makeProps({ looks: [look], onLook })} />);
+    const onQuestion = vi.fn();
+    render(<SendBar {...makeProps({ questions: [question], onQuestion })} />);
 
     fireEvent.click(screen.getByRole('button', { name: /readCache.*answered/ }));
-    expect(onLook).toHaveBeenCalledWith(look);
+    expect(onQuestion).toHaveBeenCalledWith(question);
   });
 
   it('summarizes drafts and lets you jump to or remove one', () => {

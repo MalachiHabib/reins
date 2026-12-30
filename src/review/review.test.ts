@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -156,47 +156,7 @@ describe('Review', () => {
     expect(review.contents.comments).toHaveLength(1);
   });
 
-  it('reads a review saved before messages named their round', () => {
-    review.send();
-    const folder = join(repoPath, '.git', 'reins', 'reviews');
-    const message = (id: string, author: string, hour: number) => ({
-      id,
-      author,
-      body: id,
-      createdAt: `2026-01-01T0${hour}:00:00.000Z`,
-    });
-    const old = {
-      threads: [
-        {
-          id: 'c',
-          filePath: 'a.ts',
-          position: { side: 'new', line: { start: 1, end: 2 } },
-          codeSnapshot: { content: 'one' },
-          messages: [message('q', 'User', 1), message('a', 'Agent', 3), message('d', 'User', 5)],
-        },
-        {
-          id: 'g',
-          filePath: 'general',
-          position: { side: 'new', line: 1 },
-          messages: [message('n', 'Agent', 1)],
-        },
-      ],
-      rounds: [{ n: 1, send: 2, sentAt: '2026-01-01T02:00:00.000Z' }],
-      threadSnapshots: { c: 'abc' },
-      sends: 3,
-    };
-    writeFileSync(join(folder, readdirSync(folder)[0] ?? ''), JSON.stringify(old));
-
-    review = open();
-    expect(rounds()).toEqual([[1, 1, undefined], [0]]);
-    expect(review.contents.comments).toMatchObject([
-      { on: { file: 'a.ts', side: 'new', start: 1, end: 2 }, code: 'one', snapshot: 'abc' },
-      { on: 'review' },
-    ]);
-    expect(review.submissions().count).toBe(3);
-  });
-
-  describe('design questions', () => {
+  describe('immediate questions', () => {
     const spot = { file: 'a.ts', start: 1, end: 2 };
     const ask = (more: object = {}) => review.ask({ ...spot, body: 'why two?', ...more });
 
@@ -233,7 +193,7 @@ describe('Review', () => {
     it('turn into a comment, come back if it is removed, and are gone once it is sent', () => {
       const { id } = ask();
       review.answer(id, 'Use a queue.');
-      const answerId = review.contents.looks[0]?.messages[1]?.id ?? '';
+      const answerId = review.contents.questions[0]?.messages[1]?.id ?? '';
       review.build(id, answerId, 'Keep it small.');
       const [comment] = review.contents.comments;
       expect(comment?.messages[0]?.body).toBe(
@@ -246,7 +206,7 @@ describe('Review', () => {
 
       review.build(id, answerId, '');
       review.send();
-      expect(review.contents.looks).toEqual([]);
+      expect(review.contents.questions).toEqual([]);
     });
 
     it('go out again after a relaunch', () => {
@@ -259,7 +219,7 @@ describe('Review', () => {
     it('need text and a place', () => {
       expect(() => ask({ body: '' })).toThrow('needs text');
       expect(() => ask({ file: '' })).toThrow('a place');
-      expect(() => review.answer('nope', 'x')).toThrow('No design question nope');
+      expect(() => review.answer('nope', 'x')).toThrow('No immediate question nope');
     });
   });
 });

@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 
-import type { LookSpot } from '@/review/model';
+import type { CodeSpot } from '@/review/model';
 
-export type OpenLook = (spot: LookSpot, question?: string) => void;
+export type OpenLook = (spot: CodeSpot, body?: string) => void;
 
 export const LookContext = createContext<OpenLook | null>(null);

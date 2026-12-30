@@ -4,8 +4,8 @@ import type { CommentThread } from '@/client/types';
 import { ChevronUp, GitCommitHorizontal, MessageSquare, ScanSearch, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { Look } from '@/review/model';
-import { isWaiting } from '@/review/looks';
+import type { ImmediateQuestion } from '@/review/model';
+import { isWaiting } from '@/review/immediateQuestions';
 import { useCommit } from '@/client/rounds/useCommit';
 import { draftSummary } from '@/client/rounds/askReview';
 
@@ -19,8 +19,8 @@ type Props = {
   onJump: (thread: CommentThread) => void;
   onRemove: (threadId: string, messageId: string) => void;
   onSend: () => Promise<void>;
-  looks: Look[];
-  onLook: (look: Look) => void;
+  questions: ImmediateQuestion[];
+  onQuestion: (question: ImmediateQuestion) => void;
   commitVersion: string | null;
 };
 
@@ -31,7 +31,7 @@ const placeOf = ({ thread }: RoundThread) => {
 };
 
 export function SendBar(props: Props) {
-  const { drafts, onWholeComment, onJump, onRemove, onSend, looks, onLook } = props;
+  const { drafts, onWholeComment, onJump, onRemove, onSend, questions, onQuestion } = props;
   const [panel, setPanel] = useState<'list' | 'whole' | 'commit' | null>(null);
   const [isSending, setIsSending] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -184,15 +184,15 @@ export function SendBar(props: Props) {
             <p className="px-2 font-semibold text-github-text-primary">Next round</p>
           )}
         </div>
-        {looks.map((look) => {
-          const hasAnswer = !isWaiting(look);
-          const place = look.name ?? `${look.file.split('/').at(-1)}:${look.start}`;
+        {questions.map((question) => {
+          const hasAnswer = !isWaiting(question);
+          const place = question.name ?? `${question.file.split('/').at(-1)}:${question.start}`;
           return (
             <button
-              key={look.id}
+              key={question.id}
               type="button"
-              onClick={() => onLook(look)}
-              title={`${look.file}:${look.start}${hasAnswer ? ' · answered' : ' · waiting for an answer'}`}
+              onClick={() => onQuestion(question)}
+              title={`${question.file}:${question.start}${hasAnswer ? ' · answered' : ' · waiting for an answer'}`}
               className={`flex min-w-0 max-w-[220px] items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs text-[#a371f7] hover:bg-[#a371f7]/15 ${
                 hasAnswer ? 'border-[#a371f7]' : 'border-dashed border-[#a371f7]/50'
               }`}

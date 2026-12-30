@@ -43,7 +43,7 @@ import { useLazyDiffRendering } from '@/client/diff/useLazyDiffRendering';
 import { useViewedFiles } from '@/client/diff/useViewedFiles';
 import { findCommentPosition } from '@/client/comments/commentPosition';
 import { closeEmptyCommentForms, flashThread } from '@/client/comments/commentDom';
-import { isPipedDiff, wholeFileUnavailableReason } from '@/client/diff/fileView';
+import { wholeFileUnavailableReason } from '@/client/diff/fileView';
 import {
   isPlanWidget,
   PlanModal,
@@ -134,7 +134,10 @@ function App() {
     [removeMessage, report],
   );
   const latestChanges = useLatestChanges(rounds, diffDataVersion);
-  const { lookAt, setLookAt, openLooks, openLook, lookPaneProps } = useLookPane({ review, report });
+  const { lookAt, setLookAt, openQuestions, openLook, lookPaneProps } = useLookPane({
+    review,
+    report,
+  });
   const threadHistories = useThreadHistories(diffDataVersion, rounds.length, comments.length);
   const [viewRound, setViewRound] = useRoundStep(rounds);
   const arrival = useArrival(rounds, viewRound);
@@ -435,7 +438,6 @@ function App() {
     );
   }
 
-  const isPiped = isPipedDiff(diffData.targetCommitish);
   const allWidgets = diffData.widgets ?? [];
   const lensWidget = allWidgets.find(
     (widget) => widget.type === 'likec4' && /^\s*\/\/\s*lens\s/m.test(widget.source),
@@ -606,11 +608,7 @@ function App() {
                       overviewCount={reviewWidgets.length}
                       fileCount={diffData.files.length}
                     >
-                      <CodeViewTabs
-                        view={codeView.view}
-                        isPiped={isPiped}
-                        onChange={codeView.setView}
-                      />
+                      <CodeViewTabs view={codeView.view} onChange={codeView.setView} />
                       {(noise.hideImports || noise.hidden.length > 0) && (
                         <NoiseFilterButton
                           noise={noise}
@@ -674,12 +672,9 @@ function App() {
                         prefetchFileContent={prefetchFileContent}
                         isExpandLoading={isExpandLoading}
                         diffVersion={diffDataVersion}
-                        wantsWholeFile={!isPiped && codeView.viewOf(file.path) === 'file'}
+                        wantsWholeFile={codeView.viewOf(file.path) === 'file'}
                         wholeFile={wholeFiles.get(file.path)}
-                        wholeFileUnavailableReason={wholeFileUnavailableReason(
-                          file,
-                          diffData.targetCommitish,
-                        )}
+                        wholeFileUnavailableReason={wholeFileUnavailableReason(file)}
                         onToggleWholeFile={codeView.toggleFile}
                       />
                     )}
@@ -719,8 +714,8 @@ function App() {
                 onJump={handleJumpToDraft}
                 onRemove={handleRemoveMessage}
                 onSend={handleSendToAgent}
-                looks={openLooks}
-                onLook={setLookAt}
+                questions={openQuestions}
+                onQuestion={setLookAt}
                 commitVersion={rounds.length === 0 ? `${diffDataVersion}:${talk}` : null}
               />
 

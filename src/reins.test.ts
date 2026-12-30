@@ -10,11 +10,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { createCommentCommand } from '@/cli/comment';
 import { createCommitCommand } from '@/cli/commit';
-import { createLookCommand } from '@/cli/look';
+import { createQuestionCommand } from '@/cli/question';
 import { createNoiseCommand } from '@/cli/noise';
 import { closeReview, openReview } from '@/cli/reviewClient';
 import type { CommitState } from '@/review/commitRequest';
-import type { Look, ReviewContents } from '@/review/model';
+import type { ImmediateQuestion, ReviewContents } from '@/review/model';
 import { startHub } from '@/server/hub';
 import type { DiffResponse, FileChange } from '@/types/diff';
 import type { ReviewSummary } from '@/types/reviews';
@@ -73,8 +73,14 @@ const page = (review: string) => {
     changedSince: async (round: number) =>
       (await call<{ files: FileChange[] }>(`rounds/${round}/changes`)).files,
     ask: async (body: string) =>
-      (await call<{ look: Look }>('looks', 'POST', { file: 'app.ts', start: 1, end: 1, body }))
-        .look,
+      (
+        await call<{ question: ImmediateQuestion }>('questions', 'POST', {
+          file: 'app.ts',
+          start: 1,
+          end: 1,
+          body,
+        })
+      ).question,
     commit: (step: string, message?: string) =>
       call<CommitState>(`commit/${step}`, 'POST', { message }),
   };
@@ -179,9 +185,9 @@ it('the agent answers a question about the code', async () => {
   const question = await page(review).ask('Who uses this?');
   expect(await agentHears(review, 0)).toContain('Who uses this?');
 
-  await agent(createLookCommand(), 'answer', '--review', review, question.id, 'Nobody.');
-  const [look] = (await page(review).contents()).looks;
-  expect(look?.messages.map(({ from, body }) => [from, body])).toEqual([
+  await agent(createQuestionCommand(), 'answer', '--review', review, question.id, 'Nobody.');
+  const [asked] = (await page(review).contents()).questions;
+  expect(asked?.messages.map(({ from, body }) => [from, body])).toEqual([
     ['reviewer', 'Who uses this?'],
     ['agent', 'Nobody.'],
   ]);

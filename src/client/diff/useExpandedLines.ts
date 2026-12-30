@@ -39,7 +39,6 @@ export function useExpandedLines({
 }: UseExpandedLinesOptions) {
   const review = useReviewAddress();
   const queryClient = useQueryClient();
-  const isStdinDiff = baseCommitish === 'stdin' || targetCommitish === 'stdin';
   const [expandedState, setExpandedState] = useState<ExpandedLinesState>({});
   const [isLoading, setIsLoading] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState(0);
@@ -85,10 +84,6 @@ export function useExpandedLines({
 
   const changeRanges = useCallback(
     async (file: DiffFile, change: (ranges: ExpandedRange[]) => ExpandedRange[]) => {
-      if (isStdinDiff) {
-        return;
-      }
-
       const revision = revisionRef.current;
       setIsLoading(true);
       try {
@@ -108,7 +103,7 @@ export function useExpandedLines({
         setIsLoading(false);
       }
     },
-    [isStdinDiff, loadContent],
+    [loadContent],
   );
 
   const expandLines = useCallback(
@@ -136,7 +131,7 @@ export function useExpandedLines({
     async (file: DiffFile) => {
       const { oldRef, newRef } = refsOf(file, baseCommitish, targetCommitish);
       const hasNoRefs = !oldRef && !newRef;
-      if (isStdinDiff || hasNoRefs || isCounted(stateOf(expandedStateRef.current, file))) {
+      if (hasNoRefs || isCounted(stateOf(expandedStateRef.current, file))) {
         return;
       }
 
@@ -168,7 +163,7 @@ export function useExpandedLines({
         setLastUpdatedAt((prev) => prev + 1);
       } catch {}
     },
-    [baseCommitish, targetCommitish, isStdinDiff, queryClient, review, diffIdentity],
+    [baseCommitish, targetCommitish, queryClient, review, diffIdentity],
   );
 
   const getMergedChunks = useCallback(

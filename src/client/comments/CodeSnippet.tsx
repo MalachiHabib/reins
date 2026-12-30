@@ -3,7 +3,7 @@ import { ScanSearch } from 'lucide-react';
 import { useContext } from 'react';
 
 import type { DiffChunk } from '@/types/diff';
-import type { LookSpot } from '@/review/model';
+import type { CodeSpot } from '@/review/model';
 import { LookContext } from '@/client/looks/LookContext';
 
 import { AskCode } from '@/client/rounds/AskCode';
@@ -32,7 +32,7 @@ export function CodeSnippet({
   start,
   end,
   syntaxTheme,
-}: LookSpot & { syntaxTheme?: AppearanceSettings['syntaxTheme'] }) {
+}: CodeSpot & { syntaxTheme?: AppearanceSettings['syntaxTheme'] }) {
   const openLook = useContext(LookContext);
   const { data: text } = useQuery(fileTextQuery(useReviewAddress(), file, 'working'));
   const lines = text ? text.split('\n').slice(start - 1, end) : [];

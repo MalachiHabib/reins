@@ -19,10 +19,7 @@ it.for([
   [['--comment', 'nope'], 'Invalid comment JSON'],
   [['--widget', 'nope'], 'Invalid --widget JSON'],
   [['--widget-file', 'missing.mmd'], 'missing.mmd: file not found'],
-  [['-', '--context', '1'], '--context option cannot be used with stdin diff'],
-  [['-', '--merge-base'], '--merge-base option cannot be used with stdin diff'],
-  [['-', '--view', 'file'], '--view file cannot be used with stdin diff (there are no files)'],
-  [['-'], 'No diff content received from stdin'],
+  [['-'], 'Invalid target commit-ish format'],
 ] as const)('%j is refused with its reason', ([args, reason]) => {
   expect(reins([...args])).toEqual({ status: 1, stdout: '', stderr: `Error: ${reason}\n` });
 });

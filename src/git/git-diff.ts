@@ -129,7 +129,7 @@ export class GitDiffParser {
       }
 
       const patch = await this.git.diff([...args, ...DIFF_OUTPUT_ARGS]);
-      const parsed = this.parseUnifiedDiff(patch);
+      const parsed = this.parsePatch(patch);
       const files = await this.markGitattributesGeneratedFiles(parsed, range.attributesRef);
 
       return {
@@ -150,13 +150,9 @@ export class GitDiffParser {
     }
   }
 
-  private parseUnifiedDiff(patch: string): DiffFile[] {
-    const gitBlocks = splitGitPatch(patch);
-    if (gitBlocks.length > 0) {
-      return gitBlocks.map((block) => this.parseFileBlock(block)).filter((file) => file !== null);
-    }
-    return splitPlainPatch(patch)
-      .map((block) => this.parseFileBlock(block, 'plain'))
+  parsePatch(patch: string): DiffFile[] {
+    return splitGitPatch(patch)
+      .map((block) => this.parseFileBlock(block))
       .filter((file) => file !== null);
   }
 
@@ -198,9 +194,8 @@ export class GitDiffParser {
     });
   }
 
-  private parseFileBlock(block: string, format: 'git' | 'plain' | null = 'git'): DiffFile | null {
+  private parseFileBlock(block: string): DiffFile | null {
     const lines = block.split('\n');
-    const isPlain = format === 'plain';
 
     function pathAfter(prefix: string, hasGitPrefix: boolean): string | undefined {
       const line = lines.find((text) => text.startsWith(prefix));
@@ -211,16 +206,15 @@ export class GitDiffParser {
     }
 
     const header = pathsInHeader(lines[0]);
-    const newPath = pathAfter('rename to ', false) ?? pathAfter('+++ ', !isPlain) ?? header.newPath;
-    const oldPath =
-      pathAfter('rename from ', false) ?? pathAfter('--- ', !isPlain) ?? header.oldPath;
+    const newPath = pathAfter('rename to ', false) ?? pathAfter('+++ ', true) ?? header.newPath;
+    const oldPath = pathAfter('rename from ', false) ?? pathAfter('--- ', true) ?? header.oldPath;
     const path = newPath ?? oldPath;
     if (!path) {
       return null;
     }
 
     const isRenamed = oldPath !== undefined && oldPath !== path;
-    const status = fileStatus(lines, isRenamed && !isPlain);
+    const status = fileStatus(lines, isRenamed);
     const chunks = parseChunks(lines);
     return {
       path,
@@ -247,16 +241,6 @@ export class GitDiffParser {
     } catch {
       return false;
     }
-  }
-
-  parseStdinDiff(diffContent: string): DiffResponse {
-    const files = this.parseUnifiedDiff(diffContent);
-
-    return {
-      commit: 'stdin diff',
-      files,
-      isEmpty: files.length === 0,
-    };
   }
 
   private readWorkingFile(filepath: string): Buffer {
@@ -356,39 +340,6 @@ export function splitGitPatch(patch: string): string[] {
     .split('\ndiff --git ')
     .slice(1)
     .map((block) => `diff --git ${block}`);
-}
-
-function splitPlainPatch(patch: string): string[] {
-  const lines = patch.split(/\r?\n/);
-  const starts: number[] = [];
-  let oldLeft = 0;
-  let newLeft = 0;
-
-  lines.forEach((line, index) => {
-    const range = hunkRange(line);
-    if (range !== null && starts.length > 0) {
-      oldLeft = range.oldLines;
-      newLeft = range.newLines;
-      return;
-    }
-
-    const isInHunk = oldLeft > 0 || newLeft > 0;
-    if (isInHunk) {
-      if (/^[- ]/.test(line)) {
-        oldLeft--;
-      }
-      if (/^[+ ]/.test(line)) {
-        newLeft--;
-      }
-      return;
-    }
-
-    const nextLine = lines[index + 1] || '';
-    if (line.startsWith('--- ') && nextLine.startsWith('+++ ')) {
-      starts.push(index);
-    }
-  });
-  return starts.map((start, index) => lines.slice(start, starts[index + 1]).join('\n'));
 }
 
 function fileStatus(lines: string[], isRenamed: boolean): DiffFile['status'] {

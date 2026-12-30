@@ -2,9 +2,9 @@ import { ArrowLeft, Hammer, Send, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { LookPlace } from '@/git/lookAround';
-import type { Look, LookSpot } from '@/review/model';
+import type { ImmediateQuestion, CodeSpot } from '@/review/model';
 import type { AgentState } from '@/review/agentStatus';
-import { isWaiting } from '@/review/looks';
+import { isWaiting } from '@/review/immediateQuestions';
 import { LookContext, type OpenLook } from '@/client/looks/LookContext';
 import type { LookView } from '@/client/api/lookService';
 import { useLookView } from '@/client/looks/useLookView';
@@ -15,8 +15,8 @@ import { CommentBodyRenderer } from '@/client/comments/CommentBodyRenderer';
 import type { AppearanceSettings } from '@/client/settings/appearanceSettings';
 
 export type LookPaneProps = {
-  spot: LookSpot;
-  look: Look | undefined;
+  spot: CodeSpot;
+  question: ImmediateQuestion | undefined;
   agent: AgentState;
   changedFiles: ReadonlySet<string>;
   version: number;
@@ -38,13 +38,13 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof Element && target.closest('input, textarea, select') !== null;
 
 export function LookPane(props: LookPaneProps) {
-  const { spot, look, onClose } = props;
+  const { spot, question, onClose } = props;
   const [trail, setTrail] = useState<LookPlace[]>([]);
   const at = trail.at(-1);
   const loaded = useLookView(
     at?.file ?? spot.file,
     at?.line ?? spot.start,
-    at ? undefined : look?.name,
+    at ? undefined : question?.name,
     props.version,
   );
   const view = loaded?.view;
@@ -111,7 +111,7 @@ export function LookPane(props: LookPaneProps) {
               {view ? `${view.file}:${view.start}-${view.end}` : (at?.file ?? spot.file)}
             </p>
           </div>
-          {look && (
+          {question && (
             <button
               type="button"
               onClick={props.onDrop}
@@ -146,7 +146,7 @@ export function LookPane(props: LookPaneProps) {
             )}
           </div>
           <Conversation
-            look={look}
+            question={question}
             agent={props.agent}
             text={draft}
             onText={(text) => {
@@ -179,7 +179,7 @@ function Surroundings({
   onWalk,
 }: {
   view: LookView;
-  mark: LookSpot | undefined;
+  mark: CodeSpot | undefined;
   changedFiles: ReadonlySet<string>;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   onWalk: (place: LookPlace) => void;
@@ -254,7 +254,7 @@ const WAITING: Record<AgentState, string> = {
 };
 
 function Conversation({
-  look,
+  question,
   agent,
   text,
   onText,
@@ -263,7 +263,7 @@ function Conversation({
   onAsk,
   onBuild,
 }: {
-  look: Look | undefined;
+  question: ImmediateQuestion | undefined;
   agent: AgentState;
   text: string;
   onText: (text: string) => void;
@@ -274,7 +274,7 @@ function Conversation({
 }) {
   const [hasFailed, setHasFailed] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
-  const messages = look?.messages ?? [];
+  const messages = question?.messages ?? [];
   const last = useRef<HTMLLIElement>(null);
   const count = messages.length;
   useEffect(() => {
@@ -320,7 +320,7 @@ function Conversation({
               <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
             </li>
           ))}
-          {look && isWaiting(look) && (
+          {question && isWaiting(question) && (
             <li role="status" className="text-xs text-github-text-muted">
               {WAITING[agent]}
             </li>

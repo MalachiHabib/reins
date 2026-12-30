@@ -10,14 +10,14 @@ import {
 } from '@/cli/reviewClient';
 import { detectStdinSource, readStdin } from '@/cli/utils';
 
-export function createLookCommand(): Command {
-  const look = new Command('look').description(
-    'Answer design questions the reviewer asks while looking closer at code',
+export function createQuestionCommand(): Command {
+  const question = new Command('question').description(
+    'Answer immediate questions the reviewer asks while looking closer at code',
   );
 
-  look
+  question
     .command('answer')
-    .description('Answer a design question from `reins comment wait`, in markdown')
+    .description('Answer an immediate question from `reins comment wait`, in markdown')
     .argument('<id>', 'the question id')
     .argument('[body]', 'the answer (default: stdin)')
     .addOption(reviewOption())
@@ -25,7 +25,7 @@ export function createLookCommand(): Command {
     .action(async (id: string, body: string | undefined, opts: { review: string } & JsonOption) => {
       try {
         const text = body ?? (detectStdinSource() === 'tty' ? '' : await readStdin());
-        await callReview(opts.review, `/api/looks/${encodeURIComponent(id)}/answer`, 'POST', {
+        await callReview(opts.review, `/api/questions/${encodeURIComponent(id)}/answer`, 'POST', {
           body: text,
         });
         printResult(opts, 'Answered. Wait for the reviewer with `reins comment wait`.');
@@ -34,5 +34,5 @@ export function createLookCommand(): Command {
       }
     });
 
-  return look;
+  return question;
 }

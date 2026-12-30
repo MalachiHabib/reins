@@ -70,18 +70,13 @@ describe('wholeFileFromText', () => {
 describe('wholeFileUnavailableReason', () => {
   const file = { path: 'docs/a.md', status: 'modified' as const };
 
-  it('allows a changed text file from a git revision or the working tree', () => {
-    expect(wholeFileUnavailableReason(file, 'HEAD')).toBeUndefined();
-    expect(wholeFileUnavailableReason(file, 'working')).toBeUndefined();
-    expect(wholeFileUnavailableReason({ ...file, status: 'added' }, 'HEAD')).toBeUndefined();
+  it('allows a changed or added text file', () => {
+    expect(wholeFileUnavailableReason(file)).toBeUndefined();
+    expect(wholeFileUnavailableReason({ ...file, status: 'added' })).toBeUndefined();
   });
 
-  it('refuses a piped diff, a deleted file and an image', () => {
-    expect(wholeFileUnavailableReason(file, 'stdin')).toMatch(/piped diff/);
-    expect(wholeFileUnavailableReason(file, undefined)).toMatch(/piped diff/);
-    expect(wholeFileUnavailableReason({ ...file, status: 'deleted' }, 'HEAD')).toMatch(/deleted/);
-    expect(wholeFileUnavailableReason({ path: 'a.png', status: 'modified' }, 'HEAD')).toMatch(
-      /Images/,
-    );
+  it('refuses a deleted file and an image', () => {
+    expect(wholeFileUnavailableReason({ ...file, status: 'deleted' })).toMatch(/deleted/);
+    expect(wholeFileUnavailableReason({ path: 'a.png', status: 'modified' })).toMatch(/Images/);
   });
 });

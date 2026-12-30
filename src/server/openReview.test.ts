@@ -17,7 +17,7 @@ vi.mock('@/review/reviewStore', () => {
           structuredClone(reviews.get(key)) ?? {
             comments: [],
             rounds: [],
-            looks: [],
+            questions: [],
             hidden: [],
             sends: 0,
           }
@@ -61,22 +61,6 @@ vi.mock('@/git/git-diff', () => {
         },
       ],
       stats: { additions: 10, deletions: 5 },
-      isEmpty: false,
-    });
-    parseStdinDiff = vi.fn().mockReturnValue({
-      targetCommit: 'stdin-target',
-      baseCommit: 'stdin-base',
-      targetMessage: 'stdin target',
-      baseMessage: 'stdin base',
-      files: [
-        {
-          path: 'stdin-test.js',
-          additions: 1,
-          deletions: 0,
-          chunks: [],
-        },
-      ],
-      stats: { additions: 1, deletions: 0 },
       isEmpty: false,
     });
     getBlobContent = vi.fn().mockResolvedValue(Buffer.from('mock image data'));
@@ -380,21 +364,6 @@ describe('Server Integration Tests', () => {
       expect((await call('POST', [])).status).toBe(400);
       expect((await call('POST', ['ok', 3])).status).toBe(400);
       expect(await (await call('PUT', [])).json()).toMatchObject({ hidden: [] });
-    });
-
-    it('GET /api/generated-status/* returns 400 for stdin diff', async () => {
-      const stdinServer = await serveReview({
-        stdinDiff: 'diff --git a/stdin-test.js b/stdin-test.js',
-      });
-      servers.push(stdinServer.server);
-
-      const response = await fetch(
-        `http://localhost:${stdinServer.port}/api/generated-status/stdin-test.js?ref=HEAD`,
-      );
-      const data = await response.json();
-
-      expect(response.status).toBe(400);
-      expect(data).toHaveProperty('error', 'Generated status is not available for stdin diff');
     });
   });
 
