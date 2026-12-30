@@ -1,72 +1,72 @@
-import type { DiffFile } from '@/types/diff';
-import { getCommentKey } from '@/client/keyboard/domHelpers';
-import { hasContentOnSide } from '@/client/keyboard/lineHelpers';
+import type { DiffFile, DiffLine, DiffSide, DiffViewMode } from '@/types/diff';
+import { hasContentOnSide, lineAt } from '@/client/keyboard/lineHelpers';
+import type { CommentNavigationItem, CursorPosition } from '@/client/keyboard/types';
 
-import type { CommentNavigationItem, CursorPosition, ViewMode } from '@/client/keyboard/types';
+type Options = {
+  files: DiffFile[];
+  comments: CommentNavigationItem[];
+  viewMode: DiffViewMode;
+  reviewedFiles: Set<string>;
+};
 
-function hasCommentAtPosition(
-  filePath: string,
-  line: DiffFile['chunks'][number]['lines'][number],
-  commentIndex: Map<string, CommentNavigationItem[]>,
-): boolean {
-  const keys: string[] = [];
+export function createNavigationFilters({ files, comments, viewMode, reviewedFiles }: Options) {
+  const commentKeys = new Set(comments.map(keyOfComment));
 
-  if (line.oldLineNumber !== undefined) {
-    keys.push(getCommentKey(filePath, line.oldLineNumber, 'old'));
-    keys.push(getCommentKey(filePath, line.oldLineNumber));
+  function isUnreviewed(position: CursorPosition): boolean {
+    const file = files[position.fileIndex];
+    return file !== undefined && !reviewedFiles.has(file.path);
   }
 
-  if (line.newLineNumber !== undefined) {
-    keys.push(getCommentKey(filePath, line.newLineNumber, 'new'));
-    keys.push(getCommentKey(filePath, line.newLineNumber));
+  function isChanged(position: CursorPosition): boolean {
+    const line = lineAt(position, files);
+    return line !== undefined && line.type !== 'normal';
   }
 
-  return keys.some((key) => commentIndex.has(key));
+  function isShownLine(position: CursorPosition): boolean {
+    const isShown = viewMode === 'unified' || hasContentOnSide(position, files);
+    return isShown && isUnreviewed(position);
+  }
+
+  function isStartOfChange(position: CursorPosition): boolean {
+    const lineBefore = { ...position, lineIndex: position.lineIndex - 1 };
+    return isUnreviewed(position) && isChanged(position) && !isChanged(lineBefore);
+  }
+
+  function isCommented(position: CursorPosition): boolean {
+    const file = files[position.fileIndex];
+    const line = lineAt(position, files);
+    if (file === undefined || line === undefined || reviewedFiles.has(file.path)) {
+      return false;
+    }
+    return keysOfLine(file.path, line).some((key) => commentKeys.has(key));
+  }
+
+  return {
+    line: isShownLine,
+    chunk: isStartOfChange,
+    comment: isCommented,
+    file: isStartOfFile,
+  };
 }
 
-export function createNavigationFilters(
-  files: DiffFile[],
-  commentIndex: Map<string, CommentNavigationItem[]>,
-  viewMode: ViewMode,
-  reviewedFiles?: Set<string>,
-) {
-  return {
-    line: (pos: CursorPosition): boolean => {
-      const file = files[pos.fileIndex];
-      if (!file) return false;
+function isStartOfFile(position: CursorPosition): boolean {
+  return position.chunkIndex === 0 && position.lineIndex === 0;
+}
 
-      if (reviewedFiles?.has(file.path)) return false;
+function keyOfComment(comment: CommentNavigationItem): string {
+  const line = Array.isArray(comment.line) ? comment.line[0] : comment.line;
+  return commentKey(comment.file, line, comment.side);
+}
 
-      return viewMode === 'unified' || hasContentOnSide(pos, files);
-    },
+function keysOfLine(path: string, line: DiffLine): string[] {
+  return [
+    commentKey(path, line.oldLineNumber, 'old'),
+    commentKey(path, line.oldLineNumber),
+    commentKey(path, line.newLineNumber, 'new'),
+    commentKey(path, line.newLineNumber),
+  ];
+}
 
-    chunk: (pos: CursorPosition): boolean => {
-      const file = files[pos.fileIndex];
-      if (!file) return false;
-
-      if (reviewedFiles?.has(file.path)) return false;
-
-      const line = file.chunks[pos.chunkIndex]?.lines[pos.lineIndex];
-      if (!line || line.type === 'normal') return false;
-
-      if (pos.lineIndex === 0) return true;
-
-      const prevLine = file.chunks[pos.chunkIndex]?.lines[pos.lineIndex - 1];
-      return !prevLine || prevLine.type === 'normal';
-    },
-
-    comment: (pos: CursorPosition): boolean => {
-      const file = files[pos.fileIndex];
-      if (!file) return false;
-
-      if (reviewedFiles?.has(file.path)) return false;
-
-      const line = file.chunks[pos.chunkIndex]?.lines[pos.lineIndex];
-      if (!line) return false;
-
-      return hasCommentAtPosition(file.path, line, commentIndex);
-    },
-
-    file: (pos: CursorPosition): boolean => pos.chunkIndex === 0 && pos.lineIndex === 0,
-  };
+function commentKey(path: string, line?: number, side: DiffSide | 'any' = 'any'): string {
+  return `${path}:${line}:${side}`;
 }

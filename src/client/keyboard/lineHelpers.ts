@@ -1,32 +1,33 @@
-import type { DiffFile } from '@/types/diff';
+import type { DiffFile, DiffLine, DiffViewMode } from '@/types/diff';
 import type { CursorPosition } from '@/client/keyboard/types';
 
-function getLineType(
-  position: CursorPosition,
-  files: DiffFile[],
-): 'add' | 'delete' | 'normal' | null {
-  const line = files[position.fileIndex]?.chunks[position.chunkIndex]?.lines[position.lineIndex];
-  if (!line) return null;
+const CHANGE_ON_SIDE = { left: 'delete', right: 'add' } as const;
+const OTHER_SIDE = { left: 'right', right: 'left' } as const;
 
-  if (line.type === 'add' || line.type === 'delete' || line.type === 'normal') {
-    return line.type;
+export function lineAt(position: CursorPosition, files: DiffFile[]): DiffLine | undefined {
+  const file = files[position.fileIndex];
+  return file?.chunks[position.chunkIndex]?.lines[position.lineIndex];
+}
+
+export function getElementId(position: CursorPosition, viewMode: DiffViewMode): string {
+  const baseId = `file-${position.fileIndex}-chunk-${position.chunkIndex}-line-${position.lineIndex}`;
+  if (viewMode === 'split') {
+    return `${baseId}-${position.side}`;
   }
-  return null;
+  return baseId;
 }
 
 export function hasContentOnSide(position: CursorPosition, files: DiffFile[]): boolean {
-  const lineType = getLineType(position, files);
-  if (!lineType) return false;
-
-  if (lineType === 'normal') return true;
-  if (lineType === 'delete') return position.side === 'left';
-  if (lineType === 'add') return position.side === 'right';
-  return false;
+  const line = lineAt(position, files);
+  if (line === undefined) {
+    return false;
+  }
+  return line.type === 'normal' || line.type === CHANGE_ON_SIDE[position.side];
 }
 
 export function fixSide(position: CursorPosition, files: DiffFile[]): CursorPosition {
-  if (!hasContentOnSide(position, files)) {
-    return { ...position, side: position.side === 'left' ? 'right' : 'left' };
+  if (hasContentOnSide(position, files)) {
+    return position;
   }
-  return position;
+  return { ...position, side: OTHER_SIDE[position.side] };
 }

@@ -10,7 +10,7 @@ import type {
   LineSelection,
 } from '@/types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '@/client/diff/diffMode';
-import type { CursorPosition } from '@/client/keyboard/index';
+import type { CursorPosition } from '@/client/keyboard/types';
 import {
   threadsOnLine,
   useLineCommenting,

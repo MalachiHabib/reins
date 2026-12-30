@@ -1,35 +1,56 @@
 import type { DiffFile } from '@/types/diff';
-import { getElementId } from '@/client/keyboard/domHelpers';
 import { fixSide } from '@/client/keyboard/lineHelpers';
+import type { CursorPosition } from '@/client/keyboard/types';
 
-import type {
-  CursorPosition,
-  NavigationDirection,
-  NavigationFilter,
-  NavigationResult,
-  ViewMode,
-} from '@/client/keyboard/types';
+export const BEFORE_FIRST_LINE: CursorPosition = {
+  fileIndex: 0,
+  chunkIndex: 0,
+  lineIndex: -1,
+  side: 'right',
+};
 
-export function getStartPosition(cursor: CursorPosition | null): CursorPosition {
-  return cursor ?? { fileIndex: 0, chunkIndex: 0, lineIndex: -1, side: 'right' };
+const STEPS = { next: nextLine, prev: previousLine };
+
+type Search = {
+  start: CursorPosition;
+  direction: 'next' | 'prev';
+  filter: (position: CursorPosition) => boolean;
+  files: DiffFile[];
+};
+
+export function findNextMatchingPosition({
+  start,
+  direction,
+  filter,
+  files,
+}: Search): CursorPosition | null {
+  const step = STEPS[direction];
+  let first: CursorPosition | null = null;
+  let current = step(start, files);
+
+  while (current !== null) {
+    if (first === null) {
+      first = current;
+    } else if (isSameLine(current, start) || isSameLine(current, first)) {
+      return null;
+    }
+
+    if (filter(current)) {
+      return fixSide(current, files);
+    }
+    current = step(current, files);
+  }
+  return null;
 }
 
-function isSameLine(current: CursorPosition, start: CursorPosition): boolean {
-  return (
-    current.fileIndex === start.fileIndex &&
-    current.chunkIndex === start.chunkIndex &&
-    current.lineIndex === start.lineIndex
-  );
-}
-
-function nextLine(pos: CursorPosition, files: DiffFile[]): CursorPosition | null {
-  let { fileIndex, chunkIndex, lineIndex } = pos;
+function nextLine(position: CursorPosition, files: DiffFile[]): CursorPosition | null {
+  let { fileIndex, chunkIndex, lineIndex } = position;
   let wrappedCount = 0;
   lineIndex++;
 
   while (wrappedCount < files.length) {
     if (files[fileIndex]?.chunks[chunkIndex]?.lines[lineIndex]) {
-      return { ...pos, fileIndex, chunkIndex, lineIndex };
+      return { ...position, fileIndex, chunkIndex, lineIndex };
     }
 
     chunkIndex++;
@@ -47,8 +68,8 @@ function nextLine(pos: CursorPosition, files: DiffFile[]): CursorPosition | null
   return null;
 }
 
-function previousLine(pos: CursorPosition, files: DiffFile[]): CursorPosition | null {
-  let { fileIndex, chunkIndex, lineIndex } = pos;
+function previousLine(position: CursorPosition, files: DiffFile[]): CursorPosition | null {
+  let { fileIndex, chunkIndex, lineIndex } = position;
   let wrappedCount = 0;
   lineIndex--;
 
@@ -68,7 +89,7 @@ function previousLine(pos: CursorPosition, files: DiffFile[]): CursorPosition | 
 
     if (lineIndex < 0) continue;
     if (files[fileIndex]?.chunks[chunkIndex]?.lines[lineIndex]) {
-      return { ...pos, fileIndex, chunkIndex, lineIndex };
+      return { ...position, fileIndex, chunkIndex, lineIndex };
     }
     lineIndex--;
   }
@@ -76,38 +97,10 @@ function previousLine(pos: CursorPosition, files: DiffFile[]): CursorPosition | 
   return null;
 }
 
-type Search = {
-  start: CursorPosition;
-  direction: NavigationDirection;
-  filter: NavigationFilter;
-  files: DiffFile[];
-  viewMode: ViewMode;
-};
-
-export function findNextMatchingPosition({
-  start,
-  direction,
-  filter,
-  files,
-  viewMode,
-}: Search): NavigationResult {
-  const step = direction === 'next' ? nextLine : previousLine;
-  let first: CursorPosition | null = null;
-
-  for (let current = step(start, files); current; current = step(current, files)) {
-    if (first && (isSameLine(current, start) || isSameLine(current, first))) {
-      break;
-    }
-    first ??= current;
-
-    if (filter(current, files)) {
-      const fixed = fixSide(current, files);
-      return {
-        position: fixed,
-        scrollTarget: getElementId(fixed, viewMode),
-      };
-    }
-  }
-
-  return { position: null, scrollTarget: null };
+function isSameLine(current: CursorPosition, start: CursorPosition): boolean {
+  return (
+    current.fileIndex === start.fileIndex &&
+    current.chunkIndex === start.chunkIndex &&
+    current.lineIndex === start.lineIndex
+  );
 }

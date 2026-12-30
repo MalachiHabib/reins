@@ -1,59 +1,43 @@
-import { NAVIGATION_SELECTORS } from '@/client/keyboard/selectors';
-
-import { SCROLL_CONSTANTS } from '@/client/keyboard/types';
-
-export function createScrollToElement() {
-  return (elementId: string): void => {
-    const element = document.getElementById(elementId);
-    if (!element) return;
-
-    const scrollContainer = document.querySelector<HTMLElement>(
-      NAVIGATION_SELECTORS.SCROLL_CONTAINER,
-    );
-    if (!scrollContainer) {
-      throw new Error(`Scrollable container (${NAVIGATION_SELECTORS.SCROLL_CONTAINER}) not found`);
-    }
-
-    const rect = element.getBoundingClientRect();
-    const containerRect = scrollContainer.getBoundingClientRect();
-    const viewportHeight = scrollContainer.clientHeight;
-    const scrollTop = scrollContainer.scrollTop;
-
-    const visibleTop = Math.max(containerRect.top, 0);
-    const visibleBottom = Math.min(containerRect.bottom, window.innerHeight);
-    const isVisible = rect.top >= visibleTop && rect.bottom <= visibleBottom;
-
-    if (!isVisible) {
-      const offsetTop = calculateOffsetTop(element, scrollContainer);
-      const targetScrollTop = offsetTop - viewportHeight * SCROLL_CONSTANTS.VIEWPORT_OFFSET_RATIO;
-      scrollContainer.scrollTop = Math.max(0, targetScrollTop);
-      return;
-    }
-
-    const isBottomHidden = rect.bottom > Math.min(containerRect.bottom, window.innerHeight);
-    const elementPosInContainer = element.offsetTop - scrollContainer.offsetTop;
-    const targetScrollTop =
-      elementPosInContainer - viewportHeight * SCROLL_CONSTANTS.VIEWPORT_OFFSET_RATIO;
-    const wouldScrollDown = targetScrollTop > scrollTop;
-
-    if (isBottomHidden && wouldScrollDown) {
-      scrollContainer.scrollTop = Math.max(0, targetScrollTop);
-    }
-  };
+export function findScrollContainer(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('main.overflow-y-auto');
 }
 
-function calculateOffsetTop(element: HTMLElement, container: HTMLElement): number {
-  let currentElement: HTMLElement | null = element;
-  let offsetTop = 0;
+export function findShownPane(): HTMLElement | null {
+  const panes = [...document.querySelectorAll<HTMLElement>('[data-scroll-pane]')];
+  return panes.at(-1) ?? findScrollContainer();
+}
 
-  while (currentElement && currentElement !== container && currentElement.offsetParent) {
-    offsetTop += currentElement.offsetTop;
-    currentElement = currentElement.offsetParent as HTMLElement;
+export function scrollToElement(elementId: string): void {
+  const element = document.getElementById(elementId);
+  if (!element) {
+    return;
   }
 
-  if (currentElement && currentElement !== container) {
-    offsetTop += currentElement.offsetTop;
+  const container = findScrollContainer();
+  if (!container) {
+    throw new Error('The scrolling pane is not on the page');
   }
 
-  return offsetTop;
+  const rect = element.getBoundingClientRect();
+  const containerRect = container.getBoundingClientRect();
+  const isVisible =
+    rect.top >= Math.max(containerRect.top, 0) &&
+    rect.bottom <= Math.min(containerRect.bottom, window.innerHeight);
+  if (isVisible) {
+    return;
+  }
+
+  const oneThirdDown = container.clientHeight / 3;
+  const top = offsetWithin(element, container) - oneThirdDown;
+  container.scrollTop = Math.max(0, top);
+}
+
+function offsetWithin(element: HTMLElement, container: HTMLElement): number {
+  let offset = 0;
+  let current: Element | null = element;
+  while (current instanceof HTMLElement && current !== container) {
+    offset += current.offsetTop;
+    current = current.offsetParent;
+  }
+  return offset;
 }
