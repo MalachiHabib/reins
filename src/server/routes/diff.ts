@@ -29,16 +29,12 @@ export function diffRoutes({ diff, codeVersion, onLoad, describe }: Options): Ro
     onLoad(loaded);
 
     const { selection } = diff;
-    const stdin = diff.isStdin ? 'stdin' : undefined;
     res.json({
       ...loaded,
       codeVersion: version,
       ignoreWhitespace,
-      baseCommitish: loaded.baseCommitish ?? stdin,
-      targetCommitish: loaded.targetCommitish ?? stdin,
-      requestedBaseCommitish: loaded.requestedBaseCommitish ?? (selection.baseCommitish || stdin),
-      requestedTargetCommitish:
-        loaded.requestedTargetCommitish ?? (selection.targetCommitish || stdin),
+      requestedBaseCommitish: loaded.requestedBaseCommitish ?? selection.baseCommitish,
+      requestedTargetCommitish: loaded.requestedTargetCommitish ?? selection.targetCommitish,
       requestedBaseMode: loaded.requestedBaseMode ?? selection.baseMode,
       ...describe(),
     } satisfies DiffResponse);

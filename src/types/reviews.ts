@@ -4,8 +4,7 @@ import type { CodeView, DiffSelection, ReviewWidget } from '@/types/diff';
 import type { DiffMode } from '@/types/watch';
 
 export type ReviewOptions = {
-  selection?: DiffSelection;
-  stdinDiff?: string;
+  selection: DiffSelection;
   repoPath?: string;
   diffMode?: DiffMode;
   clearComments?: boolean;

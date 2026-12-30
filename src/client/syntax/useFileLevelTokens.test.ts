@@ -113,21 +113,6 @@ describe('useFileLevelTokens', () => {
     expect(result.current.getNewTokens).toBeNull();
   });
 
-  it('does not fetch blobs for a stdin diff even when enabled', () => {
-    const { result } = renderHook(() =>
-      useFileLevelTokens({
-        file: createVueFile(),
-        enabled: true,
-        baseCommitish: 'stdin',
-        targetCommitish: 'stdin',
-      }),
-    );
-
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(result.current.getOldTokens).toBeNull();
-    expect(result.current.getNewTokens).toBeNull();
-  });
-
   it('tokenizes .ts files whole too when enabled, not judging by extension', async () => {
     const tsContent = "const greeting = 'hi';\n";
     mockBlobFetch({ HEAD: tsContent, '.': tsContent });

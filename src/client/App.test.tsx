@@ -1,4 +1,4 @@
-import { screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom';
@@ -15,7 +15,7 @@ vi.mock('@/client/useReview', () => ({
   useReview: vi.fn(() => ({
     comments: mockComments,
     rounds: mockRounds,
-    looks: [],
+    questions: [],
     hidden: [],
     send: mockSend,
   })),
@@ -320,26 +320,6 @@ describe('App Component - Custom tab title', () => {
     await waitFor(() => {
       expect(document.title).toBe('DEV-1234 review');
     });
-  });
-});
-
-describe('App Component - Piped review', () => {
-  it('shows the diff and reads no whole file, even when File is the saved view', async () => {
-    window.localStorage.setItem('reins.codeView', 'file');
-    mockFetch({ ...mockDiffResponse, baseCommitish: 'stdin', targetCommitish: 'stdin' });
-
-    renderApp();
-
-    const tabs = await screen.findByRole('group', { name: 'Show files as' });
-    expect(within(tabs).getByRole('button', { name: 'File' })).toBeDisabled();
-    expect(within(tabs).getByRole('button', { name: 'Diff' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.queryByText(/Showing the diff/)).not.toBeInTheDocument();
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContainEqual(
-      expect.stringContaining('/api/blob'),
-    );
   });
 });
 

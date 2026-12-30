@@ -6,7 +6,6 @@ import { tryGit } from '@/git/git';
 import { keepSnapshot, snapshotWorkingTree } from '@/git/snapshot';
 
 import type { ReviewContents } from '@/review/model';
-import { fromOldFormat, type OldReview } from '@/review/oldFormat';
 
 export type SavedReview = ReviewContents & {
   sends: number;
@@ -15,7 +14,7 @@ export type SavedReview = ReviewContents & {
 const nothingSaved = (): SavedReview => ({
   comments: [],
   rounds: [],
-  looks: [],
+  questions: [],
   hidden: [],
   sends: 0,
 });
@@ -31,8 +30,8 @@ export class ReviewStore {
     const file = this.fileFor(selectionKey);
     if (!file || !existsSync(file)) return nothingSaved();
     try {
-      const saved = JSON.parse(readFileSync(file, 'utf8')) as Partial<SavedReview> | OldReview;
-      return 'threads' in saved ? fromOldFormat(saved) : { ...nothingSaved(), ...saved };
+      const saved = JSON.parse(readFileSync(file, 'utf8')) as Partial<SavedReview>;
+      return { ...nothingSaved(), ...saved };
     } catch (error) {
       console.error('Failed to read the saved review:', error);
       return nothingSaved();

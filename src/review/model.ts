@@ -26,9 +26,9 @@ export type Round = {
   diagrams?: { path: string; source: string }[];
 };
 
-export type LookSpot = { file: string; start: number; end: number };
+export type CodeSpot = { file: string; start: number; end: number };
 
-export type LookMessage = {
+export type QuestionMessage = {
   id: string;
   from: 'reviewer' | 'agent';
   body: string;
@@ -36,17 +36,17 @@ export type LookMessage = {
   viewing?: string;
 };
 
-export type Look = LookSpot & {
+export type ImmediateQuestion = CodeSpot & {
   id: string;
   name?: string;
-  messages: LookMessage[];
+  messages: QuestionMessage[];
   commentId?: string;
 };
 
 export type ReviewContents = {
   comments: Comment[];
   rounds: Round[];
-  looks: Look[];
+  questions: ImmediateQuestion[];
   hidden: string[];
 };
 

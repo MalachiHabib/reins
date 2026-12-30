@@ -2,12 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
 import { commentService, type NewComment } from '@/client/api/commentService';
-import { lookService, type Question } from '@/client/api/lookService';
+import { type NewQuestion, questionService } from '@/client/api/questionService';
 import { reviewService, type SavedReview } from '@/client/api/reviewService';
 import { sendService } from '@/client/api/sendService';
 import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
-const NOTHING_YET: SavedReview = { version: -1, comments: [], rounds: [], looks: [], hidden: [] };
+const NOTHING_YET: SavedReview = {
+  version: -1,
+  comments: [],
+  rounds: [],
+  questions: [],
+  hidden: [],
+};
 const REVIEW_KEY = ['review'];
 
 const keepNewest = (shown: unknown, next: unknown) =>
@@ -44,9 +50,9 @@ export function useReview(version: number | undefined) {
   const remove = useAction(commentService.remove);
   const removeMessage = useAction(commentService.removeMessage);
   const send = useAction(sendService.send);
-  const ask = useAction(lookService.ask);
-  const build = useAction(lookService.build);
-  const drop = useAction(lookService.drop);
+  const ask = useAction(questionService.ask);
+  const build = useAction(questionService.build);
+  const drop = useAction(questionService.drop);
   const hide = useAction(reviewService.setHidden);
 
   const actions = useMemo(
@@ -67,11 +73,11 @@ export function useReview(version: number | undefined) {
       send: async () => {
         await send([]);
       },
-      ask: async (question: Question) => (await ask([question])).look,
-      buildLook: async (id: string, answerId: string, note?: string) => {
+      ask: async (question: NewQuestion) => (await ask([question])).question,
+      buildQuestion: async (id: string, answerId: string, note?: string) => {
         await build([id, answerId, note]);
       },
-      dropLook: async (id: string) => {
+      dropQuestion: async (id: string) => {
         await drop([id]);
       },
       setHidden: async (globs: string[]) => {

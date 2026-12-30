@@ -3,7 +3,7 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { nameAt } from '@/git/lookAround';
 import type { ReviewedDiff } from '@/git/reviewedDiff';
 import { parseComments } from '@/review/commentInput';
-import { type LookSpot, ReviewError } from '@/review/model';
+import { type CodeSpot, ReviewError } from '@/review/model';
 import type { Review } from '@/review/review';
 import type { RoundChanges } from '@/review/roundChanges';
 
@@ -83,26 +83,31 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     res.json({ files: changes.diff(Number(req.params.n)) });
   });
 
-  router.post('/api/looks', async (req, res) => {
-    const { id, start, end } = (req.body ?? {}) as Partial<LookSpot> & { id?: string };
+  router.post('/api/questions', async (req, res) => {
+    const { id, start, end } = (req.body ?? {}) as Partial<CodeSpot> & { id?: string };
     const spot = { file: text(req, 'file'), start: Number(start), end: Number(end) };
     const name = await nameAt(diff, spot.file, spot.start);
-    const question = { ...spot, id, name, body: text(req, 'body'), viewing: text(req, 'viewing') };
-    const look = review.ask(question);
-    res.json({ ...contents(), look });
+    const question = review.ask({
+      ...spot,
+      id,
+      name,
+      body: text(req, 'body'),
+      viewing: text(req, 'viewing'),
+    });
+    res.json({ ...contents(), question });
   });
-  router.post('/api/looks/take', (_req, res) => {
+  router.post('/api/questions/take', (_req, res) => {
     res.json(review.takeQuestions());
   });
-  router.post('/api/looks/:id/answer', (req, res) => {
+  router.post('/api/questions/:id/answer', (req, res) => {
     review.answer(req.params.id, text(req, 'body'));
     res.json(contents());
   });
-  router.post('/api/looks/:id/build', (req, res) => {
+  router.post('/api/questions/:id/build', (req, res) => {
     review.build(req.params.id, text(req, 'answerId'), text(req, 'note'));
     res.json(contents());
   });
-  router.delete('/api/looks/:id', (req, res) => {
+  router.delete('/api/questions/:id', (req, res) => {
     review.drop(req.params.id);
     res.json(contents());
   });

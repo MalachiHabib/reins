@@ -46,10 +46,10 @@ export async function openReview(
 ): Promise<ServedReview> {
   const repoPath = resolve(options.repoPath ?? process.cwd());
   const diff = await ReviewedDiff.open(options, repoPath);
-  const { isStdin, selection } = diff;
+  const { selection } = diff;
   const repositoryId = hashOf(repoPath);
-  const repoName = isStdin ? undefined : basename(repoPath);
-  const readBranch = () => (isStdin ? undefined : branchLabel(repoPath, selection.targetCommitish));
+  const repoName = basename(repoPath);
+  const readBranch = () => branchLabel(repoPath, selection.targetCommitish);
 
   const fileWatcher = new FileWatcherService();
   let codeVersion = 0;
@@ -59,14 +59,14 @@ export async function openReview(
   const widgetFiles = WidgetFiles.forLaunch(options, previousWidgets);
 
   const comments = parseComments(options.comments ?? []);
-  const store = isStdin ? undefined : new ReviewStore(repoPath);
+  const store = new ReviewStore(repoPath);
   const key = getDiffSelectionKey(diff.resolvedSelection(diff.initial));
-  if (options.clearComments) store?.clear(key);
+  if (options.clearComments) store.clear(key);
   const review = new Review({
     store,
     key,
     repoPath,
-    isWorkingTree: !isStdin && isWorkingTreeTarget(selection.targetCommitish),
+    isWorkingTree: isWorkingTreeTarget(selection.targetCommitish),
     readDiagrams: () =>
       widgetFiles
         .read()

@@ -28,7 +28,7 @@ describe('saved reviews', () => {
   };
   const saveReview = (repo: string) => {
     const store = new ReviewStore(repo);
-    store.write('key', { comments: [], rounds: [], looks: [], hidden: [], sends: 0 });
+    store.write('key', { comments: [], rounds: [], questions: [], hidden: [], sends: 0 });
     store.snapshot('key', 1);
     rememberRepo(repo);
   };
@@ -70,7 +70,7 @@ describe('saved reviews', () => {
     new ReviewStore(repo).write('key', {
       comments: [],
       rounds: [],
-      looks: [],
+      questions: [],
       hidden: [],
       sends: 0,
     });

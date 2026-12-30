@@ -17,7 +17,6 @@ export const isWorkingTreeTarget = (target: string): boolean => WORKING_TREE_TAR
 
 export class ReviewedDiff {
   readonly selection: DiffSelection;
-  readonly isStdin: boolean;
   private diffs = new Map<boolean, DiffResponse>();
   private readonly generated = new Map<
     string,
@@ -31,17 +30,12 @@ export class ReviewedDiff {
     selection: DiffSelection,
   ) {
     this.selection = selection;
-    this.isStdin = Boolean(options.stdinDiff);
     this.diffs.set(false, initial);
   }
 
   static async open(options: ReviewOptions, repoPath: string): Promise<ReviewedDiff> {
     const parser = new GitDiffParser(repoPath);
-    const selection = options.selection ?? createDiffSelection('', '');
-    if (options.stdinDiff) {
-      const initial = parser.parseStdinDiff(options.stdinDiff);
-      return new ReviewedDiff(parser, initial, options, selection);
-    }
+    const { selection } = options;
     if (!(await parser.validateCommit(selection.targetCommitish))) {
       throw new Error(`Invalid or non-existent commit: ${selection.targetCommitish}`);
     }
@@ -50,7 +44,6 @@ export class ReviewedDiff {
   }
 
   async load(ignoreWhitespace: boolean): Promise<DiffResponse> {
-    if (this.isStdin) return this.initial;
     const { diffs } = this;
     const cached = diffs.get(ignoreWhitespace);
     if (cached) return cached;
@@ -63,13 +56,13 @@ export class ReviewedDiff {
   async findFile(path: string): Promise<DiffFile | undefined> {
     const find = ({ files }: DiffResponse) =>
       files.find((file) => file.path === path) ?? files.find((file) => file.oldPath === path);
-    return find(await this.load(false)) ?? (this.isStdin ? undefined : find(await this.parse()));
+    return find(await this.load(false)) ?? find(await this.parse());
   }
 
   async countLines({ path, oldPath }: DiffFile, side: DiffSide): Promise<number | undefined> {
     const { baseCommitish, targetCommitish } = await this.load(false);
     const ref = side === 'old' ? baseCommitish : targetCommitish;
-    if (this.isStdin || !ref) return undefined;
+    if (!ref) return undefined;
     const file = side === 'old' ? (oldPath ?? path) : path;
     return this.parser.getLineCount(file, ref).catch(() => undefined);
   }
@@ -82,8 +75,8 @@ export class ReviewedDiff {
   resolvedSelection(diff: DiffResponse): DiffSelection {
     const { selection } = this;
     return createDiffSelection(
-      diff.baseCommitish ?? (this.isStdin ? 'stdin' : selection.baseCommitish),
-      diff.targetCommitish ?? (this.isStdin ? 'stdin' : selection.targetCommitish),
+      diff.baseCommitish ?? selection.baseCommitish,
+      diff.targetCommitish ?? selection.targetCommitish,
       diff.requestedBaseMode ?? selection.baseMode,
     );
   }

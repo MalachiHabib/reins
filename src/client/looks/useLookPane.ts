@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import type { DiffFile } from '@/types/diff';
-import type { LookSpot } from '@/review/model';
+import type { CodeSpot } from '@/review/model';
 import { getAgentState, type ReviewSubmissions } from '@/review/agentStatus';
-import { isOpenLook } from '@/review/looks';
+import { isOpenQuestion } from '@/review/immediateQuestions';
 import type { LookPaneProps } from '@/client/looks/LookPane';
 import type { useReview } from '@/client/useReview';
 
@@ -13,25 +13,28 @@ type UseLookPaneOptions = {
 };
 
 export function useLookPane({ review, report }: UseLookPaneOptions) {
-  const { comments, looks, ask, buildLook, dropLook } = review;
-  const [lookAt, setLookAt] = useState<(LookSpot & { id?: string }) | null>(null);
-  const openLooks = useMemo(() => {
+  const { comments, questions, ask, buildQuestion, dropQuestion } = review;
+  const [lookAt, setLookAt] = useState<(CodeSpot & { id?: string }) | null>(null);
+  const openQuestions = useMemo(() => {
     const commentIds = new Set(comments.map(({ id }) => id));
-    return looks.filter((look) => isOpenLook(look, commentIds));
-  }, [looks, comments]);
+    return questions.filter((question) => isOpenQuestion(question, commentIds));
+  }, [questions, comments]);
   const openLook = useCallback(
-    (spot: LookSpot, question?: string) => {
-      const known = openLooks.find(
-        (look) => look.file === spot.file && look.start <= spot.end && look.end >= spot.start,
+    (spot: CodeSpot, body?: string) => {
+      const known = openQuestions.find(
+        (question) =>
+          question.file === spot.file && question.start <= spot.end && question.end >= spot.start,
       );
       setLookAt(known ?? spot);
-      if (!question) return;
-      const asking = ask({ ...spot, id: known?.id, body: question });
-      report(asking.then((look) => setLookAt((at) => (at ? look : at))));
+      if (!body) return;
+      const asking = ask({ ...spot, id: known?.id, body });
+      report(asking.then((question) => setLookAt((at) => (at ? question : at))));
     },
-    [ask, openLooks, report],
+    [ask, openQuestions, report],
   );
-  const activeLook = lookAt?.id ? openLooks.find((look) => look.id === lookAt.id) : undefined;
+  const activeQuestion = lookAt?.id
+    ? openQuestions.find((question) => question.id === lookAt.id)
+    : undefined;
 
   const lookPaneProps = (view: {
     submissions: ReviewSubmissions | null;
@@ -41,7 +44,7 @@ export function useLookPane({ review, report }: UseLookPaneOptions) {
   }): LookPaneProps | null =>
     lookAt && {
       spot: lookAt,
-      look: activeLook,
+      question: activeQuestion,
       agent: view.submissions ? getAgentState(view.submissions) : 'away',
       changedFiles: new Set(view.filesByPath.keys()),
       version: view.version,
@@ -49,24 +52,24 @@ export function useLookPane({ review, report }: UseLookPaneOptions) {
       onAsk: async (body, viewing) => {
         const { file, start, end } = lookAt;
         try {
-          const id = activeLook?.id;
-          const look = await ask({ file, start, end, id, body, viewing });
-          setLookAt((now) => (now ? look : now));
+          const id = activeQuestion?.id;
+          const question = await ask({ file, start, end, id, body, viewing });
+          setLookAt((now) => (now ? question : now));
           return true;
         } catch {
           return false;
         }
       },
       onBuild: (answerId, note) => {
-        if (!activeLook) return;
-        report(buildLook(activeLook.id, answerId, note).then(() => setLookAt(null)));
+        if (!activeQuestion) return;
+        report(buildQuestion(activeQuestion.id, answerId, note).then(() => setLookAt(null)));
       },
       onDrop: () => {
-        if (activeLook) report(dropLook(activeLook.id));
+        if (activeQuestion) report(dropQuestion(activeQuestion.id));
         setLookAt(null);
       },
       onClose: () => setLookAt(null),
     };
 
-  return { lookAt, setLookAt, openLooks, openLook, lookPaneProps };
+  return { lookAt, setLookAt, openQuestions, openLook, lookPaneProps };
 }

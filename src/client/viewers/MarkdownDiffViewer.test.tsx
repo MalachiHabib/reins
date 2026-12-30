@@ -433,15 +433,6 @@ describe('MarkdownDiffViewer two-side fetch', () => {
       await screen.findByText('Base content unavailable — showing partial preview.'),
     ).toBeInTheDocument();
   });
-
-  it('does not fetch when both refs are stdin', async () => {
-    renderViewer({ baseCommitish: 'stdin', targetCommitish: 'stdin' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-
-    expect(await screen.findByText('Title')).toBeInTheDocument();
-    expect(global.fetch).not.toHaveBeenCalled();
-  });
 });
 
 describe('MarkdownDiffViewer showing a whole file', () => {

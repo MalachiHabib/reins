@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/client/api/testing';
-import type { Look } from '@/review/model';
+import type { ImmediateQuestion } from '@/review/model';
 
 import { WordHighlightProvider } from '@/client/syntax/WordHighlightContext';
 
@@ -32,7 +32,7 @@ const VIEWS: Record<string, object> = {
   },
 };
 
-const answered: Look = {
+const answered: ImmediateQuestion = {
   id: 'k1',
   file: 'src/cache.ts',
   start: 4,
@@ -46,7 +46,7 @@ const answered: Look = {
 const show = async (overrides: Partial<Props> = {}) => {
   const props: Props = {
     spot: { file: 'src/cache.ts', start: 4, end: 4 },
-    look: undefined,
+    question: undefined,
     agent: 'listening',
     changedFiles: new Set(),
     version: 1,
@@ -112,14 +112,17 @@ describe('LookPane', () => {
   });
 
   it('builds an answer with a last note', async () => {
-    const { onBuild } = await show({ look: answered });
+    const { onBuild } = await show({ question: answered });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'keep the name' } });
     fireEvent.click(screen.getByRole('button', { name: /Build this/ }));
     expect(onBuild).toHaveBeenCalledWith('m2', 'keep the name');
   });
 
   it('offers nothing to build while a question waits, and says so', async () => {
-    await show({ look: { ...answered, messages: answered.messages.slice(0, 1) }, agent: 'away' });
+    await show({
+      question: { ...answered, messages: answered.messages.slice(0, 1) },
+      agent: 'away',
+    });
     expect(screen.queryByRole('button', { name: /Build this/ })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('No agent is connected yet');
   });

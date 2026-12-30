@@ -17,7 +17,7 @@ import { detectStdinSource, parseCommentJson, readStdin } from '@/cli/utils';
 
 const howToAnswer = (review: string) =>
   [
-    `Answer with: reins look answer --review ${review} <id> "<markdown>" (or on stdin).`,
+    `Answer with: reins question answer --review ${review} <id> "<markdown>" (or on stdin).`,
     "Show it rather than describe it: a ```mermaid diagram, or a line that is only `path:from-to`, which reins draws as that code. Don't change any code; the reviewer sends a comment when they want it built.",
   ].join('\n');
 
@@ -37,7 +37,7 @@ With --json, prints one object:
   after      the send number to pass to --after next time
   threads    after a send, every thread, as in \`reins comment get --format json\`
   held       code still being designed with the reviewer: don't change it yet
-  questions  design questions, each with its id and place: answer with \`reins look answer\`
+  questions  immediate questions, each with its id and place: answer with \`reins question answer\`
   commit     null, or { action: "propose" | "commit" | "push", message, notes }`;
 
 type WaitResult = Handoff & {
@@ -90,7 +90,7 @@ async function wait({ review, interval, ...options }: WaitOptions): Promise<void
     const hasQuestions = Boolean(state.questions);
     if (options.json && (isSent || hasQuestions)) {
       const handoff = isSent ? await callReview<Handoff>(review, '/api/handoff') : NOTHING_SENT;
-      const { questions } = await callReview<TakenQuestions>(review, '/api/looks/take', 'POST');
+      const { questions } = await callReview<TakenQuestions>(review, '/api/questions/take', 'POST');
       const event = isSent ? 'sent' : 'question';
       print({
         event,
@@ -101,7 +101,7 @@ async function wait({ review, interval, ...options }: WaitOptions): Promise<void
       return;
     }
     if (hasQuestions) {
-      const { text } = await callReview<TakenQuestions>(review, '/api/looks/take', 'POST');
+      const { text } = await callReview<TakenQuestions>(review, '/api/questions/take', 'POST');
       console.log(`${text}\n\n${howToAnswer(review)}`);
     }
     if (isSent) {

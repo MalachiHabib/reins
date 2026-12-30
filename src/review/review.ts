@@ -9,14 +9,14 @@ import { formatCommentsOutput } from '@/review/commentText';
 import { CommitFlow } from '@/review/commitFlow';
 import {
   buildComment,
-  formatHeldSpots,
+  formatOpenQuestions,
   formatQuestion,
-  isOpenLook,
+  isOpenQuestion,
   isWaiting,
-} from '@/review/looks';
+} from '@/review/immediateQuestions';
 import {
-  type Look,
-  type LookSpot,
+  type ImmediateQuestion,
+  type CodeSpot,
   type ReviewContents,
   ReviewError,
   type Round,
@@ -25,7 +25,7 @@ import { findPlaceWarnings, type ReviewedFiles } from '@/review/placeWarnings';
 import type { ReviewStore } from '@/review/reviewStore';
 
 type ReviewParts = {
-  store: ReviewStore | undefined;
+  store: ReviewStore;
   key: string;
   repoPath: string;
   isWorkingTree: boolean;
@@ -33,13 +33,13 @@ type ReviewParts = {
   files: ReviewedFiles;
 };
 
-type Question = LookSpot & { id?: string; body: string; viewing?: string; name?: string };
+type NewQuestion = CodeSpot & { id?: string; body: string; viewing?: string; name?: string };
 
 export class Review {
   readonly agent = new AgentPresence();
   readonly commit: CommitFlow;
   version = 0;
-  private saved: ReviewContents = { comments: [], rounds: [], looks: [], hidden: [] };
+  private saved: ReviewContents = { comments: [], rounds: [], questions: [], hidden: [] };
   private key: string;
   private readonly takenQuestions = new Set<string>();
 
@@ -68,7 +68,7 @@ export class Review {
       const isNew = ({ id }: { id: string }) =>
         !this.saved.comments.some((comment) => comment.id === id);
       const snapshot = comments.some(isNew)
-        ? this.parts.store?.snapshot(this.key, `t-${Date.now()}`)
+        ? this.parts.store.snapshot(this.key, `t-${Date.now()}`)
         : undefined;
       this.change({
         comments: comments.map((comment) => (isNew(comment) ? { ...comment, snapshot } : comment)),
@@ -106,7 +106,7 @@ export class Review {
   text(): string {
     return [
       this.commentsText(),
-      formatHeldSpots(this.openLooks()),
+      formatOpenQuestions(this.openQuestions()),
       this.commit.textFor(this.agent.sends),
     ]
       .filter(Boolean)
@@ -116,7 +116,7 @@ export class Review {
   handoff(): Handoff {
     return {
       threads: this.saved.comments,
-      held: this.openLooks().map(({ id, file, start, end }) => ({ id, file, start, end })),
+      held: this.openQuestions().map(({ id, file, start, end }) => ({ id, file, start, end })),
       commit: this.commit.askFor(this.agent.sends),
     };
   }
@@ -134,7 +134,7 @@ export class Review {
       n,
       send: this.agent.sends,
       sentAt: new Date().toISOString(),
-      snapshot: this.parts.store?.snapshot(this.key, n),
+      snapshot: this.parts.store.snapshot(this.key, n),
       diagrams: this.parts.readDiagrams(),
     };
     this.change({
@@ -146,7 +146,7 @@ export class Review {
         })),
       })),
       rounds: [...this.saved.rounds, round],
-      looks: this.openLooks(),
+      questions: this.openQuestions(),
     });
   }
 
@@ -164,11 +164,11 @@ export class Review {
   }
 
   submissions(): ReviewSubmissions {
-    return this.agent.state(this.untakenLooks().length);
+    return this.agent.state(this.untakenQuestions().length);
   }
 
-  ask({ id, body, viewing, file, start, end, name }: Question): Look {
-    const known = this.saved.looks.find((look) => look.id === id);
+  ask({ id, body, viewing, file, start, end, name }: NewQuestion): ImmediateQuestion {
+    const known = this.saved.questions.find((question) => question.id === id);
     const isSpot = file && Number.isInteger(start) && Number.isInteger(end);
     if (!body || (!known && !isSpot)) {
       throw new ReviewError('invalid', 'A question needs text and a place in the code');
@@ -180,30 +180,32 @@ export class Review {
       at: new Date().toISOString(),
       ...(viewing && { viewing }),
     };
-    const look: Look = known
+    const question: ImmediateQuestion = known
       ? { ...known, commentId: undefined, messages: [...known.messages, message] }
       : { id: createId().slice(0, 8), file, start, end, name, messages: [message] };
-    this.change({ looks: [...this.saved.looks.filter((other) => other !== known), look] });
-    return look;
+    this.change({
+      questions: [...this.saved.questions.filter((other) => other !== known), question],
+    });
+    return question;
   }
 
   takeQuestions(): TakenQuestions {
-    const questions = this.untakenLooks();
+    const questions = this.untakenQuestions();
     const text = questions
-      .map((look) => {
-        const isFirst = !look.messages.some((message) => this.takenQuestions.has(message.id));
-        return formatQuestion(look, isFirst);
+      .map((question) => {
+        const isFirst = !question.messages.some((message) => this.takenQuestions.has(message.id));
+        return formatQuestion(question, isFirst);
       })
       .join('\n\n');
-    for (const look of questions) {
-      for (const message of look.messages) this.takenQuestions.add(message.id);
+    for (const question of questions) {
+      for (const message of question.messages) this.takenQuestions.add(message.id);
     }
     if (text) this.agent.markWorking();
     return { text, questions };
   }
 
   answer(id: string, body: string): void {
-    const look = this.look(id);
+    const question = this.question(id);
     if (!body) throw new ReviewError('invalid', 'An answer needs text');
     const message = {
       id: createId(),
@@ -211,20 +213,20 @@ export class Review {
       body,
       at: new Date().toISOString(),
     };
-    this.changeLook(look, { messages: [...look.messages, message] });
+    this.changeQuestion(question, { messages: [...question.messages, message] });
   }
 
   build(id: string, answerId: string, note: string): void {
-    const look = this.look(id);
-    const { file, start, end } = look;
-    const body = buildComment(look, answerId, note);
+    const question = this.question(id);
+    const { file, start, end } = question;
+    const body = buildComment(question, answerId, note);
     const on = { file, side: 'new' as const, start, end };
     const { ids } = this.add([{ isReply: false, on, body, author: REVIEWER_AUTHOR }]);
-    this.changeLook(look, { commentId: ids[0] });
+    this.changeQuestion(question, { commentId: ids[0] });
   }
 
   drop(id: string): void {
-    this.change({ looks: this.saved.looks.filter((look) => look.id !== id) });
+    this.change({ questions: this.saved.questions.filter((question) => question.id !== id) });
   }
 
   moveTo(key: string): void {
@@ -253,15 +255,13 @@ export class Review {
   }
 
   private load(): void {
-    const { store } = this.parts;
-    if (!store) return;
-    const { sends, ...contents } = store.read(this.key);
+    const { sends, ...contents } = this.parts.store.read(this.key);
     this.saved = contents;
     this.agent.sends = Math.max(sends, this.agent.sends);
   }
 
   private save(): void {
-    this.parts.store?.write(this.key, { ...this.saved, sends: this.agent.sends });
+    this.parts.store.write(this.key, { ...this.saved, sends: this.agent.sends });
   }
 
   private change(changed: Partial<ReviewContents>): void {
@@ -275,28 +275,29 @@ export class Review {
     this.change({ comments });
   }
 
-  private look(id: string): Look {
-    const look = this.saved.looks.find((other) => other.id === id);
-    if (!look) throw new ReviewError('missing', `No design question ${id}`);
-    return look;
+  private question(id: string): ImmediateQuestion {
+    const question = this.saved.questions.find((other) => other.id === id);
+    if (!question) throw new ReviewError('missing', `No immediate question ${id}`);
+    return question;
   }
 
-  private changeLook(look: Look, changed: Partial<Look>): void {
+  private changeQuestion(question: ImmediateQuestion, changed: Partial<ImmediateQuestion>): void {
     this.change({
-      looks: this.saved.looks.map((other) =>
-        other.id === look.id ? { ...look, ...changed } : other,
+      questions: this.saved.questions.map((other) =>
+        other.id === question.id ? { ...question, ...changed } : other,
       ),
     });
   }
 
-  private openLooks(): Look[] {
+  private openQuestions(): ImmediateQuestion[] {
     const ids = new Set(this.saved.comments.map(({ id }) => id));
-    return this.saved.looks.filter((look) => isOpenLook(look, ids));
+    return this.saved.questions.filter((question) => isOpenQuestion(question, ids));
   }
 
-  private untakenLooks(): Look[] {
-    return this.openLooks().filter(
-      (look) => isWaiting(look) && !this.takenQuestions.has(look.messages.at(-1)?.id ?? ''),
+  private untakenQuestions(): ImmediateQuestion[] {
+    return this.openQuestions().filter(
+      (question) =>
+        isWaiting(question) && !this.takenQuestions.has(question.messages.at(-1)?.id ?? ''),
     );
   }
 }

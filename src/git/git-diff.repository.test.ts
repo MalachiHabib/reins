@@ -118,7 +118,7 @@ describe('GitDiffParser on a real repository', () => {
     commitAll();
     const patch = git('format-patch', '-1', '--stdout');
 
-    const [file] = new GitDiffParser(repo).parseStdinDiff(patch).files;
+    const [file] = new GitDiffParser(repo).parsePatch(patch);
     expect([file.additions, file.deletions]).toEqual([1, 0]);
   });
 });

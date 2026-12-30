@@ -176,14 +176,7 @@ describe('GitDiffParser', () => {
         'Binary files /dev/null and b/image.jpg differ',
       ];
 
-      const summary = {
-        file: 'image.jpg',
-        insertions: 0,
-        deletions: 0,
-        binary: true,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toEqual({
         path: 'image.jpg',
@@ -206,14 +199,7 @@ describe('GitDiffParser', () => {
         'Binary files a/old-image.png and /dev/null differ',
       ];
 
-      const summary = {
-        file: 'old-image.png',
-        insertions: 0,
-        deletions: 0,
-        binary: true,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toEqual({
         path: 'old-image.png',
@@ -235,14 +221,7 @@ describe('GitDiffParser', () => {
         'Binary files a/photo.jpg and b/photo.jpg differ',
       ];
 
-      const summary = {
-        file: 'photo.jpg',
-        insertions: 0,
-        deletions: 0,
-        binary: true,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toEqual({
         path: 'photo.jpg',
@@ -263,15 +242,7 @@ describe('GitDiffParser', () => {
         'rename to new-name.gif',
       ];
 
-      const summary = {
-        file: 'new-name.gif',
-        from: 'old-name.gif',
-        insertions: 0,
-        deletions: 0,
-        binary: true,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toEqual({
         path: 'new-name.gif',
@@ -296,14 +267,7 @@ describe('GitDiffParser', () => {
         ' // end',
       ];
 
-      const summary = {
-        file: 'script.js',
-        insertions: 0,
-        deletions: 1,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toEqual({
         path: 'script.js',
@@ -327,14 +291,7 @@ describe('GitDiffParser', () => {
         '+line 2',
       ];
 
-      const summary = {
-        file: 'new-file.txt',
-        insertions: 2,
-        deletions: 0,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result.status).toBe('added');
       expect(result.isGenerated).toBe(false);
@@ -351,14 +308,7 @@ describe('GitDiffParser', () => {
         '-line 2',
       ];
 
-      const summary = {
-        file: 'deleted-file.txt',
-        insertions: 0,
-        deletions: 2,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result.status).toBe('deleted');
       expect(result.isGenerated).toBe(false);
@@ -377,7 +327,7 @@ describe('GitDiffParser', () => {
         '+foo',
       ];
 
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
       expect(result).toBeDefined();
       expect(result.path).toBe('test with spaces/file name.txt');
       expect(result.status).toBe('added');
@@ -397,14 +347,7 @@ describe('GitDiffParser', () => {
         '+new',
       ];
 
-      const summary = {
-        file: 'templates/test\\040file.py',
-        insertions: 1,
-        deletions: 1,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result?.path).toBe('templates/test file.py');
       expect(result?.oldPath).toBeUndefined();
@@ -422,7 +365,7 @@ describe('GitDiffParser', () => {
         '+content',
       ];
 
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
       expect(result).toBeDefined();
       expect(result.path).toBe('file\twith\ttabs.txt');
       expect(result.status).toBe('added');
@@ -437,7 +380,7 @@ describe('GitDiffParser', () => {
         'rename to new folder/new name.txt',
       ];
 
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
       expect(result).toBeDefined();
       expect(result.path).toBe('new folder/new name.txt');
       expect(result.oldPath).toBe('old folder/old name.txt');
@@ -456,7 +399,7 @@ describe('GitDiffParser', () => {
         '+new content',
       ];
 
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
       expect(result).toBeDefined();
       expect(result.path).toBe('path with spaces/file.txt');
       expect(result.status).toBe('modified');
@@ -476,7 +419,7 @@ describe('GitDiffParser', () => {
         '+new',
       ];
 
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result?.path).toBe('some folder/file name.ts');
       expect(result?.oldPath).toBeUndefined();
@@ -494,7 +437,7 @@ describe('GitDiffParser', () => {
         '+new',
       ];
 
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
       expect(result).toBeDefined();
       expect(result.path).toBe('dir b/sub/file');
       expect(result.oldPath).toBeUndefined();
@@ -510,7 +453,7 @@ describe('GitDiffParser', () => {
         'rename to new b/path/file',
       ];
 
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
       expect(result).toBeDefined();
       expect(result.path).toBe('new b/path/file');
       expect(result.oldPath).toBe('old b/path/file');
@@ -529,14 +472,7 @@ describe('GitDiffParser', () => {
         '+new',
       ];
 
-      const summary = {
-        file: 'a/test.txt',
-        insertions: 1,
-        deletions: 1,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toBeDefined();
       expect(result.path).toBe('a/test.txt');
@@ -553,15 +489,7 @@ describe('GitDiffParser', () => {
         'rename to new/name.txt',
       ];
 
-      const summary = {
-        file: 'new/name.txt',
-        from: 'old/name.txt',
-        insertions: 0,
-        deletions: 0,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toBeDefined();
       expect(result.path).toBe('new/name.txt');
@@ -581,14 +509,7 @@ describe('GitDiffParser', () => {
         '+new',
       ];
 
-      const summary = {
-        file: 'foo bar.txt',
-        insertions: 1,
-        deletions: 1,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toBeDefined();
       expect(result.path).toBe('foo bar.txt');
@@ -607,14 +528,7 @@ describe('GitDiffParser', () => {
         '+content',
       ];
 
-      const summary = {
-        file: 'a/test.txt',
-        insertions: 1,
-        deletions: 0,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toBeDefined();
       expect(result?.path).toBe('a/test.txt');
@@ -633,15 +547,7 @@ describe('GitDiffParser', () => {
         '+console.log("test");',
       ];
 
-      const summary = {
-        file: 'test.js',
-        from: 'c/test.js',
-        insertions: 1,
-        deletions: 0,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result).toBeDefined();
       expect(result?.status).toBe('added');
@@ -660,7 +566,7 @@ describe('GitDiffParser', () => {
         '+content',
       ];
 
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
       expect(result).toBeDefined();
       expect(result.path).toBe('fileä.txt');
       expect(result.status).toBe('added');
@@ -678,14 +584,7 @@ describe('GitDiffParser', () => {
         '+++ b/test.txt',
       ];
 
-      const summary = {
-        file: 'test.txt',
-        insertions: 5,
-        deletions: 0,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result.status).toBe('added');
       expect(result.isGenerated).toBe(false);
@@ -700,21 +599,14 @@ describe('GitDiffParser', () => {
         '+++ b/test.txt',
       ];
 
-      const summary = {
-        file: 'test.txt',
-        insertions: 0,
-        deletions: 5,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
+      const result = (parser as any).parseFileBlock(diffLines.join('\n'));
 
       expect(result.status).toBe('deleted');
       expect(result.isGenerated).toBe(false);
     });
   });
 
-  describe('parseStdinDiff', () => {
+  describe('parsePatch', () => {
     it('should parse multiple files', async () => {
       const diffContent = `diff --git a/file1.txt b/file1.txt
 index abc123..def456 100644
@@ -733,17 +625,17 @@ index 0000000..1234567
 +  console.log('Hello');
 +}`;
 
-      const result = parser.parseStdinDiff(diffContent);
+      const files = parser.parsePatch(diffContent);
 
-      expect(result.files).toHaveLength(2);
-      expect(result.files[0]).toMatchObject({
+      expect(files).toHaveLength(2);
+      expect(files[0]).toMatchObject({
         path: 'file1.txt',
         status: 'modified',
         additions: 1,
         deletions: 1,
         isGenerated: false,
       });
-      expect(result.files[1]).toMatchObject({
+      expect(files[1]).toMatchObject({
         path: 'file2.js',
         status: 'added',
         additions: 3,
@@ -752,139 +644,8 @@ index 0000000..1234567
       });
     });
 
-    it('parses plain unified diff output without git headers', () => {
-      const diffContent = `--- file1.txt\t2026-07-11 12:00:00
-+++ file2.txt\t2026-07-11 12:00:01
-@@ -1,2 +1,2 @@
- unchanged
--old content
-+new content`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result).toMatchObject({
-        commit: 'stdin diff',
-        isEmpty: false,
-        files: [
-          {
-            path: 'file2.txt',
-            status: 'modified',
-            additions: 1,
-            deletions: 1,
-            isGenerated: false,
-          },
-        ],
-      });
-    });
-
-    it('normalizes CRLF in plain unified diff output', () => {
-      const diffContent = [
-        '--- old.txt',
-        '+++ new.txt',
-        '@@ -1 +1 @@',
-        '-old content',
-        '+new content',
-      ].join('\r\n');
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files).toHaveLength(1);
-      expect(result.files[0]).toMatchObject({
-        path: 'new.txt',
-        chunks: [
-          {
-            lines: [
-              { type: 'delete', content: 'old content' },
-              { type: 'add', content: 'new content' },
-            ],
-          },
-        ],
-      });
-    });
-
-    it('parses multiple concatenated plain unified diffs', () => {
-      const diffContent = `--- first-old.txt
-+++ first-new.txt
-@@ -1 +1 @@
--before
-+after
---- second-old.txt
-+++ second-new.txt
-@@ -1 +1,2 @@
- existing
-+added`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files).toMatchObject([
-        {
-          path: 'first-new.txt',
-          status: 'modified',
-          additions: 1,
-          deletions: 1,
-        },
-        {
-          path: 'second-new.txt',
-          status: 'modified',
-          additions: 1,
-          deletions: 0,
-        },
-      ]);
-    });
-
-    it('does not treat header-like hunk content as another plain diff', () => {
-      const diffContent = `--- old.txt
-+++ new.txt
-@@ -1,2 +1,2 @@
---- deleted content
-+++ added content`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files).toHaveLength(1);
-      expect(result.files[0]).toMatchObject({
-        path: 'new.txt',
-        additions: 1,
-        deletions: 1,
-      });
-    });
-
-    it('detects added and deleted files in plain unified diffs', () => {
-      const diffContent = `--- /dev/null
-+++ added.txt
-@@ -0,0 +1 @@
-+added
---- deleted.txt
-+++ /dev/null
-@@ -1 +0,0 @@
--deleted`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files).toMatchObject([
-        {
-          path: 'added.txt',
-          status: 'added',
-          additions: 1,
-          deletions: 0,
-        },
-        {
-          path: 'deleted.txt',
-          status: 'deleted',
-          additions: 0,
-          deletions: 1,
-        },
-      ]);
-    });
-
-    it('should handle empty diff', async () => {
-      const result = parser.parseStdinDiff('');
-
-      expect(result).toMatchObject({
-        commit: 'stdin diff',
-        isEmpty: true,
-        files: [],
-      });
+    it('finds no files in an empty patch', () => {
+      expect(parser.parsePatch('')).toEqual([]);
     });
   });
 

@@ -49,7 +49,6 @@ export function useFileLevelTokens({
 }: UseFileLevelTokensParams): FileLevelTokens {
   const review = useReviewAddress();
   const language = useMemo(() => getPrismLanguageFromFilename(file.path), [file.path]);
-  const isStdinDiff = baseCommitish === 'stdin' || targetCommitish === 'stdin';
 
   const [grammarReady, setGrammarReady] = useState<boolean>(
     () => !enabled || Boolean(Prism.languages[language]),
@@ -74,15 +73,14 @@ export function useFileLevelTokens({
     };
   }, [enabled, language]);
 
-  const canRead = enabled && !isStdinDiff;
   const { data: oldContent } = useQuery({
     ...fileTextQuery(review, file.oldPath || file.path, baseCommitish ?? '', reloadKey),
-    enabled: canRead && file.status !== 'added' && Boolean(baseCommitish),
+    enabled: enabled && file.status !== 'added' && Boolean(baseCommitish),
     meta: { isQuiet: true },
   });
   const { data: newContent } = useQuery({
     ...fileTextQuery(review, file.path, targetCommitish ?? '', reloadKey),
-    enabled: canRead && file.status !== 'deleted' && Boolean(targetCommitish),
+    enabled: enabled && file.status !== 'deleted' && Boolean(targetCommitish),
     meta: { isQuiet: true },
   });
 

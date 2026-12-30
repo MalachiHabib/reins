@@ -212,10 +212,14 @@ it('looks closer at a line and asks about it', async () => {
   fireEvent.click(look.getByRole('button', { name: 'Ask' }));
   await look.findByText('Why?');
 
-  const { looks } = await review.call<ReviewContents>('GET', 'review');
-  expect(looks).toMatchObject([{ file: 'a.txt', start: 2, end: 2, messages: [{ body: 'Why?' }] }]);
-  await review.call('POST', 'looks/take');
-  await review.call('POST', `looks/${looks[0]?.id}/answer`, { body: 'Order does not matter' });
+  const { questions } = await review.call<ReviewContents>('GET', 'review');
+  expect(questions).toMatchObject([
+    { file: 'a.txt', start: 2, end: 2, messages: [{ body: 'Why?' }] },
+  ]);
+  await review.call('POST', 'questions/take');
+  await review.call('POST', `questions/${questions[0]?.id}/answer`, {
+    body: 'Order does not matter',
+  });
   await look.findByText('Order does not matter');
   fireEvent.click(look.getByRole('button', { name: 'Build this' }));
   await waitFor(() => expect(nextRound().getByText('· 1 line comment')).toBeInTheDocument());

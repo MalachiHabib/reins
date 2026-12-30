@@ -138,11 +138,11 @@ describe('reins comment', () => {
       expect(paths()).not.toContain('POST /sends/done');
     });
 
-    it('prints a design question without waiting for a send', async () => {
+    it('prints an immediate question without waiting for a send', async () => {
       answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 1, questions: 1 }];
-      answers['POST /looks/take'] = { text: 'Design question q' };
+      answers['POST /questions/take'] = { text: 'Immediate question q' };
       await wait();
-      expect(printed[0]).toContain('Design question q\n\nAnswer with: reins look answer');
+      expect(printed[0]).toContain('Immediate question q\n\nAnswer with: reins question answer');
       expect(printed[1]).toBe('Nothing was sent. Wait again with --after 1.');
     });
 
@@ -150,7 +150,7 @@ describe('reins comment', () => {
       const handoff = { threads: [{ id: 't' }], held: [], commit: { action: 'propose' } };
       answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 2, questions: 1 }];
       answers['GET /handoff'] = handoff;
-      answers['POST /looks/take'] = { text: 'q', questions: [{ id: 'q' }] };
+      answers['POST /questions/take'] = { text: 'q', questions: [{ id: 'q' }] };
       await wait('--json');
       expect(printed.map((text) => JSON.parse(text) as unknown)).toEqual([
         { event: 'sent', after: 2, questions: [{ id: 'q' }], ...handoff },
@@ -159,7 +159,7 @@ describe('reins comment', () => {
 
     it('prints only the question as JSON when nothing was sent', async () => {
       answers['GET /sends?waiting=1'] = [{ count: 1 }, { count: 1, questions: 1 }];
-      answers['POST /looks/take'] = { text: 'q', questions: [{ id: 'q' }] };
+      answers['POST /questions/take'] = { text: 'q', questions: [{ id: 'q' }] };
       await wait('--json');
       expect(JSON.parse(printed[0] ?? '')).toEqual({
         event: 'question',

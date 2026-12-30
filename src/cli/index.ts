@@ -6,24 +6,21 @@ import { resolve } from 'node:path';
 
 import open from 'open';
 
-import type { CodeView } from '@/types/diff';
 import type { ReviewOptions } from '@/types/reviews';
 import { parseCodeView } from '@/utils/codeView';
 import { validateDiffArguments } from '@/utils/commitish';
 import { parseWidgetOptions } from '@/utils/widgets';
 
 import {
-  shouldReadStdin,
   findUntrackedFiles,
   markFilesIntentToAdd,
   promptUser,
   parseCommentJson,
   getGitRoot,
-  readStdin,
 } from '@/cli/utils';
 import { createCommentCommand } from '@/cli/comment';
 import { createCommitCommand } from '@/cli/commit';
-import { createLookCommand } from '@/cli/look';
+import { createQuestionCommand } from '@/cli/question';
 import { loadWidgetFiles } from '@/review/widgetFiles';
 import { createWidgetCommand } from '@/cli/widget';
 import { createCleanCommand } from '@/cli/clean';
@@ -58,7 +55,7 @@ program
   .enablePositionalOptions()
   .addCommand(createCommentCommand())
   .addCommand(createCommitCommand())
-  .addCommand(createLookCommand())
+  .addCommand(createQuestionCommand())
   .addCommand(createWidgetCommand())
   .addCommand(createHubCommand())
   .addCommand(createNoiseCommand())
@@ -129,13 +126,7 @@ program
         return parsed;
       }, 'Invalid --widget value');
 
-      const isPiped = shouldReadStdin({
-        commitish,
-        hasPositionalArgs: program.args.length > 0,
-      });
-      const stdinDiff = isPiped ? await readStdinDiff(options, view) : undefined;
-
-      const shared: ReviewOptions = {
+      const shared: Omit<ReviewOptions, 'selection'> = {
         clearComments: options.clean,
         title: options.title,
         description: options.description,
@@ -144,11 +135,6 @@ program
         widgetFiles: options.widgetFile.map((file) => resolve(file)),
         endsWithPage: !options.keepAlive && !options.background,
       };
-
-      if (stdinDiff) {
-        await launch({ ...shared, stdinDiff }, 'diff from stdin', options);
-        return;
-      }
 
       let repoPath = process.cwd();
       try {
@@ -207,17 +193,6 @@ function readOption<T>(read: () => T, fallback: string): T {
   } catch (error) {
     return fail(messageOf(error, fallback));
   }
-}
-
-async function readStdinDiff(options: CliOptions, view: CodeView | undefined): Promise<string> {
-  if (options.context !== undefined) fail('--context option cannot be used with stdin diff');
-  if (options.mergeBase) fail('--merge-base option cannot be used with stdin diff');
-  if (view === 'file') {
-    fail('--view file cannot be used with stdin diff (there are no files)');
-  }
-  const diff = await readStdin();
-  if (!diff.trim()) fail('No diff content received from stdin');
-  return diff;
 }
 
 async function launch(review: ReviewOptions, label: string, options: CliOptions): Promise<void> {

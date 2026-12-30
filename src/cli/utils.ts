@@ -24,25 +24,6 @@ export function detectStdinSource(stdinStat: StdinStat = fstatSync(0)): StdinSou
   return 'tty';
 }
 
-type ShouldReadStdinOptions = {
-  commitish: string;
-  hasPositionalArgs: boolean;
-  stdinSource?: StdinSource;
-};
-
-export function shouldReadStdin(options: ShouldReadStdinOptions): boolean {
-  if (options.commitish === '-') {
-    return true;
-  }
-
-  if (options.hasPositionalArgs) {
-    return false;
-  }
-
-  const stdinSource = options.stdinSource ?? detectStdinSource();
-  return stdinSource === 'pipe' || stdinSource === 'file' || stdinSource === 'socket';
-}
-
 export function getGitRoot(): string {
   try {
     const result = execSync('git rev-parse --show-toplevel', {

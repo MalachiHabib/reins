@@ -8,7 +8,7 @@ import { useReview } from '@/client/useReview';
 
 const comment = (id: string): Comment => ({ id, on: 'review', messages: [] });
 const answer = (version: number, ...ids: string[]) =>
-  Response.json({ version, ids, comments: ids.map(comment), rounds: [], looks: [] });
+  Response.json({ version, ids, comments: ids.map(comment), rounds: [], questions: [] });
 
 const fetchMock = vi.fn<typeof fetch>();
 async function open() {

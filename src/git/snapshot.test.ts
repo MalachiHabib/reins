@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GitDiffParser } from '@/git/git-diff';
 import { changedLines, patchBetween, snapshotWorkingTree } from '@/git/snapshot';
 
-const changesIn = (patch: string) => changedLines(new GitDiffParser().parseStdinDiff(patch).files);
+const changesIn = (patch: string) => changedLines(new GitDiffParser().parsePatch(patch));
 
 describe('changedLines', () => {
   it('reads the new-side lines each hunk touched', () => {

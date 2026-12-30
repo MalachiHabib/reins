@@ -144,14 +144,6 @@ it('takes the title, description, view, context lines, comments and diagrams of 
   expect((await reins(['comment', 'get', '--review', review])).stdout).toContain('Why FOUR?');
 });
 
-it('reviews a piped diff', async () => {
-  const { diff } = await launch([], { input: git('diff', 'base', 'main') });
-  expect(changes(diff)).toEqual([
-    ['a.txt', 'modified', 1, 1],
-    ['gone.txt', 'deleted', 0, 1],
-  ]);
-});
-
 it('adds untracked files only when asked, and says how to undo it', async () => {
   write('new.txt', 'new\n');
   expect(changes((await launch(['.'])).diff)).toEqual([]);

@@ -53,12 +53,10 @@ export function useFileChunks({
     targetCommitish: diffData?.targetCommitish,
     diffIdentity: diffDataVersion,
   });
-  const targetCommitishForWholeFiles = diffData?.targetCommitish;
   const wantsWholeFile = useCallback(
     (file: DiffFile) =>
-      viewOf(file.path) === 'file' &&
-      wholeFileUnavailableReason(file, targetCommitishForWholeFiles) === undefined,
-    [viewOf, targetCommitishForWholeFiles],
+      viewOf(file.path) === 'file' && wholeFileUnavailableReason(file) === undefined,
+    [viewOf],
   );
   const wholeChunksOf = useCallback(
     (file: DiffFile): MergedChunk[] | undefined => {
@@ -115,9 +113,9 @@ export function useFileChunks({
   const toggleWholeFile = useCallback(
     (path: string) => {
       const file = filesByPath.get(path);
-      if (file && !wholeFileUnavailableReason(file, targetCommitishForWholeFiles)) toggleFile(path);
+      if (file && !wholeFileUnavailableReason(file)) toggleFile(path);
     },
-    [filesByPath, targetCommitishForWholeFiles, toggleFile],
+    [filesByPath, toggleFile],
   );
 
   const chunksOf = useCallback(

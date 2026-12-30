@@ -7,7 +7,7 @@ import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
 function useSide(path: string, ref: string | undefined, isThere: boolean) {
   const review = useReviewAddress();
-  const canRead = isThere && Boolean(ref) && ref !== 'stdin';
+  const canRead = isThere && Boolean(ref);
   const { data, isLoading, error } = useQuery({
     ...fileTextQuery(review, path, ref ?? ''),
     enabled: canRead,

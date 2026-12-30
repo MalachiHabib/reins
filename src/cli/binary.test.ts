@@ -25,7 +25,15 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'reins-binary-'));
   repo = join(dir, 'repo');
   binary = join(dir, 'reins');
-  execFileSync(process.execPath, ['run', 'build:cli', '--outfile', binary], { stdio: 'pipe' });
+  const page = join(dir, 'page');
+  const archive = join(dir, 'client.tar');
+  mkdirSync(join(page, 'assets'), { recursive: true });
+  writeFileSync(join(page, 'index.html'), '<title>reins</title>');
+  writeFileSync(join(page, 'assets', 'app.js'), 'start();');
+  execFileSync('tar', ['-cf', archive, '-C', page, '.']);
+  execFileSync(process.execPath, ['run', 'build:cli', archive, '--outfile', binary], {
+    stdio: 'pipe',
+  });
 
   mkdirSync(repo);
   const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' });
@@ -71,3 +79,15 @@ it('shows an edit made while the review is open', async () => {
   appendFileSync(join(repo, 'a.txt'), 'edited\n');
   await vi.waitFor(async () => expect(await diff()).toContain('edited'), 10_000);
 }, 30_000);
+
+it('carries its page inside, with nothing beside it on disk', async () => {
+  const read = async (path: string) => {
+    const response = await fetch(`${url}${path}`);
+    return [response.status, response.headers.get('Content-Type'), await response.text()];
+  };
+  const page = [200, 'text/html; charset=utf-8', '<title>reins</title>'];
+  expect(await read('/')).toEqual(page);
+  expect(await read('/r/any')).toEqual(page);
+  expect(await read('/assets/app.js')).toEqual([200, 'text/javascript; charset=utf-8', 'start();']);
+  expect((await read('/assets/none.js'))[0]).toBe(404);
+});

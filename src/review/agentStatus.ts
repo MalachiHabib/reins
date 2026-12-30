@@ -1,5 +1,5 @@
 import type { CommitAsk } from '@/review/commitRequest';
-import type { Comment, Look, LookSpot } from '@/review/model';
+import type { Comment, ImmediateQuestion, CodeSpot } from '@/review/model';
 
 export type AgentState = 'working' | 'listening' | 'away';
 
@@ -13,11 +13,11 @@ export type ReviewSubmissions = {
 
 export type Handoff = {
   threads: Comment[];
-  held: (LookSpot & { id: string })[];
+  held: (CodeSpot & { id: string })[];
   commit: CommitAsk | null;
 };
 
-export type TakenQuestions = { text: string; questions: Look[] };
+export type TakenQuestions = { text: string; questions: ImmediateQuestion[] };
 
 export function getAgentState(
   submissions: Pick<ReviewSubmissions, 'working' | 'agentListening'>,

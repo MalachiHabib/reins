@@ -1,6 +1,6 @@
-import type { LookSpot } from '@/review/model';
+import type { CodeSpot } from '@/review/model';
 
-export type BodyPart = { type: 'text'; content: string } | ({ type: 'code' } & LookSpot);
+export type BodyPart = { type: 'text'; content: string } | ({ type: 'code' } & CodeSpot);
 
 const REFERENCE = /^\s*`?([\w@./()[\]-]+\.\w+):L?(\d+)(?:-L?(\d+))?`?\s*$/;
 

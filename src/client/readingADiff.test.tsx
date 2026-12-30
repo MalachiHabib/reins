@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { expect, it, vi } from 'vitest';
 
 import type { ReviewContents } from '@/review/model';
+import { createDiffSelection } from '@/utils/diffSelection';
 
 import { http } from '@/client/api/api';
 import {
@@ -403,12 +404,10 @@ it('shows an edit made while the page is open', async () => {
 
 it('switches between reviews, and says when one is closed', async () => {
   commit({ 'a.txt': 'one\n' });
+  commit({ 'z.txt': 'new\n' });
   write({ 'a.txt': 'two\n' });
   const first = await openReview({ title: 'Mine' });
-  const piped = await openReview({
-    selection: undefined,
-    stdinDiff: '--- z.txt\n+++ z.txt\n@@ -1 +1 @@\n-old\n+new\n',
-  });
+  const second = await openReview({ selection: createDiffSelection('HEAD^', 'HEAD') });
   await showPage();
   const links = () =>
     within(screen.getByRole('complementary', { name: 'Reviews' })).getAllByRole('link');
@@ -419,10 +418,9 @@ it('switches between reviews, and says when one is closed', async () => {
     const link = links().find((each) => each.getAttribute('href') === `/r/${id}`);
     if (link) fireEvent.click(link);
   };
-  open(piped.id);
+  open(second.id);
   await waitFor(() => expect(filesShown()).toEqual(['z.txt']));
-  expect(screen.getByTitle(/There are no files|piped/i)).toBeDisabled();
-  expect(window.location.pathname).toBe(`/r/${piped.id}`);
+  expect(window.location.pathname).toBe(`/r/${second.id}`);
   open(first.id);
   await waitFor(() => expect(filesShown()).toEqual(['a.txt']));
 
