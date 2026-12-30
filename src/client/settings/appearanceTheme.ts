@@ -8,10 +8,6 @@ export type ResolvedTheme = 'light' | 'dark';
 
 export type Palette = 'github' | 'zed';
 
-type ThemeStorage = Pick<Storage, 'getItem'>;
-
-type ThemeWindow = Pick<Window, 'matchMedia'>;
-
 const THEME_ATTRIBUTE = 'data-theme';
 
 const DARK_THEME_VALUES = {
@@ -88,105 +84,66 @@ const isPalette = (value: unknown): value is Palette => value === 'github' || va
 const isResolvedTheme = (value: string | null): value is ResolvedTheme =>
   value === 'light' || value === 'dark';
 
-const getThemeStorage = (): ThemeStorage | undefined => {
-  if (typeof window === 'undefined') {
-    return undefined;
-  }
-
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-};
-
-const getThemeWindow = (): ThemeWindow | undefined => {
-  if (typeof window === 'undefined') {
-    return undefined;
-  }
-
-  return window;
-};
-
-type StoredAppearanceSettings = {
+type StoredAppearance = {
   colorVision?: ColorVisionMode;
   palette?: Palette;
   theme?: ThemePreference;
 };
 
-function getStoredAppearanceSettings(
-  storage: ThemeStorage | undefined = getThemeStorage(),
-): StoredAppearanceSettings | null {
-  if (!storage) {
-    return null;
-  }
-
+function readStoredAppearance(): StoredAppearance {
   try {
-    const raw = storage.getItem(APPEARANCE_STORAGE_KEY);
-    if (!raw) {
-      return null;
+    const saved = window.localStorage.getItem(APPEARANCE_STORAGE_KEY);
+    if (saved === null) {
+      return {};
     }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
-      const settings: StoredAppearanceSettings = {};
-      const candidate = parsed as {
-        colorVision?: unknown;
-        palette?: unknown;
-        theme?: unknown;
-      };
-
-      if (isThemePreference(candidate.theme)) {
-        settings.theme = candidate.theme;
-      }
-
-      if (isColorVisionMode(candidate.colorVision)) {
-        settings.colorVision = candidate.colorVision;
-      }
-
-      if (isPalette(candidate.palette)) {
-        settings.palette = candidate.palette;
-      }
-
-      return settings;
-    }
+    return parseAppearance(JSON.parse(saved));
   } catch {
-    return null;
+    return {};
   }
-
-  return null;
 }
 
-function getSystemTheme(themeWindow: ThemeWindow | undefined = getThemeWindow()): ResolvedTheme {
-  const matchesDark = themeWindow?.matchMedia('(prefers-color-scheme: dark)').matches ?? true;
-  return matchesDark ? 'dark' : 'light';
+function parseAppearance(saved: unknown): StoredAppearance {
+  if (saved === null || typeof saved !== 'object') {
+    return {};
+  }
+
+  const candidate = saved as Record<keyof StoredAppearance, unknown>;
+  const appearance: StoredAppearance = {};
+  if (isThemePreference(candidate.theme)) {
+    appearance.theme = candidate.theme;
+  }
+  if (isColorVisionMode(candidate.colorVision)) {
+    appearance.colorVision = candidate.colorVision;
+  }
+  if (isPalette(candidate.palette)) {
+    appearance.palette = candidate.palette;
+  }
+  return appearance;
+}
+
+function getSystemTheme(): ResolvedTheme {
+  if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
 }
 
 export function resolveThemePreference(
-  preference: ThemePreference | null | undefined,
+  preference: ThemePreference = 'auto',
   systemTheme: ResolvedTheme = getSystemTheme(),
 ): ResolvedTheme {
-  if (preference === 'light' || preference === 'dark') {
-    return preference;
+  if (preference === 'auto') {
+    return systemTheme;
   }
-
-  return systemTheme;
+  return preference;
 }
 
-export function getResolvedTheme(
-  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
-  storage: ThemeStorage | undefined = getThemeStorage(),
-  themeWindow: ThemeWindow | undefined = getThemeWindow(),
-): ResolvedTheme {
-  const documentTheme = doc?.documentElement.getAttribute(THEME_ATTRIBUTE) ?? null;
-  if (isResolvedTheme(documentTheme)) {
-    return documentTheme;
+export function getResolvedTheme(): ResolvedTheme {
+  const applied = document.documentElement.getAttribute(THEME_ATTRIBUTE);
+  if (isResolvedTheme(applied)) {
+    return applied;
   }
-
-  return resolveThemePreference(
-    getStoredAppearanceSettings(storage)?.theme,
-    getSystemTheme(themeWindow),
-  );
+  return resolveThemePreference(readStoredAppearance().theme);
 }
 
 const DEUTERANOPIA_DARK_OVERRIDES: Record<string, string> = {
@@ -218,43 +175,25 @@ export function applyResolvedTheme(
   theme: ResolvedTheme,
   colorVision: ColorVisionMode = 'normal',
   palette: Palette = 'github',
-  doc = document,
-) {
-  const root = doc.documentElement;
+): void {
+  const root = document.documentElement;
   root.setAttribute(THEME_ATTRIBUTE, theme);
   root.setAttribute('data-color-vision', colorVision);
   root.setAttribute('data-palette', palette);
 
-  const themeValues = PALETTE_VALUES[palette][theme];
-  Object.entries(themeValues).forEach(([property, value]) => {
-    root.style.setProperty(property, value);
-  });
-
+  const colors = { ...PALETTE_VALUES[palette][theme] };
   if (colorVision === 'deuteranopia') {
-    const overrides = DEUTERANOPIA_OVERRIDES[theme];
-    Object.entries(overrides).forEach(([property, value]) => {
-      root.style.setProperty(property, value);
-    });
+    Object.assign(colors, DEUTERANOPIA_OVERRIDES[theme]);
   }
+  Object.entries(colors).forEach(([property, value]) => root.style.setProperty(property, value));
 
-  if (doc.body) {
-    doc.body.style.backgroundColor = 'var(--color-github-bg-primary)';
-    doc.body.style.color = 'var(--color-github-text-primary)';
-  }
+  document.body?.style.setProperty('background-color', 'var(--color-github-bg-primary)');
+  document.body?.style.setProperty('color', 'var(--color-github-text-primary)');
 }
 
-export function bootstrapAppearanceTheme(
-  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
-  storage: ThemeStorage | undefined = getThemeStorage(),
-  themeWindow: ThemeWindow | undefined = getThemeWindow(),
-) {
-  if (!doc) {
-    return null;
-  }
-
-  const storedSettings = getStoredAppearanceSettings(storage);
-  const resolvedTheme = resolveThemePreference(storedSettings?.theme, getSystemTheme(themeWindow));
-  const colorVision = storedSettings?.colorVision ?? 'normal';
-  applyResolvedTheme(resolvedTheme, colorVision, storedSettings?.palette, doc);
+export function bootstrapAppearanceTheme(): ResolvedTheme {
+  const stored = readStoredAppearance();
+  const resolvedTheme = resolveThemePreference(stored.theme);
+  applyResolvedTheme(resolvedTheme, stored.colorVision, stored.palette);
   return resolvedTheme;
 }
