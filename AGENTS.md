@@ -16,6 +16,9 @@ every review. Goal: work on several changes at once, understand the code, and st
   `open/<id>.json` for a review that is open, `reviews/` for its comments and rounds. The CLI and the
   server both work on them through `Review`, and neither keeps a copy. Every change goes through
   `Review.update`, which takes the worktree's lock, reads, changes and saves.
+- **Reviews are throwaway.** reins is an ad hoc tool, and git is the history. When a saved format
+  changes, assume there are no existing reviews: no migrations, no fallbacks for old fields, and no
+  keeping a poor name because it is on disk.
 - **Simple and fast.** An action is one call. The page polls `/api/state` and loads again only what it
   says changed; `reins comment wait` checks the files. No other polling, no live connection.
 

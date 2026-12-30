@@ -86,7 +86,7 @@ describe('one server for every review', () => {
     await comment(first.id, 'only here');
 
     const reviews = await list();
-    expect(reviews.map(({ repoName, threads }) => [repoName, threads])).toEqual([
+    expect(reviews.map(({ repoName, commentCount: threads }) => [repoName, threads])).toEqual([
       ['one', 1],
       ['two', 0],
     ]);
@@ -114,7 +114,7 @@ describe('one server for every review', () => {
     const first = await openReview(optionsFor(makeRepo('one')));
     await openReview(optionsFor(makeRepo('two')));
 
-    findReview(first.id).agentIsListening();
+    findReview(first.id).recordAgentListening();
 
     expect((await list()).map(({ agent }) => agent)).toEqual(['listening', 'away']);
   });
@@ -127,7 +127,7 @@ describe('one server for every review', () => {
     const again = await openReview(options);
 
     expect(again.id).toBe(first.id);
-    expect((await list()).map(({ threads }) => threads)).toEqual([1]);
+    expect((await list()).map(({ commentCount: threads }) => threads)).toEqual([1]);
   });
 
   it('keeps attached widgets on a relaunch, still live, until replaced or cleaned', async () => {
@@ -145,10 +145,10 @@ describe('one server for every review', () => {
     await openReview(options);
     expect(await widgets(id)).toEqual([inline.source, 'flowchart LR\n  A-->B']);
 
-    const before = (await poll('p', id)).review?.code ?? 0;
+    const before = (await poll('p', id)).review?.codeVersion ?? 0;
     writeFileSync(file, 'flowchart LR\n  A-->C');
     await vi.waitFor(
-      async () => expect((await poll('p', id)).review?.code).toBeGreaterThan(before),
+      async () => expect((await poll('p', id)).review?.codeVersion).toBeGreaterThan(before),
       4000,
     );
 
@@ -211,8 +211,8 @@ describe('one server for every review', () => {
 
     await comment(id, 'hello');
     const after = await poll('p', id);
-    expect(after.review?.talk).toBeGreaterThan(before.review?.talk ?? 0);
-    expect(after.review?.code).toBe(before.review?.code);
+    expect(after.review?.reviewVersion).toBeGreaterThan(before.review?.reviewVersion ?? 0);
+    expect(after.review?.codeVersion).toBe(before.review?.codeVersion);
   });
 
   it('saves settings and tells every page about a new theme', async () => {

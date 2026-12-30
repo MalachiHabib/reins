@@ -47,6 +47,7 @@ describe('reins comment', () => {
 
     printed = [];
     failed = [];
+    vi.spyOn(process, 'cwd').mockReturnValue(repoPath);
     vi.spyOn(process, 'exit').mockImplementation((code) => {
       throw new Error(`exit ${code}`);
     });
@@ -67,7 +68,7 @@ describe('reins comment', () => {
     expect(printed).toEqual([
       JSON.stringify({ success: true, count: 1, ids: [comment?.id], warnings: [] }),
     ]);
-    expect(review.submissions().working).toBe(true);
+    expect(review.agentStatus().isWorking).toBe(true);
   });
 
   it('says why it failed: bad JSON, a bad comment, or no such review', async () => {
@@ -113,12 +114,13 @@ describe('reins comment', () => {
 
   describe('wait', () => {
     const wait = (...args: string[]) => run('wait', '--interval', '1', ...args);
-    const ask = () => review.ask({ file: 'a.ts', start: 1, end: 1, body: 'Who uses this?' });
+    const ask = () =>
+      review.askQuestion({ file: 'a.ts', start: 1, end: 1, body: 'Who uses this?' });
 
     it('says the agent is listening, then prints the comments of the next send', async () => {
       say('Why?');
       const waiting = wait();
-      expect(review.submissions()).toMatchObject({ agentListening: true, working: false });
+      expect(review.agentStatus()).toMatchObject({ isListening: true, isWorking: false });
       review.endRound();
       await waiting;
       expect(printed[0]).toContain('Why?');

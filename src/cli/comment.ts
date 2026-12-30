@@ -11,7 +11,7 @@ import {
   type ForReview,
   jsonOption,
   type JsonOption,
-  reviewForAgent,
+  findReviewAndRecordWork,
   reviewOption,
 } from '@/cli/command';
 import { detectStdinSource, parseCommentJson, readStdin } from '@/cli/utils';
@@ -50,6 +50,7 @@ type WaitResult = Handoff & {
 const NOTHING_SENT: Handoff = { threads: [], held: [], commit: null };
 
 const print = (result: unknown) => console.log(JSON.stringify(result));
+const printWaitResult = (result: WaitResult) => print(result);
 
 async function readCommentJson(): Promise<string> {
   if (detectStdinSource() === 'tty') {
@@ -64,60 +65,78 @@ async function readCommentJson(): Promise<string> {
 
 type WaitOptions = ForReview & JsonOption & { after?: number; interval: number };
 
-async function wait({ review: id, interval, ...options }: WaitOptions): Promise<void> {
-  const review = findReview(id, { near: process.cwd() });
-  review.agentIsListening();
-  const { count } = review.submissions();
-  const after = options.after ?? count;
-  if (count <= after) {
-    review.agentIsWaiting(options.after);
+async function wait(options: WaitOptions): Promise<void> {
+  const { after, interval } = options;
+  const review = findReview(options.review, { near: process.cwd() });
+  review.recordAgentListening();
+  const { sendCount } = review.agentStatus();
+  const lastSeenSend = after ?? sendCount;
+  if (sendCount <= lastSeenSend) {
+    review.recordAgentWaiting(after);
   }
 
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, interval));
     if (!review.isOpen) {
-      printClosed(id, after, options);
+      printClosed(review, lastSeenSend, options);
       return;
     }
-    review.agentIsListening();
-    const state = review.submissions();
-    const isSent = state.count > after;
-    if (isSent || state.questions) {
-      printNews(review, { isSent, after: isSent ? state.count : after }, options);
-      return;
+    review.recordAgentListening();
+    const status = review.agentStatus();
+    const hasNewSend = status.sendCount > lastSeenSend;
+    if (!hasNewSend && !status.untakenQuestionCount) {
+      continue;
     }
+    const taken = review.takeQuestions();
+    if (hasNewSend) {
+      printSend(review, status.sendCount, taken, options);
+    } else {
+      printQuestions(review, lastSeenSend, taken, options);
+    }
+    return;
   }
 }
 
-function printClosed(id: string, after: number, { json }: JsonOption): void {
-  const closed: WaitResult = { event: 'closed', after, questions: [], ...NOTHING_SENT };
-  if (json) {
-    print(closed);
+function printClosed(review: Review, lastSeenSend: number, output: JsonOption): void {
+  if (output.json) {
+    printWaitResult({ event: 'closed', after: lastSeenSend, questions: [], ...NOTHING_SENT });
   } else {
-    console.log(`Review ${id} is closed.`);
+    console.log(`Review ${review.id} is closed.`);
   }
   process.exitCode = 2;
 }
 
-type News = { isSent: boolean; after: number };
-
-function printNews(review: Review, { isSent, after }: News, { json }: JsonOption): void {
-  const { text: asked, questions } = review.takeQuestions();
-  if (json) {
-    const handoff = isSent ? review.handoff() : NOTHING_SENT;
-    const event = isSent ? 'sent' : 'question';
-    print({ event, after, questions, ...handoff } satisfies WaitResult);
+function printSend(
+  review: Review,
+  sendNumber: number,
+  taken: TakenQuestions,
+  output: JsonOption,
+): void {
+  const { text, questions } = taken;
+  if (output.json) {
+    printWaitResult({ event: 'sent', after: sendNumber, questions, ...review.handoff() });
     return;
   }
-  if (asked) {
-    console.log(`${asked}\n\n${howToAnswer(review.id)}`);
+  if (text) {
+    console.log(`${text}\n\n${howToAnswer(review.id)}`);
   }
-  if (isSent) {
-    console.log(review.text().trim() || 'No comments.');
-    console.log(`Send #${after}. Wait for the next one with --after ${after}.`);
-  } else {
-    console.log(`Nothing was sent. Wait again with --after ${after}.`);
+  console.log(review.textForAgent().trim() || 'No comments.');
+  console.log(`Send #${sendNumber}. Wait for the next one with --after ${sendNumber}.`);
+}
+
+function printQuestions(
+  review: Review,
+  lastSeenSend: number,
+  taken: TakenQuestions,
+  output: JsonOption,
+): void {
+  const { text, questions } = taken;
+  if (output.json) {
+    printWaitResult({ event: 'question', after: lastSeenSend, questions, ...NOTHING_SENT });
+    return;
   }
+  console.log(`${text}\n\n${howToAnswer(review.id)}`);
+  console.log(`Nothing was sent. Wait again with --after ${lastSeenSend}.`);
 }
 
 function remove(review: Review, ids: string[]): void {
@@ -151,7 +170,7 @@ export function createCommentCommand(): Command {
     .action(async (json: string | undefined, options: ForReview) => {
       try {
         const comments = parseCommentJson(json ?? (await readCommentJson()));
-        const { ids, warnings } = await reviewForAgent(options).addAndCheck(
+        const { ids, warnings } = await findReviewAndRecordWork(options).addAndCheck(
           parseComments(comments),
         );
         print({ success: true, count: comments.length, ids, warnings });
@@ -166,9 +185,10 @@ export function createCommentCommand(): Command {
     .argument('<threads...>', 'thread IDs or locations like src/app.ts:L42')
     .addOption(reviewOption())
     .option('--author <name>', 'who acknowledges, shown as "Seen by <name>"', 'Agent')
-    .action((names: string[], { author, ...options }: ForReview & { author: string }) => {
+    .action((names: string[], options: ForReview & { author: string }) => {
       try {
-        const ids = reviewForAgent(options).acknowledge(names, author.trim() || undefined);
+        const author = options.author.trim() || undefined;
+        const ids = findReviewAndRecordWork(options).acknowledge(names, author);
         print({ success: true, acknowledged: ids });
       } catch (error) {
         failCommand(error);
@@ -182,14 +202,14 @@ export function createCommentCommand(): Command {
     .addOption(
       new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'),
     )
-    .action(({ format, ...options }: ForReview & { format: string }) => {
+    .action((options: ForReview & { format: string }) => {
       try {
-        const review = reviewForAgent(options);
-        if (format === 'json') {
+        const review = findReviewAndRecordWork(options);
+        if (options.format === 'json') {
           print({ version: review.version, ...review.contents });
           return;
         }
-        const text = review.text();
+        const text = review.textForAgent();
         if (text.trim()) {
           console.log(text);
         }
@@ -226,7 +246,7 @@ export function createCommentCommand(): Command {
     .action((ids: string[], options: ForReview) => {
       let review: Review;
       try {
-        review = reviewForAgent(options);
+        review = findReviewAndRecordWork(options);
       } catch (error) {
         return failCommand(error);
       }

@@ -30,7 +30,7 @@ export function CommitSteps({ state: { request, repo }, isBusy, onAct }: Props) 
     case 'proposed':
       return (
         <ApproveMessage
-          key={request.send}
+          key={request.sendNumber}
           proposed={request.message}
           isBusy={isBusy}
           onApprove={(message) => onAct('approve', message)}

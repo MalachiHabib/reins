@@ -18,7 +18,7 @@ const request = (over: Partial<CommitRequest> = {}): CommitRequest => ({
   status: 'proposed',
   notes: '',
   message: 'feat: x',
-  send: 2,
+  sendNumber: 2,
   ...over,
 });
 

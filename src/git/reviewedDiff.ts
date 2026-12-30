@@ -58,14 +58,14 @@ export class ReviewedDiff {
     return find(await this.load(false)) ?? find(await this.parse());
   }
 
-  async countLines({ path, oldPath }: DiffFile, side: DiffSide): Promise<number | undefined> {
+  async countLines(file: DiffFile, side: DiffSide): Promise<number | undefined> {
     const { baseCommitish, targetCommitish } = await this.load(false);
     const ref = side === 'old' ? baseCommitish : targetCommitish;
     if (!ref) {
       return undefined;
     }
-    const file = side === 'old' ? (oldPath ?? path) : path;
-    return this.parser.getLineCount(file, ref).catch(() => undefined);
+    const path = side === 'old' ? (file.oldPath ?? file.path) : file.path;
+    return this.parser.getLineCount(path, ref).catch(() => undefined);
   }
 
   invalidate(): void {

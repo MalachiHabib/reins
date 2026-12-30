@@ -96,7 +96,8 @@ export class Worktree {
     tryGit(this.path, ['update-ref', `refs/reins/${name}`, commit]);
   }
 
-  patchBetween(from: string, to: string, { paths = [], context = 3 }: PatchOptions = {}): string {
+  patchBetween(from: string, to: string, options: PatchOptions = {}): string {
+    const { paths = [], context = 3 } = options;
     try {
       return gitDiff(this.path, [`-U${context}`, from, to, '--', ...paths]);
     } catch {

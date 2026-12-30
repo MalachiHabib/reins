@@ -337,9 +337,9 @@ describe('Server Integration Tests', () => {
         });
 
       const hidden = await hide(['**/*.lock', ' src/gen/** ']);
-      expect(await hidden.json()).toMatchObject({ hidden: ['**/*.lock', 'src/gen/**'] });
+      expect(await hidden.json()).toMatchObject({ hiddenGlobs: ['**/*.lock', 'src/gen/**'] });
       expect((await hide(['ok', 3])).status).toBe(400);
-      expect(await (await hide([])).json()).toMatchObject({ hidden: [] });
+      expect(await (await hide([])).json()).toMatchObject({ hiddenGlobs: [] });
     });
   });
 

@@ -9,27 +9,27 @@ import { getUserConfigPath } from '@/utils/user-config';
 import { readJson, writeJson } from '@/review/jsonFile';
 import { listFolder } from '@/review/reviewStore';
 
-export type LookNear = { near?: string };
+export type SearchFrom = { near?: string };
 
-export type SavedReviews = {
-  gitDir: string;
+export type RepoReviewFiles = {
+  gitFolder: string;
   files: string[];
   refs: string[];
 };
 
 const reposFile = () => join(dirname(getUserConfigPath()), 'repos.json');
 
-function readRepos(): string[] {
+function readGitFolders(): string[] {
   const repos = readJson(reposFile());
   return Array.isArray(repos) ? repos.filter((repo) => typeof repo === 'string') : [];
 }
 
-export function rememberRepo(worktree: Worktree): boolean {
+export function rememberGitFolder(worktree: Worktree): boolean {
   const gitDir = worktree.sharedGitFolder();
   if (!gitDir) {
     return false;
   }
-  const repos = readRepos();
+  const repos = readGitFolders();
   if (repos.includes(gitDir)) {
     return true;
   }
@@ -41,44 +41,51 @@ export function rememberRepo(worktree: Worktree): boolean {
   }
 }
 
-function knownRepos({ near }: LookNear): string[] {
+function knownGitFolders(from: SearchFrom): string[] {
+  const { near } = from;
   const here = near && new Worktree(near).sharedGitFolder();
-  return [...new Set([...(here ? [here] : []), ...readRepos()])];
+  return [...new Set([...(here ? [here] : []), ...readGitFolders()])];
 }
 
-function foldersIn(gitDir: string): string[] {
-  const worktrees = join(gitDir, 'worktrees');
-  return [gitDir, ...listFolder(worktrees).map((name) => join(worktrees, name))].map((folder) =>
+function reinsFoldersIn(gitFolder: string): string[] {
+  const worktrees = join(gitFolder, 'worktrees');
+  return [gitFolder, ...listFolder(worktrees).map((name) => join(worktrees, name))].map((folder) =>
     join(folder, 'reins'),
   );
 }
 
-export function reviewFolders(where: LookNear): string[] {
-  return knownRepos(where).flatMap(foldersIn);
+export function reviewFolders(from: SearchFrom): string[] {
+  return knownGitFolders(from).flatMap(reinsFoldersIn);
 }
 
-function savedIn(gitDir: string): SavedReviews {
-  const files = foldersIn(gitDir).flatMap((folder) => {
+function savedIn(gitFolder: string): RepoReviewFiles {
+  const files = reinsFoldersIn(gitFolder).flatMap((folder) => {
     const reviews = join(folder, 'reviews');
     return listFolder(reviews).map((name) => join(reviews, name));
   });
   let refs: string[] = [];
   try {
-    refs = git(gitDir, ['--git-dir', gitDir, 'for-each-ref', '--format=%(refname)', 'refs/reins/'])
+    refs = git(gitFolder, [
+      '--git-dir',
+      gitFolder,
+      'for-each-ref',
+      '--format=%(refname)',
+      'refs/reins/',
+    ])
       .split('\n')
       .filter(Boolean);
   } catch {}
-  return { gitDir, files, refs };
+  return { gitFolder, files, refs };
 }
 
-export function findSavedReviews(where: LookNear): SavedReviews[] {
-  return knownRepos(where)
+export function findSavedReviews(from: SearchFrom): RepoReviewFiles[] {
+  return knownGitFolders(from)
     .map(savedIn)
     .filter(({ files, refs }) => files.length > 0 || refs.length > 0);
 }
 
-export function deleteSavedReviews(saved: SavedReviews[]): void {
-  for (const { gitDir, files, refs } of saved) {
+export function deleteSavedReviews(saved: RepoReviewFiles[]): void {
+  for (const { gitFolder: gitDir, files, refs } of saved) {
     for (const file of files) {
       rmSync(file, { force: true });
     }

@@ -12,9 +12,9 @@ export function changedLines(files: DiffFile[]): FileChange[] {
     .filter(({ ranges }) => ranges.length > 0);
 }
 
-function changedRanges({ newStart, lines }: DiffChunk): FileChange['ranges'] {
+function changedRanges(chunk: DiffChunk): FileChange['ranges'] {
   const ranges: FileChange['ranges'] = [];
-  let newLine = newStart;
+  let newLine = chunk.newStart;
   let runStart: number | undefined;
 
   const closeRun = () => {
@@ -24,7 +24,7 @@ function changedRanges({ newStart, lines }: DiffChunk): FileChange['ranges'] {
     runStart = undefined;
   };
 
-  for (const { type } of lines) {
+  for (const { type } of chunk.lines) {
     if (type === 'normal') {
       closeRun();
     } else {

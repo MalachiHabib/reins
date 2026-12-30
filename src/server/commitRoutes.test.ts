@@ -47,10 +47,10 @@ describe('finishing a review', () => {
     });
   const read = async <T>(path: string) => (await (await fetch(`${base}${path}`)).json()) as T;
   const state = () => read<CommitState>('/api/commit');
-  const sends = () => review.submissions().count;
+  const sends = () => review.agentStatus().sendCount;
   const rounds = async () =>
-    (await read<{ rounds: { n: number; doneAt?: string }[] }>('/api/review')).rounds;
-  const agentWaitsAgain = () => review.agentIsWaiting(sends());
+    (await read<{ rounds: { number: number; doneAt?: string }[] }>('/api/review')).rounds;
+  const agentWaitsAgain = () => review.recordAgentWaiting(sends());
   const proposeAndApprove = async () => {
     await post('/api/commit/request');
     review.commit.propose('feat: two');
@@ -90,7 +90,7 @@ describe('finishing a review', () => {
     });
 
     await proposeAndApprove();
-    const approved = review.text();
+    const approved = review.textForAgent();
     expect(approved).toContain('feat: two, edited');
     expect(approved).toContain("Don't push");
 
@@ -101,7 +101,7 @@ describe('finishing a review', () => {
     expect(committed.repo).toMatchObject({ isDirty: false, isPushed: false, canPush: true });
 
     expect((await post('/api/commit/push')).status).toBe(200);
-    expect(review.text()).toContain('The reviewer said to push');
+    expect(review.textForAgent()).toContain('The reviewer said to push');
     git('push', '-q', 'origin', 'feature');
     agentWaitsAgain();
     const pushed = await state();
@@ -125,12 +125,12 @@ describe('finishing a review', () => {
     agentWaitsAgain();
     await proposeAndApprove();
     expect(sends()).toBe(3);
-    expect((await rounds()).map((round) => round.n)).toEqual([1]);
+    expect((await rounds()).map((round) => round.number)).toEqual([1]);
 
     await post('/api/sends');
     agentWaitsAgain();
     const after = await rounds();
-    expect(after.map((round) => round.n)).toEqual([1, 2]);
+    expect(after.map((round) => round.number)).toEqual([1, 2]);
     expect(after[1]?.doneAt).toEqual(expect.any(String));
   });
 
@@ -156,7 +156,7 @@ describe('finishing a review', () => {
     agentWaitsAgain();
 
     await read('/api/diff?base=HEAD&target=.&reload=1');
-    expect((await rounds()).map((round) => round.n)).toEqual([1]);
+    expect((await rounds()).map((round) => round.number)).toEqual([1]);
   });
 
   it('counts sends on from a relaunch, so a waiting agent misses none', async () => {

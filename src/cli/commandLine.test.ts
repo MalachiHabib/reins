@@ -139,7 +139,7 @@ it('takes the title, description, view, context lines, comments and diagrams of 
   expect(open.find(({ id }) => id === review)).toMatchObject({
     title: 'My title',
     description: 'What it does',
-    threads: 1,
+    commentCount: 1,
   });
   expect((await reins(['comment', 'get', '--review', review])).stdout).toContain('Why FOUR?');
 });

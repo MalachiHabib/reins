@@ -1,29 +1,27 @@
-import type { CommitAsk } from '@/review/commitRequest';
+import type { CommitTask } from '@/review/commitRequest';
 import type { Comment, ImmediateQuestion, CodeSpot } from '@/review/model';
 
 export type AgentState = 'working' | 'listening' | 'away';
 
-export type ReviewSubmissions = {
-  count: number;
-  working: boolean;
+export type AgentStatus = {
+  sendCount: number;
+  isWorking: boolean;
   workingSince?: string | null;
-  agentListening?: boolean;
-  questions?: number;
+  isListening?: boolean;
+  untakenQuestionCount?: number;
 };
 
 export type Handoff = {
   threads: Comment[];
   held: (CodeSpot & { id: string })[];
-  commit: CommitAsk | null;
+  commit: CommitTask | null;
 };
 
 export type TakenQuestions = { text: string; questions: ImmediateQuestion[] };
 
-export function getAgentState(
-  submissions: Pick<ReviewSubmissions, 'working' | 'agentListening'>,
-): AgentState {
-  if (submissions.working) {
+export function getAgentState(status: Pick<AgentStatus, 'isWorking' | 'isListening'>): AgentState {
+  if (status.isWorking) {
     return 'working';
   }
-  return submissions.agentListening ? 'listening' : 'away';
+  return status.isListening ? 'listening' : 'away';
 }

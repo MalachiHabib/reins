@@ -1,8 +1,8 @@
 import type { Worktree } from '@/git/worktree';
 
 import {
-  type CommitAsk,
-  commitAsk,
+  type CommitTask,
+  toCommitTask,
   type CommitRequest,
   type CommitState,
   formatCommitRequest,
@@ -16,8 +16,8 @@ type CommitFlowOptions = {
   isWorkingTree: boolean;
   read: () => CommitProgress;
   write: (progress: CommitProgress) => void;
-  update: (act: () => void) => void;
-  wakeAgent: () => number;
+  update: (makeChanges: () => void) => void;
+  startNextSend: () => number;
 };
 
 export class CommitFlow {
@@ -36,12 +36,12 @@ export class CommitFlow {
     return this.request?.status === 'approved' || this.request?.status === 'committed';
   }
 
-  textFor(send: number): string {
-    return this.request?.send === send ? formatCommitRequest(this.request) : '';
+  textForSend(sendNumber: number): string {
+    return this.request?.sendNumber === sendNumber ? formatCommitRequest(this.request) : '';
   }
 
-  askFor(send: number): CommitAsk | null {
-    return this.request?.send === send ? commitAsk(this.request) : null;
+  taskForSend(sendNumber: number): CommitTask | null {
+    return this.request?.sendNumber === sendNumber ? toCommitTask(this.request) : null;
   }
 
   askForMessage(notes: string): void {
@@ -52,7 +52,7 @@ export class CommitFlow {
   }
 
   propose(message: string): void {
-    needsMessage(message);
+    requireMessage(message);
     this.options.update(() => {
       if (this.request?.status !== 'requested') {
         throw new ReviewError('conflict', 'The reviewer has not asked for a commit');
@@ -62,7 +62,7 @@ export class CommitFlow {
   }
 
   approve(message: string): void {
-    needsMessage(message);
+    requireMessage(message);
     this.options.update(() => {
       if (this.request?.status !== 'proposed') {
         throw new ReviewError('conflict', 'There is no proposal to approve');
@@ -85,9 +85,9 @@ export class CommitFlow {
     this.set(null);
   }
 
-  settle(after: number): void {
+  recordSendFinished(finishedSend: number): void {
     const { request, headAtApproval } = this.options.read();
-    if (!request || after < request.send) {
+    if (!request || finishedSend < request.sendNumber) {
       return;
     }
     if (request.status === 'requested') {
@@ -106,8 +106,8 @@ export class CommitFlow {
     request: Pick<CommitRequest, 'status'> & Partial<Omit<CommitRequest, 'send'>>,
     headAtApproval?: string,
   ): void {
-    const send = this.options.wakeAgent();
-    this.set({ notes: '', message: '', ...request, send }, headAtApproval);
+    const send = this.options.startNextSend();
+    this.set({ notes: '', message: '', ...request, sendNumber: send }, headAtApproval);
   }
 
   private set(request: CommitRequest | null, headAtApproval?: string): void {
@@ -117,7 +117,7 @@ export class CommitFlow {
   }
 }
 
-function needsMessage(message: string): void {
+function requireMessage(message: string): void {
   if (!message) {
     throw new ReviewError('invalid', 'A commit message is required');
   }

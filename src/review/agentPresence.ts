@@ -13,10 +13,11 @@ export function atWork(activity: AgentActivity): AgentActivity {
   };
 }
 
-export function isWorking({ workingSince, lastActivityAt }: AgentActivity): boolean {
+export function isWorking(activity: AgentActivity): boolean {
+  const { workingSince, lastActivityAt } = activity;
   return workingSince !== null && Date.now() - lastActivityAt < WORKING_GRACE_MS;
 }
 
-export function isListening(heardAt: number): boolean {
-  return Date.now() - heardAt < LISTENING_GRACE_MS;
+export function isListening(lastListeningAt: number): boolean {
+  return Date.now() - lastListeningAt < LISTENING_GRACE_MS;
 }

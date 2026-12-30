@@ -38,7 +38,7 @@ const thread = {
 };
 const contents: RoundContent[] = [
   {
-    round: { n: 1, send: 1, sentAt: '' },
+    round: { number: 1, sendNumber: 1, sentAt: '' },
     threads: [{ thread, sent: [sent], replies: [reply] }],
     general: [],
     fromAgent: [],
@@ -48,7 +48,7 @@ const histories = {
   t: {
     start: 2,
     end: 2,
-    at: {},
+    rangeAfterRound: {},
     segments: [{ round: 1, added: 1, removed: 1, patch: '@@ -2 +2 @@' }],
   },
 };

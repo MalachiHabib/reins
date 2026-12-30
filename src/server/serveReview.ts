@@ -24,12 +24,12 @@ export type ServedReview = {
   close: () => Promise<void>;
 };
 
-export async function serveReview(found: Review): Promise<ServedReview> {
-  const { options } = found.open;
-  const worktree = new Worktree(found.open.repoPath);
-  const store = ReviewStore.in(worktree);
+export async function serveReview(listedReview: Review): Promise<ServedReview> {
+  const { options } = listedReview.open;
+  const worktree = new Worktree(listedReview.open.repoPath);
+  const store = ReviewStore.forWorktree(worktree);
   const diff = new ReviewedDiff(options, worktree);
-  const review = new Review(store, found.open, diff);
+  const review = new Review(store, listedReview.open, diff);
   const changes = new RoundChanges({
     read: () => review.contents,
     store,
@@ -75,14 +75,18 @@ export async function serveReview(found: Review): Promise<ServedReview> {
 
   return {
     router,
-    state: () => ({ code: readCodeVersion(), talk: review.version, agent: review.submissions() }),
+    state: () => ({
+      codeVersion: readCodeVersion(),
+      reviewVersion: review.version,
+      agent: review.agentStatus(),
+    }),
     close: () => fileWatcher.stop(),
   };
 }
 
-function describe({ open, widgets: files }: Review, worktree: Worktree): Partial<DiffResponse> {
-  const { hue, options } = open;
-  const widgets = files.read();
+function describe(review: Review, worktree: Worktree): Partial<DiffResponse> {
+  const { hue, options } = review.open;
+  const widgets = review.widgets.read();
   return {
     clearComments: options.clearComments,
     repositoryId: createHash('sha256').update(worktree.path).digest('hex'),

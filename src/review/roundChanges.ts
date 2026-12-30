@@ -19,7 +19,7 @@ type Options = {
 type PatchRequest = {
   from: string;
   to: string;
-  now: string;
+  currentSnapshot: string;
   paths: string[];
   context: number;
 };
@@ -30,17 +30,17 @@ export class RoundChanges {
   constructor(private readonly options: Options) {}
 
   histories() {
-    const now = this.options.store.snapshotNow();
-    if (!now) {
+    const currentSnapshot = this.options.store.snapshotNow();
+    if (!currentSnapshot) {
       return {};
     }
     return Object.fromEntries(
-      this.historiesUntil(now).map(({ id, file, history }) => {
+      this.historiesUntil(currentSnapshot).map(({ id, file, history }) => {
         const segments = history.segments.map((segment) => {
           const withContext = this.patch({
             from: segment.from,
             to: segment.to,
-            now,
+            currentSnapshot,
             paths: [file],
             context: 3,
           });
@@ -52,40 +52,50 @@ export class RoundChanges {
     );
   }
 
-  unexplained(n: number) {
-    const { from, to } = this.stretch(n);
-    const now = this.now();
+  changesOutsideThreads(roundNumber: number) {
+    const { from, to } = this.snapshotsAround(roundNumber);
+    const currentSnapshot = this.takeSnapshot();
     const explained = new Set(
-      this.historiesUntil(now).flatMap(({ file, history }) =>
+      this.historiesUntil(currentSnapshot).flatMap(({ file, history }) =>
         history.segments
-          .filter((segment) => segment.round === n)
+          .filter((segment) => segment.round === roundNumber)
           .flatMap((segment) => parseHunks(segment.patch))
           .map((hunk) => `${file}:${hunk.oldStart}`),
       ),
     );
-    return splitGitPatch(this.patch({ from, to, now, paths: [], context: 0 })).flatMap((patch) => {
-      const path = this.options.parser.parsePatch(patch)[0]?.path;
-      if (!path) {
-        return [];
-      }
-      const hunks = parseHunks(patch).filter((hunk) => !explained.has(`${path}:${hunk.oldStart}`));
-      if (hunks.length === 0) {
-        return [];
-      }
-      const chunks = this.chunksOf(
-        hunksHolding(this.patch({ from, to, now, paths: [path], context: 3 }), hunks, path),
-      );
-      const changes = hunks.map((hunk) => hunk.text).join('\n');
-      return chunks.length > 0 ? [{ path, chunks, patch: changes }] : [];
-    });
+    return splitGitPatch(this.patch({ from, to, currentSnapshot, paths: [], context: 0 })).flatMap(
+      (patch) => {
+        const path = this.options.parser.parsePatch(patch)[0]?.path;
+        if (!path) {
+          return [];
+        }
+        const hunks = parseHunks(patch).filter(
+          (hunk) => !explained.has(`${path}:${hunk.oldStart}`),
+        );
+        if (hunks.length === 0) {
+          return [];
+        }
+        const chunks = this.chunksOf(
+          hunksHolding(
+            this.patch({ from, to, currentSnapshot, paths: [path], context: 3 }),
+            hunks,
+            path,
+          ),
+        );
+        const changes = hunks.map((hunk) => hunk.text).join('\n');
+        return chunks.length > 0 ? [{ path, chunks, patch: changes }] : [];
+      },
+    );
   }
 
-  since(n: number) {
-    return changedLines(this.filesBetween(this.stretch(n).from, this.now()));
+  linesChangedSince(roundNumber: number) {
+    return changedLines(
+      this.filesBetween(this.snapshotsAround(roundNumber).from, this.takeSnapshot()),
+    );
   }
 
-  diff(n: number) {
-    const { from, to } = this.stretch(n);
+  filesChangedIn(roundNumber: number) {
+    const { from, to } = this.snapshotsAround(roundNumber);
     return this.filesBetween(from, to);
   }
 
@@ -94,25 +104,28 @@ export class RoundChanges {
     return patch ? this.options.parser.parsePatch(patch) : [];
   }
 
-  private now(): string {
-    const now = this.options.store.snapshotNow();
-    if (!now) {
+  private takeSnapshot(): string {
+    const snapshot = this.options.store.snapshotNow();
+    if (!snapshot) {
       throw new ReviewError('missing', 'Could not read the working tree');
     }
-    return now;
+    return snapshot;
   }
 
-  private stretch(n: number): { from: string; to: string } {
+  private snapshotsAround(roundNumber: number): { from: string; to: string } {
     const { rounds } = this.options.read();
-    const snapshotOf = (wanted: number) => rounds.find((round) => round.n === wanted)?.snapshot;
-    const from = snapshotOf(n);
+    const snapshotOf = (wanted: number) =>
+      rounds.find((round) => round.number === wanted)?.snapshot;
+    const from = snapshotOf(roundNumber);
     if (!from) {
-      throw new ReviewError('missing', `No snapshot for send ${n}`);
+      throw new ReviewError('missing', `No snapshot for round ${roundNumber}`);
     }
-    return { from, to: snapshotOf(n + 1) ?? this.now() };
+    return { from, to: snapshotOf(roundNumber + 1) ?? this.takeSnapshot() };
   }
 
-  private historiesUntil(now: string): { id: string; file: string; history: ThreadHistory }[] {
+  private historiesUntil(
+    currentSnapshot: string,
+  ): { id: string; file: string; history: ThreadHistory }[] {
     const { comments, rounds } = this.options.read();
     return comments.flatMap(({ id, on, snapshot, messages }) => {
       if (on === 'review' || on.side === 'old' || !snapshot) {
@@ -120,30 +133,31 @@ export class RoundChanges {
       }
       const { file } = on;
       const writtenAt = messages[0]?.at ?? '';
-      const stops = [
+      const snapshots = [
         { round: 0, commit: snapshot },
         ...rounds
           .filter((round): round is Round & { snapshot: string } =>
             Boolean(round.snapshot && round.sentAt >= writtenAt),
           )
-          .map((round) => ({ round: round.n, commit: round.snapshot })),
-        { round: -1, commit: now },
+          .map((round) => ({ round: round.number, commit: round.snapshot })),
+        { round: -1, commit: currentSnapshot },
       ];
-      const history = buildThreadHistory(on.start, on.end, stops, (from, to) =>
-        this.patch({ from, to, now, paths: [file], context: 0 }),
+      const history = buildThreadHistory(on.start, on.end, snapshots, (from, to) =>
+        this.patch({ from, to, currentSnapshot, paths: [file], context: 0 }),
       );
       return [{ id, file, history }];
     });
   }
 
-  private patch({ from, to, now, paths, context }: PatchRequest): string {
+  private patch(request: PatchRequest): string {
+    const { from, to, currentSnapshot, paths, context } = request;
     const key = `${from}:${to}:${context}:${paths.join('\0')}`;
-    const known = this.patches.get(key);
-    if (known !== undefined) {
-      return known;
+    const cachedPatch = this.patches.get(key);
+    if (cachedPatch !== undefined) {
+      return cachedPatch;
     }
     const patch = this.options.store.worktree.patchBetween(from, to, { paths, context });
-    if (to !== now) {
+    if (to !== currentSnapshot) {
       this.patches.set(key, patch);
     }
     return patch;

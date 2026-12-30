@@ -23,7 +23,8 @@ const CONTENT_TYPES: Record<string, string> = {
 
 type FileRoutesOptions = { diff: ReviewedDiff; worktree: Worktree };
 
-export function fileRoutes({ diff, worktree }: FileRoutesOptions): Router {
+export function fileRoutes(options: FileRoutesOptions): Router {
+  const { diff, worktree } = options;
   const router = Router();
 
   function pathInRepository(filepath: unknown, res: Response): string | undefined {

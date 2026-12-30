@@ -3,30 +3,30 @@ import { useEffect, useMemo } from 'react';
 
 import { commentService, type NewComment } from '@/client/api/commentService';
 import { type NewQuestion, questionService } from '@/client/api/questionService';
-import { reviewService, type SavedReview } from '@/client/api/reviewService';
+import { reviewService, type VersionedReview } from '@/client/api/reviewService';
 import { sendService } from '@/client/api/sendService';
 import { useReviewAddress } from '@/client/page/ReviewAddressContext';
 
-const NOTHING_YET: SavedReview = {
+const NOTHING_YET: VersionedReview = {
   version: -1,
   comments: [],
   rounds: [],
   questions: [],
-  hidden: [],
+  hiddenGlobs: [],
 };
 const REVIEW_KEY = ['review'];
 
 const keepNewest = (shown: unknown, next: unknown) =>
-  shown && (next as SavedReview).version <= (shown as SavedReview).version ? shown : next;
+  shown && (next as VersionedReview).version <= (shown as VersionedReview).version ? shown : next;
 
-function useAction<Args extends unknown[], Answer extends SavedReview>(
+function useAction<Args extends unknown[], Answer extends VersionedReview>(
   action: (review: string, ...args: Args) => Promise<Answer>,
 ) {
   const review = useReviewAddress();
   const cache = useQueryClient();
   const { mutateAsync } = useMutation({
     mutationFn: (args: Args) => action(review, ...args),
-    onSuccess: (saved) => cache.setQueryData<SavedReview>(REVIEW_KEY, saved),
+    onSuccess: (saved) => cache.setQueryData<VersionedReview>(REVIEW_KEY, saved),
   });
   return mutateAsync;
 }

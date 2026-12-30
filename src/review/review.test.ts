@@ -20,11 +20,11 @@ describe('Review', () => {
   );
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: repoPath, env, stdio: 'pipe' });
-  const open = (key = 'key') => {
-    const store = ReviewStore.in(new Worktree(repoPath));
+  const open = (selectionKey = 'key') => {
+    const store = ReviewStore.forWorktree(new Worktree(repoPath));
     const opened: OpenReview = {
       id: 'a1b2',
-      key,
+      selectionKey,
       repoPath,
       branch: 'main',
       hue: 0,
@@ -38,7 +38,7 @@ describe('Review', () => {
     store.writeOpen(opened);
     return new Review(store, opened);
   };
-  const again = () => new Review(ReviewStore.in(new Worktree(repoPath)), review.open);
+  const again = () => new Review(ReviewStore.forWorktree(new Worktree(repoPath)), review.open);
 
   const say = (author: string, body: string, more: object = {}) =>
     review.add(
@@ -72,8 +72,8 @@ describe('Review', () => {
   it('hides files in this review only, and still does after a relaunch', () => {
     review.hide(['*.lock']);
     review.hide(['*.lock', 'gen/**']);
-    expect(open().contents.hidden).toEqual(['*.lock', 'gen/**']);
-    expect(open('another review').contents.hidden).toEqual([]);
+    expect(open().contents.hiddenGlobs).toEqual(['*.lock', 'gen/**']);
+    expect(open('another review').contents.hiddenGlobs).toEqual([]);
   });
 
   it('puts what was written in the round it is sent in, and answers in the round they answer', () => {
@@ -87,7 +87,7 @@ describe('Review', () => {
 
     review.endRound();
     expect(rounds()).toEqual([[1, 1, 2]]);
-    expect(review.contents.rounds.map(({ n, send }) => [n, send])).toEqual([
+    expect(review.contents.rounds.map(({ number: n, sendNumber: send }) => [n, send])).toEqual([
       [1, 1],
       [2, 2],
     ]);
@@ -116,9 +116,9 @@ describe('Review', () => {
 
   it('is done with a round once the agent waits for the send after it', () => {
     review.endRound();
-    review.agentIsWaiting();
+    review.recordAgentWaiting();
     expect(review.contents.rounds[0]?.doneAt).toBeUndefined();
-    review.agentIsWaiting(1);
+    review.recordAgentWaiting(1);
     expect(review.contents.rounds[0]?.doneAt).toBeDefined();
   });
 
@@ -140,7 +140,7 @@ describe('Review', () => {
 
     review = open();
     expect(review.contents).toEqual(before);
-    expect(review.submissions().count).toBe(2);
+    expect(review.agentStatus().sendCount).toBe(2);
   });
 
   it('counts each change, so a page knows to load again', () => {
@@ -173,7 +173,7 @@ describe('Review', () => {
     say('User', 'Mine too');
     expect(other.contents).toEqual(review.contents);
     expect(review.contents).toMatchObject({
-      hidden: ['*.lock'],
+      hiddenGlobs: ['*.lock'],
       comments: [{ messages: [{ body: 'Mine too' }] }],
     });
   });
@@ -189,19 +189,19 @@ describe('Review', () => {
   describe('the agent', () => {
     beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
     afterEach(() => void vi.useRealTimers());
-    const agent = () => getAgentState(again().submissions());
+    const agent = () => getAgentState(again().agentStatus());
 
     it('works on a send from listening until it waits again', () => {
-      review.agentIsListening();
+      review.recordAgentListening();
       expect(agent()).toBe('listening');
       review.endRound();
       expect(agent()).toBe('working');
-      review.agentIsWaiting(1);
+      review.recordAgentWaiting(1);
       expect(agent()).toBe('listening');
     });
 
     it('is away once it stops listening, and a send then finds nobody', () => {
-      review.agentIsListening();
+      review.recordAgentListening();
       vi.setSystemTime(Date.now() + 5000);
       expect(agent()).toBe('away');
       review.endRound();
@@ -209,33 +209,33 @@ describe('Review', () => {
     });
 
     it('is at work on any other command, unless it is waiting on the reviewer', () => {
-      review.agentIsListening();
-      review.agentIsWorking();
+      review.recordAgentListening();
+      review.recordAgentWorking();
       expect(agent()).toBe('listening');
       vi.setSystemTime(Date.now() + 5000);
-      review.agentIsWorking();
+      review.recordAgentWorking();
       expect(agent()).toBe('working');
     });
 
     it('is working for the page without telling it to load again', () => {
       const { version } = review;
-      review.agentIsWorking();
+      review.recordAgentWorking();
       expect(review.version).toBe(version);
     });
   });
 
   describe('immediate questions', () => {
     const spot = { file: 'a.ts', start: 1, end: 2 };
-    const ask = (more: object = {}) => review.ask({ ...spot, body: 'why two?', ...more });
+    const ask = (more: object = {}) => review.askQuestion({ ...spot, body: 'why two?', ...more });
 
     it('go to the agent once each, without a round', () => {
       const { id } = ask();
-      expect(review.submissions().questions).toBe(1);
+      expect(review.agentStatus().untakenQuestionCount).toBe(1);
       expect(review.takeQuestions().text).toContain('why two?');
       expect(review.takeQuestions().text).toBe('');
       expect(review.contents.rounds).toEqual([]);
 
-      review.answer(id, 'Because.');
+      review.answerQuestion(id, 'Because.');
       ask({ id, body: 'and three?' });
       const next = review.takeQuestions().text;
       expect(next).toContain('and three?');
@@ -253,26 +253,26 @@ describe('Review', () => {
     it('hold their code back from a round until dropped', () => {
       const { id } = ask();
       review.endRound();
-      expect(review.text()).toContain('- a.ts:L1-L2');
-      review.drop(id);
-      expect(review.text()).toBe('');
+      expect(review.textForAgent()).toContain('- a.ts:L1-L2');
+      review.dropQuestion(id);
+      expect(review.textForAgent()).toBe('');
     });
 
     it('turn into a comment, come back if it is removed, and are gone once it is sent', () => {
       const { id } = ask();
-      review.answer(id, 'Use a queue.');
+      review.answerQuestion(id, 'Use a queue.');
       const answerId = review.contents.questions[0]?.messages[1]?.id ?? '';
-      review.build(id, answerId, 'Keep it small.');
+      review.buildQuestion(id, answerId, 'Keep it small.');
       const [comment] = review.contents.comments;
       expect(comment?.messages[0]?.body).toBe(
         'Build this: why two?\n\nUse a queue.\n\nKeep it small.',
       );
-      expect(review.text()).not.toContain('Still being designed');
+      expect(review.textForAgent()).not.toContain('Still being designed');
 
       review.remove(comment?.id ?? '');
-      expect(review.text()).toContain('Still being designed');
+      expect(review.textForAgent()).toContain('Still being designed');
 
-      review.build(id, answerId, '');
+      review.buildQuestion(id, answerId, '');
       review.endRound();
       expect(review.contents.questions).toEqual([]);
     });
@@ -287,7 +287,7 @@ describe('Review', () => {
     it('need text and a place', () => {
       expect(() => ask({ body: '' })).toThrow('needs text');
       expect(() => ask({ file: '' })).toThrow('a place');
-      expect(() => review.answer('nope', 'x')).toThrow('No immediate question nope');
+      expect(() => review.answerQuestion('nope', 'x')).toThrow('No immediate question nope');
     });
   });
 });

@@ -10,7 +10,8 @@ type Options = {
   describe: () => Partial<DiffResponse>;
 };
 
-export function diffRoutes({ diff, codeVersion, onLoad, describe }: Options): Router {
+export function diffRoutes(options: Options): Router {
+  const { diff, codeVersion, onLoad, describe } = options;
   const router = Router();
 
   router.get('/api/diff', async (req, res) => {

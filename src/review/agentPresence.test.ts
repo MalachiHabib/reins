@@ -19,9 +19,9 @@ it('keeps when the work began, and stops once it has been quiet for a while', ()
   expect(atWork(still).workingSince).not.toBe(started.workingSince);
 });
 
-it('is listening for a few seconds after it was last heard', () => {
-  const heardAt = Date.now();
-  expect(isListening(heardAt)).toBe(true);
+it('is listening for a few seconds after it last said so', () => {
+  const lastListeningAt = Date.now();
+  expect(isListening(lastListeningAt)).toBe(true);
   vi.advanceTimersByTime(5000);
-  expect(isListening(heardAt)).toBe(false);
+  expect(isListening(lastListeningAt)).toBe(false);
 });

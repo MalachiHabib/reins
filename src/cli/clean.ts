@@ -10,7 +10,7 @@ import { failCommand } from '@/cli/command';
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
-async function isConfirmed(): Promise<boolean> {
+async function askToConfirm(): Promise<boolean> {
   if (!process.stdin.isTTY) {
     throw new Error(
       'Nothing was deleted. Run it in a terminal, or add --yes to skip the question.',
@@ -29,12 +29,12 @@ export function createCleanCommand(): Command {
   return new Command('clean')
     .description('Close every review and delete all saved comments and rounds, in every repo')
     .option('-y, --yes', 'delete without asking')
-    .action(async ({ yes }: { yes?: boolean }) => {
+    .action(async (options: { yes?: boolean }) => {
       try {
         const saved = findSavedReviews({ near: process.cwd() });
         if (saved.length > 0) {
           console.log('Saved reviews:');
-          for (const { gitDir, files, refs } of saved) {
+          for (const { gitFolder: gitDir, files, refs } of saved) {
             console.log(
               `  ${gitDir}: ${count(files.length, 'review')}, ${count(refs.length, 'code snapshot')}`,
             );
@@ -43,7 +43,7 @@ export function createCleanCommand(): Command {
           console.log('No saved reviews found.');
         }
         console.log('Every open review closes too. Your settings and your code stay.');
-        if (!yes && !(await isConfirmed())) {
+        if (!options.yes && !(await askToConfirm())) {
           console.log('Nothing was deleted.');
           return;
         }

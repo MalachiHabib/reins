@@ -20,10 +20,10 @@ export type ThreadHistory = {
   end: number;
   segments: ThreadSegment[];
   removedIn?: number;
-  at: Record<number, { start: number; end: number }>;
+  rangeAfterRound: Record<number, { start: number; end: number }>;
 };
 
-export type Stop = { round: number; commit: string };
+export type RoundSnapshot = { round: number; commit: string };
 
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
@@ -133,21 +133,21 @@ function countChanges(hunks: Hunk[]) {
 export function buildThreadHistory(
   start: number,
   end: number,
-  stops: Stop[],
+  snapshots: RoundSnapshot[],
   patchFor: (from: string, to: string) => string,
 ): ThreadHistory {
   let range = { start, end };
   const segments: ThreadSegment[] = [];
-  const at: ThreadHistory['at'] = {};
+  const rangeAfterRound: ThreadHistory['rangeAfterRound'] = {};
   let removedIn: number | undefined;
-  for (let index = 0; index + 1 < stops.length; index += 1) {
-    const from = stops[index];
-    const to = stops[index + 1];
+  for (let index = 0; index + 1 < snapshots.length; index += 1) {
+    const from = snapshots[index];
+    const to = snapshots[index + 1];
     if (!from || !to) {
       continue;
     }
     if (from.commit === to.commit) {
-      at[from.round] = range;
+      rangeAfterRound[from.round] = range;
       continue;
     }
     const hunks = parseHunks(patchFor(from.commit, to.commit));
@@ -165,9 +165,14 @@ export function buildThreadHistory(
       removedIn = from.round;
     }
     range = followRange(hunks, range.start, range.end);
-    at[from.round] = range;
+    rangeAfterRound[from.round] = range;
   }
-  return { ...range, segments, at, ...(removedIn === undefined ? {} : { removedIn }) };
+  return {
+    ...range,
+    segments,
+    rangeAfterRound,
+    ...(removedIn === undefined ? {} : { removedIn }),
+  };
 }
 
 export function hunksHolding(contextPatch: string, changes: Hunk[], path: string): string {

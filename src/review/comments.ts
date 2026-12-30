@@ -6,14 +6,16 @@ import type { Comment, Message } from '@/review/model';
 
 export const WHOLE_REVIEW = 'general';
 
-export function placeOf({ on }: Pick<Comment, 'on'>): string {
+export function formatPlace(comment: Pick<Comment, 'on'>): string {
+  const { on } = comment;
   if (on === 'review') {
     return WHOLE_REVIEW;
   }
   return `${on.file}:L${on.start}${on.end === on.start ? '' : `-L${on.end}`}`;
 }
 
-export function isNamed({ id, on }: Comment, name: string): boolean {
+export function isNamed(comment: Comment, name: string): boolean {
+  const { id, on } = comment;
   if (name === id) {
     return true;
   }
@@ -26,17 +28,18 @@ export function isNamed({ id, on }: Comment, name: string): boolean {
 const isSamePlace = (one: Comment['on'], other: Comment['on'] | undefined): boolean =>
   one === 'review' || other === 'review' || !other
     ? one === other
-    : placeOf({ on: one }) === placeOf({ on: other }) && one.side === other.side;
+    : formatPlace({ on: one }) === formatPlace({ on: other }) && one.side === other.side;
 
-const isSameMessage = (message: Message, { id, author, body, at }: NewComment): boolean =>
-  message.id === id ||
-  ((message.author ?? '') === (author ?? '') &&
-    message.body === body &&
-    (at === undefined || message.at === at));
+const isSameMessage = (message: Message, added: NewComment): boolean =>
+  message.id === added.id ||
+  ((message.author ?? '') === (added.author ?? '') &&
+    message.body === added.body &&
+    (added.at === undefined || message.at === added.at));
 
-const lastAt = ({ messages }: Comment) => messages.at(-1)?.at ?? '';
+const lastAt = (comment: Comment) => comment.messages.at(-1)?.at ?? '';
 
-function findTarget(comments: Comment[], { threadId, on }: NewComment): Comment | undefined {
+function findTarget(comments: Comment[], added: NewComment): Comment | undefined {
+  const { threadId, on } = added;
   if (threadId) {
     return comments.find(({ id }) => id === threadId);
   }
@@ -48,22 +51,23 @@ function findTarget(comments: Comment[], { threadId, on }: NewComment): Comment 
     );
 }
 
-export function addComments(existing: Comment[], added: NewComment[], round: number) {
+export function addComments(existing: Comment[], added: NewComment[], lastRoundNumber: number) {
   let comments = existing;
   const ids: string[] = [];
   const warnings: string[] = [];
+
   for (const item of added) {
     const message: Message = {
       id: item.id ?? createId(),
       author: item.author,
       body: item.body,
       at: item.at ?? new Date().toISOString(),
-      ...(!isReviewer(item.author) && { round }),
+      ...(!isReviewer(item.author) && { round: lastRoundNumber }),
     };
     if (item.isReply) {
       const target = findTarget(comments, item);
       if (!target) {
-        const where = item.threadId ?? (item.on ? placeOf({ on: item.on }) : '');
+        const where = item.threadId ?? (item.on ? formatPlace({ on: item.on }) : '');
         warnings.push(`Skipped a reply to ${where} because there is no comment there.`);
         continue;
       }

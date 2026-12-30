@@ -11,7 +11,7 @@ const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 const isReady = (round: Round, rounds: Round[]) =>
-  round.doneAt !== undefined || rounds.some((other) => other.n > round.n);
+  round.doneAt !== undefined || rounds.some((other) => other.number > round.number);
 
 function useSeenRounds(reviewKey: string) {
   const [seen, setSeen] = useState<number[]>(() => {
@@ -45,7 +45,7 @@ export function useRoundStep(rounds: Round[]) {
     }
     opened.current = true;
     const ready = [...rounds].toReversed().find((round) => isReady(round, rounds));
-    setStep(ready?.n ?? null);
+    setStep(ready?.number ?? null);
   }, [rounds]);
   return [step, setStep] as const;
 }
@@ -56,8 +56,8 @@ export function useArrival(rounds: Round[], step: number | null) {
   const [arrived, setArrived] = useState<number | null>(null);
   const wasReady = useRef<boolean | null>(null);
   useEffect(() => {
-    if (wasReady.current === false && latestReady && latest && step !== latest.n) {
-      setArrived(latest.n);
+    if (wasReady.current === false && latestReady && latest && step !== latest.number) {
+      setArrived(latest.number);
     }
     wasReady.current = latestReady;
   }, [latestReady, latest, step]);
@@ -108,12 +108,12 @@ export function ArrivalCard({
   }, [onOpen, areShortcutsOn]);
   return (
     <FloatingWindow
-      label={`Round ${round.n} is ready`}
+      label={`Round ${round.number} is ready`}
       title={
         <>
           <span className="h-2 w-2 shrink-0 rounded-full bg-[#a371f7]" />
           <span className="text-sm font-semibold text-github-text-primary">
-            Round {round.n} is ready
+            Round {round.number} is ready
           </span>
         </>
       }
@@ -129,7 +129,7 @@ export function ArrivalCard({
           onClick={onOpen}
           className="flex w-full items-center justify-center gap-2 rounded-md bg-github-accent py-1.5 text-sm font-semibold text-white"
         >
-          Open round {round.n} <CornerDownLeft size={13} />
+          Open round {round.number} <CornerDownLeft size={13} />
         </button>
       </div>
     </FloatingWindow>
@@ -157,11 +157,11 @@ export function RoundSteps({
   reviewKey: string;
 }) {
   const { seen, markSeen } = useSeenRounds(reviewKey);
-  const current = rounds.find((round) => round.n === step);
+  const current = rounds.find((round) => round.number === step);
   const currentReady = current ? isReady(current, rounds) : false;
   useEffect(() => {
     if (current && currentReady) {
-      markSeen(current.n);
+      markSeen(current.number);
     }
   });
 
@@ -173,7 +173,7 @@ export function RoundSteps({
     }
   }, [step, rounds.length]);
 
-  const steps: (number | null)[] = [null, ...rounds.map((round) => round.n)];
+  const steps: (number | null)[] = [null, ...rounds.map((round) => round.number)];
   const index = steps.indexOf(step);
   const go = (offset: number) => {
     const next = steps[index + offset];
@@ -222,9 +222,9 @@ export function RoundSteps({
         <ChevronLeft size={16} />
       </button>
       {steps.map((n, position) => {
-        const round = rounds.find((r) => r.n === n);
+        const round = rounds.find((r) => r.number === n);
         const ready = round ? isReady(round, rounds) : true;
-        const isNew = round && ready && !seen.includes(round.n);
+        const isNew = round && ready && !seen.includes(round.number);
         const isPicked = n === step;
         return (
           <div key={n ?? 'whole'} className="flex shrink-0 items-center">

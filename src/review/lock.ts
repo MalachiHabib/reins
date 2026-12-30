@@ -5,10 +5,10 @@ const PAUSE_MS = 20;
 const ATTEMPTS = 1000;
 const ABANDONED_AFTER_MS = 60_000;
 
-export function withLock<T>(file: string, act: () => T): T {
+export function withLock<T>(file: string, action: () => T): T {
   takeLock(file);
   try {
-    return act();
+    return action();
   } finally {
     rmSync(file, { force: true });
   }

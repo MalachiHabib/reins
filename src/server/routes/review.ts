@@ -26,7 +26,8 @@ function globs(req: Request): string[] {
   return raw.map((glob) => glob.trim());
 }
 
-export function reviewRoutes({ review, changes, diff }: Options): Router {
+export function reviewRoutes(options: Options): Router {
+  const { review, changes, diff } = options;
   const router = Router();
   const contents = () => ({ version: review.version, ...review.contents });
 
@@ -55,34 +56,34 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     res.json(changes.histories());
   });
   router.get('/api/rounds/:n/also', (req, res) => {
-    res.json({ files: changes.unexplained(Number(req.params.n)) });
+    res.json({ files: changes.changesOutsideThreads(Number(req.params.n)) });
   });
   router.get('/api/rounds/:n/changes', (req, res) => {
-    res.json({ files: changes.since(Number(req.params.n)) });
+    res.json({ files: changes.linesChangedSince(Number(req.params.n)) });
   });
   router.get('/api/rounds/:n/diff', (req, res) => {
-    res.json({ files: changes.diff(Number(req.params.n)) });
+    res.json({ files: changes.filesChangedIn(Number(req.params.n)) });
   });
 
   router.post('/api/questions', async (req, res) => {
     const { id, start, end } = (req.body ?? {}) as Partial<CodeSpot> & { id?: string };
     const spot = { file: text(req, 'file'), start: Number(start), end: Number(end) };
-    const name = await nameAt(diff, spot.file, spot.start);
-    const question = review.ask({
+    const enclosingName = await nameAt(diff, spot.file, spot.start);
+    const question = review.askQuestion({
       ...spot,
       id,
-      name,
+      enclosingName,
       body: text(req, 'body'),
       viewing: text(req, 'viewing'),
     });
     res.json({ ...contents(), question });
   });
   router.post('/api/questions/:id/build', (req, res) => {
-    review.build(req.params.id, text(req, 'answerId'), text(req, 'note'));
+    review.buildQuestion(req.params.id, text(req, 'answerId'), text(req, 'note'));
     res.json(contents());
   });
   router.delete('/api/questions/:id', (req, res) => {
-    review.drop(req.params.id);
+    review.dropQuestion(req.params.id);
     res.json(contents());
   });
 

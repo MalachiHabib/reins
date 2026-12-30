@@ -7,7 +7,7 @@ import {
   formatOpenQuestions,
   formatQuestion,
   isOpenQuestion,
-  isWaiting,
+  isUnanswered,
 } from '@/review/immediateQuestions';
 
 const question: ImmediateQuestion = {
@@ -15,7 +15,7 @@ const question: ImmediateQuestion = {
   file: 'src/cache.ts',
   start: 4,
   end: 9,
-  name: 'read',
+  enclosingName: 'read',
   messages: [
     { id: 'm1', from: 'reviewer', body: 'why a cache?', at: '' },
     { id: 'm2', from: 'agent', body: 'It saves a query.', at: '' },
@@ -44,8 +44,8 @@ describe('immediate questions', () => {
   });
 
   it('waits only while the reviewer asked last', () => {
-    expect(isWaiting(question)).toBe(true);
-    expect(isWaiting({ ...question, messages: question.messages.slice(0, 2) })).toBe(false);
+    expect(isUnanswered(question)).toBe(true);
+    expect(isUnanswered({ ...question, messages: question.messages.slice(0, 2) })).toBe(false);
   });
 
   it('builds a comment from the answer, the question it answers and a last note', () => {

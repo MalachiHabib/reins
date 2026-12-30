@@ -55,13 +55,13 @@ export async function markFilesIntentToAdd(git: SimpleGit, files: string[]): Pro
 }
 
 export async function promptUser(message: string): Promise<boolean> {
-  const rl = createInterface({
+  const prompt = createInterface({
     input: process.stdin,
     output: process.stdout,
   });
 
-  const answer = await rl.question(message);
-  rl.close();
+  const answer = await prompt.question(message);
+  prompt.close();
 
   const trimmed = answer.trim().toLowerCase();
   return trimmed === '' || ['y', 'yes'].includes(trimmed);

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LookPlace } from '@/git/lookAround';
 import type { ImmediateQuestion, CodeSpot } from '@/review/model';
 import type { AgentState } from '@/review/agentStatus';
-import { isWaiting } from '@/review/immediateQuestions';
+import { isUnanswered } from '@/review/immediateQuestions';
 import { LookContext, type OpenLook } from '@/client/looks/LookContext';
 import type { LookView } from '@/client/api/lookService';
 import { useLookView } from '@/client/looks/useLookView';
@@ -46,7 +46,7 @@ export function LookPane(props: LookPaneProps) {
   const loaded = useLookView(
     at?.file ?? spot.file,
     at?.line ?? spot.start,
-    at ? undefined : question?.name,
+    at ? undefined : question?.enclosingName,
     props.version,
   );
   const view = loaded?.view;
@@ -339,7 +339,7 @@ function Conversation({
               <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
             </li>
           ))}
-          {question && isWaiting(question) && (
+          {question && isUnanswered(question) && (
             <li role="status" className="text-xs text-github-text-muted">
               {WAITING[agent]}
             </li>

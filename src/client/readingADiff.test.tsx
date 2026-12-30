@@ -344,7 +344,7 @@ it('hides noise by pattern, by import and by whitespace', async () => {
   fireEvent.change(patterns, { target: { value: ' c.ts \n\n' } });
   fireEvent.blur(patterns);
   await waitFor(() => expect(filesShown()).toEqual(['b.ts']));
-  expect((await review.call<ReviewContents>('GET', 'review')).hidden).toEqual(['c.ts']);
+  expect((await review.call<ReviewContents>('GET', 'review')).hiddenGlobs).toEqual(['c.ts']);
 
   const wish = screen.getByLabelText("Describe what you don't want to see");
   fireEvent.change(wish, { target: { value: 'generated code' } });

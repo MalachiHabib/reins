@@ -188,8 +188,8 @@ it('hiding files in one review leaves the others alone', async () => {
   const other = await openOn('older');
   await agent(createNoiseCommand(), 'hide', '--review', review, '*.lock');
 
-  expect((await page(review).contents()).hidden).toEqual(['*.lock']);
-  expect((await page(other).contents()).hidden).toEqual([]);
+  expect((await page(review).contents()).hiddenGlobs).toEqual(['*.lock']);
+  expect((await page(other).contents()).hiddenGlobs).toEqual([]);
 });
 
 it('the agent answers a question about the code', async () => {

@@ -6,7 +6,7 @@ import {
   jsonOption,
   type JsonOption,
   printResult,
-  reviewForAgent,
+  findReviewAndRecordWork,
   reviewOption,
 } from '@/cli/command';
 
@@ -21,12 +21,12 @@ export function createCommitCommand(): Command {
     .addOption(reviewOption())
     .requiredOption('--message <message>', 'the proposed commit message')
     .addOption(jsonOption())
-    .action((opts: ForReview & { message: string } & JsonOption) => {
+    .action((options: ForReview & { message: string } & JsonOption) => {
       try {
-        reviewForAgent(opts).commit.propose(opts.message.trim());
-        printResult(opts, 'Proposed. Wait for the reviewer with `reins comment wait`.');
+        findReviewAndRecordWork(options).commit.propose(options.message.trim());
+        printResult(options, 'Proposed. Wait for the reviewer with `reins comment wait`.');
       } catch (error) {
-        failCommand(error, opts);
+        failCommand(error, options);
       }
     });
 

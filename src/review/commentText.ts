@@ -1,15 +1,16 @@
 import { hasSuggestionBlock, parseSuggestionBlocks } from '@/utils/suggestionUtils';
 
-import { placeOf } from '@/review/comments';
+import { formatPlace } from '@/review/comments';
 import type { Comment } from '@/review/model';
 
 export const isPlanPath = (path: string): boolean => path.startsWith('plan:');
 
-function formatPlace({ on, code }: Comment): string {
+function formatCommentHeading(comment: Comment): string {
+  const { on, code } = comment;
   if (on === 'review') {
     return 'General';
   }
-  const place = `${placeOf({ on })}${on.side === 'old' ? ' (old)' : ''}`;
+  const place = `${formatPlace({ on })}${on.side === 'old' ? ' (old)' : ''}`;
   return isPlanPath(on.file) && code ? `${place}\n${code.replaceAll(/^/gm, '> ')}` : place;
 }
 
@@ -47,7 +48,7 @@ function formatCommentContent(body: string, codeContent?: string): string {
 
 export const formatComment = (comment: Comment): string =>
   [
-    formatPlace(comment),
+    formatCommentHeading(comment),
     ...comment.messages.flatMap(({ author, body }, index) => [
       ...(index > 0 ? [`Reply ${index} (${author?.trim() || 'Unknown'})`] : []),
       formatCommentContent(body, comment.code),

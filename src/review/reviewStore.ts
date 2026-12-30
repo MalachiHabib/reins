@@ -12,12 +12,12 @@ import { withLock } from '@/review/lock';
 import type { ReviewContents } from '@/review/model';
 
 export type SavedReview = ReviewContents & {
-  sends: number;
+  sendCount: number;
 };
 
 export type OpenReview = {
   id: string;
-  key: string;
+  selectionKey: string;
   repoPath: string;
   branch: string;
   hue: number;
@@ -33,8 +33,8 @@ const nothingSaved = (): SavedReview => ({
   comments: [],
   rounds: [],
   questions: [],
-  hidden: [],
-  sends: 0,
+  hiddenGlobs: [],
+  sendCount: 0,
 });
 
 export class ReviewStore {
@@ -43,7 +43,7 @@ export class ReviewStore {
     readonly worktree: Worktree,
   ) {}
 
-  static in(worktree: Worktree): ReviewStore {
+  static forWorktree(worktree: Worktree): ReviewStore {
     const folder = worktree.gitPath('reins');
     if (!folder) {
       throw new Error(`${worktree.path} is not in a git repository`);
@@ -51,27 +51,27 @@ export class ReviewStore {
     return new ReviewStore(folder, worktree);
   }
 
-  static openIn(folder: string): OpenReview[] {
+  static listOpenIn(folder: string): OpenReview[] {
     return listFolder(join(folder, 'open'))
       .filter((name) => name.endsWith('.json'))
       .map((name) => readJson(join(folder, 'open', name)) as OpenReview | undefined)
       .filter((open) => open !== undefined);
   }
 
-  locked<T>(act: () => T): T {
-    return withLock(join(this.folder, 'lock'), act);
+  whileLocked<T>(action: () => T): T {
+    return withLock(join(this.folder, 'lock'), action);
   }
 
-  read(selectionKey: string): SavedReview {
+  readSaved(selectionKey: string): SavedReview {
     const saved = readJson(this.savedFile(selectionKey)) as Partial<SavedReview> | undefined;
     return { ...nothingSaved(), ...saved };
   }
 
-  write(selectionKey: string, review: SavedReview): void {
+  writeSaved(selectionKey: string, review: SavedReview): void {
     writeJson(this.savedFile(selectionKey), review);
   }
 
-  clear(selectionKey: string): void {
+  deleteSaved(selectionKey: string): void {
     rmSync(this.savedFile(selectionKey), { force: true });
   }
 
@@ -79,34 +79,34 @@ export class ReviewStore {
     return readJson(this.openFile(id)) as OpenReview | undefined;
   }
 
-  openOn(selectionKey: string): OpenReview[] {
-    return ReviewStore.openIn(this.folder).filter(({ key }) => key === selectionKey);
+  readOpenWithSelection(selectionKey: string): OpenReview[] {
+    return ReviewStore.listOpenIn(this.folder).filter((open) => open.selectionKey === selectionKey);
   }
 
   writeOpen(open: OpenReview): void {
     writeJson(this.openFile(open.id), open);
   }
 
-  close(id: string): void {
+  deleteOpen(id: string): void {
     rmSync(this.openFile(id), { force: true });
-    rmSync(this.heardFile(id), { force: true });
+    rmSync(this.listeningFile(id), { force: true });
   }
 
-  heardAt(id: string): number {
-    return Number(readJson(this.heardFile(id)) ?? 0);
+  lastListeningAt(id: string): number {
+    return Number(readJson(this.listeningFile(id)) ?? 0);
   }
 
-  hear(id: string): void {
-    writeJson(this.heardFile(id), Date.now());
+  recordListening(id: string): void {
+    writeJson(this.listeningFile(id), Date.now());
   }
 
   snapshotNow(): string | undefined {
     return this.worktree.snapshot();
   }
 
-  keep(selectionKey: string, label: string | number, commit: string | undefined): void {
-    if (commit) {
-      this.worktree.keepSnapshot(`${this.nameFor(selectionKey)}/${label}`, commit);
+  keepSnapshot(selectionKey: string, label: string | number, snapshot: string | undefined): void {
+    if (snapshot) {
+      this.worktree.keepSnapshot(`${this.nameFor(selectionKey)}/${label}`, snapshot);
     }
   }
 
@@ -125,8 +125,8 @@ export class ReviewStore {
     return join(this.folder, 'open', `${id}.json`);
   }
 
-  private heardFile(id: string): string {
-    return join(this.folder, 'open', `${id}.heard`);
+  private listeningFile(id: string): string {
+    return join(this.folder, 'open', `${id}.listening`);
   }
 }
 

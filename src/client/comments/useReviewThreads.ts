@@ -35,7 +35,7 @@ export function useReviewThreads({
     [navigableFiles],
   );
 
-  const latest = rounds.at(-1)?.n ?? 0;
+  const latest = rounds.at(-1)?.number ?? 0;
   const normalizedThreads = useMemo<CommentThread[]>(
     () =>
       comments.map(({ id, on, code, messages }) => {

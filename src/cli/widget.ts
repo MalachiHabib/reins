@@ -11,7 +11,7 @@ import {
   jsonOption,
   type JsonOption,
   printResult,
-  reviewForAgent,
+  findReviewAndRecordWork,
   reviewOption,
 } from '@/cli/command';
 
@@ -114,10 +114,10 @@ export function createWidgetCommand(): Command {
     )
     .argument('<files...>', 'widget files to attach')
     .addOption(reviewOption())
-    .action((files: string[], opts: ForReview) => {
+    .action((files: string[], options: ForReview) => {
       try {
         const attached = files.map((file) => resolve(file));
-        reviewForAgent(opts).attachWidgets(attached);
+        findReviewAndRecordWork(options).attachWidgets(attached);
         console.log(JSON.stringify({ success: true, attached }));
       } catch (error) {
         failCommand(error);

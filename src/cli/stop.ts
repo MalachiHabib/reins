@@ -16,12 +16,13 @@ export function createStopCommand(): Command {
     .description('Close a review. Its comments stay saved for the next launch')
     .addOption(reviewOption())
     .addOption(jsonOption())
-    .action(({ review, ...output }: ForReview & JsonOption) => {
+    .action((options: ForReview & JsonOption) => {
       try {
+        const { review } = options;
         findReview(review, { near: process.cwd() }).close();
-        printResult(output, `Closed review ${review}.`, { closed: review });
+        printResult(options, `Closed review ${review}.`, { closed: review });
       } catch (error) {
-        failCommand(error, output);
+        failCommand(error, options);
       }
     });
 }

@@ -6,7 +6,7 @@ import {
   jsonOption,
   type JsonOption,
   printResult,
-  reviewForAgent,
+  findReviewAndRecordWork,
   reviewOption,
 } from '@/cli/command';
 import { detectStdinSource, readStdin } from '@/cli/utils';
@@ -23,13 +23,13 @@ export function createQuestionCommand(): Command {
     .argument('[body]', 'the answer (default: stdin)')
     .addOption(reviewOption())
     .addOption(jsonOption())
-    .action(async (id: string, body: string | undefined, opts: ForReview & JsonOption) => {
+    .action(async (id: string, body: string | undefined, options: ForReview & JsonOption) => {
       try {
         const text = body ?? (detectStdinSource() === 'tty' ? '' : await readStdin());
-        reviewForAgent(opts).answer(id, text.trim());
-        printResult(opts, 'Answered. Wait for the reviewer with `reins comment wait`.');
+        findReviewAndRecordWork(options).answerQuestion(id, text.trim());
+        printResult(options, 'Answered. Wait for the reviewer with `reins comment wait`.');
       } catch (error) {
-        failCommand(error, opts);
+        failCommand(error, options);
       }
     });
 

@@ -58,7 +58,7 @@ type Peek = { kind: 'ask' } | { kind: 'also'; file: string };
 export function RoundAsks(props: Props) {
   const { n, threads, rounds, histories, diagramSource, reviewKey } = props;
   const split = useMemo(() => splitRounds(threads, rounds), [threads, rounds]);
-  const content = split.contents.find((c) => c.round.n === n);
+  const content = split.contents.find((c) => c.round.number === n);
   const asks = useMemo(() => (content ? asksOf(content, histories) : []), [content, histories]);
   const { markOf, setMark, linkComment, isLinked } = useAskMarks(reviewKey);
 
@@ -214,11 +214,11 @@ export function RoundAsks(props: Props) {
   const settledCount = ids.filter((id) => isSettled(id)).length;
   const isLatest = !content.next;
   const openAsks: OpenAsk[] = split.contents
-    .filter((c) => c.round.n === n || (isLatest && c.round.n < n))
+    .filter((c) => c.round.number === n || (isLatest && c.round.number < n))
     .flatMap((c) =>
       asksOf(c, histories)
-        .filter((ask) => !isSettled(ask.part.thread.id, c.round.n))
-        .map((ask) => ({ n: c.round.n, ask })),
+        .filter((ask) => !isSettled(ask.part.thread.id, c.round.number))
+        .map((ask) => ({ n: c.round.number, ask })),
     );
   const peekAsk = peek?.kind === 'ask' ? currentAsk : undefined;
   const peekFile = peek?.kind === 'also' ? peek.file : peekAsk?.part.thread.file;
@@ -365,8 +365,8 @@ export function RoundAsks(props: Props) {
                 split.drafts.length === 0
               }
               commitVersion={props.commitVersion}
-              nextRound={rounds.find((r) => r.n === n + 1)}
-              isNextLatest={rounds.at(-1)?.n === n + 1}
+              nextRound={rounds.find((r) => r.number === n + 1)}
+              isNextLatest={rounds.at(-1)?.number === n + 1}
               onStep={props.onStep}
             />
           )}

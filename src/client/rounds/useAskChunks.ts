@@ -9,7 +9,7 @@ import { askPlace, contextChunk, focusChunks, type Ask } from '@/client/rounds/a
 
 export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | undefined) {
   const review = useReviewAddress();
-  const n = content.round.n;
+  const n = content.round.number;
   const file = ask.part.thread.file;
   const place = askPlace(file, history, n);
   const segment = history?.segments.find((s) => s.round === n);

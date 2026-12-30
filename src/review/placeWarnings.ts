@@ -1,7 +1,7 @@
 import type { DiffFile, DiffSide } from '@/types/diff';
 
 import type { NewComment } from '@/review/commentInput';
-import { placeOf } from '@/review/comments';
+import { formatPlace } from '@/review/comments';
 import { isPlanPath } from '@/review/commentText';
 import type { CommentPlace } from '@/review/model';
 
@@ -11,16 +11,14 @@ export type ReviewedFiles = {
   countLines: (file: DiffFile, side: DiffSide) => Promise<number | undefined>;
 };
 
-const isInDiff = ({ chunks }: DiffFile, { side, end }: CommentPlace): boolean =>
-  chunks.some(({ oldStart, oldLines, newStart, newLines }) => {
-    const [start, lines] = side === 'old' ? [oldStart, oldLines] : [newStart, newLines];
-    return end >= start && end < start + lines;
+const isInDiff = (file: DiffFile, place: CommentPlace): boolean =>
+  file.chunks.some(({ oldStart, oldLines, newStart, newLines }) => {
+    const [start, lines] = place.side === 'old' ? [oldStart, oldLines] : [newStart, newLines];
+    return place.end >= start && place.end < start + lines;
   });
 
-async function findProblem(
-  place: CommentPlace,
-  { isAttached, find, countLines }: ReviewedFiles,
-): Promise<string | undefined> {
+async function findProblem(place: CommentPlace, files: ReviewedFiles): Promise<string | undefined> {
+  const { isAttached, find, countLines } = files;
   if (isPlanPath(place.file) || isAttached(place.file)) {
     return undefined;
   }
@@ -60,7 +58,7 @@ export async function findPlaceWarnings(
     if (!problem) {
       continue;
     }
-    warnings.push(`${placeOf({ on })} ${problem}. The comment is saved, but shows on no line.`);
+    warnings.push(`${formatPlace({ on })} ${problem}. The comment is saved, but shows on no line.`);
   }
   return warnings;
 }

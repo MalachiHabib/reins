@@ -3,7 +3,7 @@ import { createId } from '@/utils/createId';
 import { REVIEWER_AUTHOR } from '@/utils/reviewProtocol';
 
 import { atWork, IDLE, isListening, isWorking } from '@/review/agentPresence';
-import type { Handoff, ReviewSubmissions, TakenQuestions } from '@/review/agentStatus';
+import type { Handoff, AgentStatus, TakenQuestions } from '@/review/agentStatus';
 import type { NewComment } from '@/review/commentInput';
 import { addComments, editMessage, isNamed, removeComment } from '@/review/comments';
 import { formatCommentsOutput } from '@/review/commentText';
@@ -13,7 +13,7 @@ import {
   formatOpenQuestions,
   formatQuestion,
   isOpenQuestion,
-  isWaiting,
+  isUnanswered,
 } from '@/review/immediateQuestions';
 import {
   type ImmediateQuestion,
@@ -25,22 +25,27 @@ import { findPlaceWarnings } from '@/review/placeWarnings';
 import type { OpenReview, ReviewStore, SavedReview } from '@/review/reviewStore';
 import { loadWidgetFiles, WidgetFiles } from '@/review/widgetFiles';
 
-type NewQuestion = CodeSpot & { id?: string; body: string; viewing?: string; name?: string };
+type NewQuestion = CodeSpot & {
+  id?: string;
+  body: string;
+  viewing?: string;
+  enclosingName?: string;
+};
 
-type Draft = { open: OpenReview; saved: SavedReview };
+type ReviewFiles = { open: OpenReview; saved: SavedReview };
 
 export class Review {
   readonly commit: CommitFlow;
   readonly widgets: WidgetFiles;
-  private draft: Draft | undefined;
-  private lastOpen: OpenReview;
+  private unsaved: ReviewFiles | undefined;
+  private lastReadOpen: OpenReview;
 
   constructor(
     private readonly store: ReviewStore,
     opened: OpenReview,
     private readonly diff = new ReviewedDiff(opened.options, store.worktree),
   ) {
-    this.lastOpen = opened;
+    this.lastReadOpen = opened;
     const { selection } = opened.options;
     this.widgets = new WidgetFiles(() => this.open.options);
     this.commit = new CommitFlow({
@@ -49,20 +54,20 @@ export class Review {
       read: () => this.open.commit,
       write: (commit) => this.changeOpen({ commit }),
       update: (act) => this.update(act),
-      wakeAgent: () => this.wakeAgent(),
+      startNextSend: () => this.startNextSend(),
     });
   }
 
   get id(): string {
-    return this.lastOpen.id;
+    return this.lastReadOpen.id;
   }
 
   get open(): OpenReview {
-    if (this.draft) {
-      return this.draft.open;
+    if (this.unsaved) {
+      return this.unsaved.open;
     }
-    this.lastOpen = this.store.readOpen(this.id) ?? this.lastOpen;
-    return this.lastOpen;
+    this.lastReadOpen = this.store.readOpen(this.id) ?? this.lastReadOpen;
+    return this.lastReadOpen;
   }
 
   get isOpen(): boolean {
@@ -70,7 +75,7 @@ export class Review {
   }
 
   get contents(): ReviewContents {
-    const { sends: _, ...contents } = this.saved;
+    const { sendCount: _, ...contents } = this.saved;
     return contents;
   }
 
@@ -81,13 +86,17 @@ export class Review {
   add(added: NewComment[]): { ids: string[]; warnings: string[] } {
     const snapshot = added.some(({ isReply }) => !isReply) ? this.store.snapshotNow() : undefined;
     return this.update(() => {
-      const { comments, ids, warnings } = addComments(this.saved.comments, added, this.round);
+      const { comments, ids, warnings } = addComments(
+        this.saved.comments,
+        added,
+        this.lastRoundNumber,
+      );
       if (comments !== this.saved.comments) {
-        const known = new Set(this.saved.comments.map(({ id }) => id));
-        this.store.keep(this.open.key, `t-${Date.now()}`, snapshot);
+        const existingIds = new Set(this.saved.comments.map(({ id }) => id));
+        this.store.keepSnapshot(this.open.selectionKey, `t-${Date.now()}`, snapshot);
         this.change({
           comments: comments.map((comment) =>
-            known.has(comment.id) ? comment : { ...comment, snapshot },
+            existingIds.has(comment.id) ? comment : { ...comment, snapshot },
           ),
         });
       }
@@ -127,11 +136,11 @@ export class Review {
     ).ids;
   }
 
-  text(): string {
+  textForAgent(): string {
     return [
       this.commentsText(),
       formatOpenQuestions(this.openQuestions()),
-      this.commit.textFor(this.saved.sends),
+      this.commit.textForSend(this.saved.sendCount),
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -141,7 +150,7 @@ export class Review {
     return {
       threads: this.saved.comments,
       held: this.openQuestions().map(({ id, file, start, end }) => ({ id, file, start, end })),
-      commit: this.commit.askFor(this.saved.sends),
+      commit: this.commit.taskForSend(this.saved.sendCount),
     };
   }
 
@@ -151,7 +160,7 @@ export class Review {
   }
 
   close(): void {
-    this.store.locked(() => this.store.close(this.id));
+    this.store.whileLocked(() => this.store.deleteOpen(this.id));
   }
 
   endRound(): void {
@@ -159,11 +168,11 @@ export class Review {
     const diagrams = this.widgets.diagrams();
     this.update(() => {
       this.commit.cancel();
-      const n = this.round + 1;
-      this.store.keep(this.open.key, n, snapshot);
+      const number = this.lastRoundNumber + 1;
+      this.store.keepSnapshot(this.open.selectionKey, number, snapshot);
       const round = {
-        n,
-        send: this.wakeAgent(),
+        number,
+        sendNumber: this.startNextSend(),
         sentAt: new Date().toISOString(),
         snapshot,
         diagrams,
@@ -173,7 +182,7 @@ export class Review {
           ...comment,
           messages: comment.messages.map(({ isEdited: _, ...message }) => ({
             ...message,
-            round: message.round ?? n,
+            round: message.round ?? number,
           })),
         })),
         rounds: [...this.saved.rounds, round],
@@ -182,50 +191,53 @@ export class Review {
     });
   }
 
-  agentIsListening(): void {
-    this.store.hear(this.id);
+  recordAgentListening(): void {
+    this.store.recordListening(this.id);
   }
 
-  agentIsWorking(): void {
-    if (!isListening(this.store.heardAt(this.id))) {
+  recordAgentWorking(): void {
+    if (!isListening(this.store.lastListeningAt(this.id))) {
       this.update(() => this.changeOpen({ agent: atWork(this.open.agent) }));
     }
   }
 
-  agentIsWaiting(send?: number): void {
+  recordAgentWaiting(finishedSend?: number): void {
     this.update(() => {
       this.changeOpen({ agent: IDLE });
-      if (send === undefined) {
+      if (finishedSend === undefined) {
         return;
       }
       const { rounds } = this.saved;
-      if (rounds.some((round) => round.send === send && !round.doneAt)) {
+      if (rounds.some((round) => round.sendNumber === finishedSend && !round.doneAt)) {
         const doneAt = new Date().toISOString();
         this.change({
-          rounds: rounds.map((round) => (round.send === send ? { ...round, doneAt } : round)),
+          rounds: rounds.map((round) =>
+            round.sendNumber === finishedSend ? { ...round, doneAt } : round,
+          ),
         });
       }
-      this.commit.settle(send);
+      this.commit.recordSendFinished(finishedSend);
     });
   }
 
-  submissions(): ReviewSubmissions {
+  agentStatus(): AgentStatus {
     const { agent } = this.open;
     const working = isWorking(agent);
     return {
-      count: this.saved.sends,
-      working,
+      sendCount: this.saved.sendCount,
+      isWorking: working,
       workingSince: working ? agent.workingSince : null,
-      agentListening: isListening(this.store.heardAt(this.id)),
-      questions: this.untakenQuestions().length,
+      isListening: isListening(this.store.lastListeningAt(this.id)),
+      untakenQuestionCount: this.untakenQuestions().length,
     };
   }
 
-  ask({ id, body, viewing, file, start, end, name }: NewQuestion): ImmediateQuestion {
+  askQuestion(asked: NewQuestion): ImmediateQuestion {
+    const { id, body, viewing, file, start, end, enclosingName } = asked;
     return this.update(() => {
-      const known = this.saved.questions.find((question) => question.id === id);
+      const existingQuestion = this.saved.questions.find((question) => question.id === id);
       const isSpot = file && Number.isInteger(start) && Number.isInteger(end);
-      if (!body || (!known && !isSpot)) {
+      if (!body || (!existingQuestion && !isSpot)) {
         throw new ReviewError('invalid', 'A question needs text and a place in the code');
       }
       const message = {
@@ -235,11 +247,25 @@ export class Review {
         at: new Date().toISOString(),
         ...(viewing && { viewing }),
       };
-      const question: ImmediateQuestion = known
-        ? { ...known, commentId: undefined, messages: [...known.messages, message] }
-        : { id: createId().slice(0, 8), file, start, end, name, messages: [message] };
+      const question: ImmediateQuestion = existingQuestion
+        ? {
+            ...existingQuestion,
+            commentId: undefined,
+            messages: [...existingQuestion.messages, message],
+          }
+        : {
+            id: createId().slice(0, 8),
+            file,
+            start,
+            end,
+            enclosingName,
+            messages: [message],
+          };
       this.change({
-        questions: [...this.saved.questions.filter((other) => other !== known), question],
+        questions: [
+          ...this.saved.questions.filter((other) => other !== existingQuestion),
+          question,
+        ],
       });
       return question;
     });
@@ -254,8 +280,8 @@ export class Review {
       const taken = new Set(this.open.takenMessages);
       const text = questions
         .map((question) => {
-          const isFirst = !question.messages.some((message) => taken.has(message.id));
-          return formatQuestion(question, isFirst);
+          const isNewToAgent = !question.messages.some((message) => taken.has(message.id));
+          return formatQuestion(question, isNewToAgent);
         })
         .join('\n\n');
       this.changeOpen({
@@ -269,7 +295,7 @@ export class Review {
     });
   }
 
-  answer(id: string, body: string): void {
+  answerQuestion(id: string, body: string): void {
     this.update(() => {
       const question = this.question(id);
       if (!body) {
@@ -285,7 +311,7 @@ export class Review {
     });
   }
 
-  build(id: string, answerId: string, note: string): void {
+  buildQuestion(id: string, answerId: string, note: string): void {
     this.update(() => {
       const question = this.question(id);
       const { file, start, end } = question;
@@ -296,23 +322,23 @@ export class Review {
     });
   }
 
-  drop(id: string): void {
+  dropQuestion(id: string): void {
     this.update(() =>
       this.change({ questions: this.saved.questions.filter((question) => question.id !== id) }),
     );
   }
 
-  moveTo(key: string): void {
-    if (key === this.open.key) {
+  moveTo(selectionKey: string): void {
+    if (selectionKey === this.open.selectionKey) {
       return;
     }
     this.update(() => {
       if (!this.commit.isCommitting()) {
-        const { sends } = this.saved;
-        const saved = this.store.read(key);
-        this.change({ ...saved, sends: Math.max(sends, saved.sends) });
+        const { sendCount } = this.saved;
+        const saved = this.store.readSaved(selectionKey);
+        this.change({ ...saved, sendCount: Math.max(sendCount, saved.sendCount) });
       }
-      this.changeOpen({ key });
+      this.changeOpen({ selectionKey });
     });
   }
 
@@ -329,54 +355,56 @@ export class Review {
     if (globs.length === 0) {
       throw new ReviewError('invalid', 'Expected at least one glob');
     }
-    this.update(() => this.setHidden([...this.saved.hidden, ...globs]));
+    this.update(() => this.setHidden([...this.saved.hiddenGlobs, ...globs]));
   }
 
   setHidden(globs: string[]): void {
-    this.update(() => this.change({ hidden: [...new Set(globs)] }));
+    this.update(() => this.change({ hiddenGlobs: [...new Set(globs)] }));
   }
 
   private get saved(): SavedReview {
-    return this.draft?.saved ?? this.store.read(this.open.key);
+    return this.unsaved?.saved ?? this.store.readSaved(this.open.selectionKey);
   }
 
-  private get round(): number {
-    return this.saved.rounds.at(-1)?.n ?? 0;
+  private get lastRoundNumber(): number {
+    return this.saved.rounds.at(-1)?.number ?? 0;
   }
 
-  private update<T>(act: () => T): T {
-    if (this.draft) {
-      return act();
+  private update<T>(makeChanges: () => T): T {
+    if (this.unsaved) {
+      return makeChanges();
     }
-    return this.store.locked(() => {
+
+    return this.store.whileLocked(() => {
       const open = this.store.readOpen(this.id);
       if (!open) {
         throw new ReviewError('missing', `Review ${this.id} is closed`);
       }
-      const before: Draft = { open, saved: this.store.read(open.key) };
-      this.draft = before;
+      const before: ReviewFiles = { open, saved: this.store.readSaved(open.selectionKey) };
+      this.unsaved = before;
       try {
-        const result = act();
-        this.save(before, this.draft);
+        const result = makeChanges();
+        this.save(before, this.unsaved);
         return result;
       } finally {
-        this.draft = undefined;
+        this.unsaved = undefined;
       }
     });
   }
 
-  private save(before: Draft, { open, saved }: Draft): void {
-    const isMoved = open.key !== before.open.key;
-    const isSavedChanged = saved !== before.saved;
-    if (isMoved || isSavedChanged) {
-      this.store.write(open.key, saved);
+  private save(before: ReviewFiles, after: ReviewFiles): void {
+    const { open, saved } = after;
+    const isOnOtherSelection = open.selectionKey !== before.open.selectionKey;
+    const isSavedReplaced = saved !== before.saved;
+    if (isOnOtherSelection || isSavedReplaced) {
+      this.store.writeSaved(open.selectionKey, saved);
     }
-    const isNews = isMoved || isSavedChanged || open.commit !== before.open.commit;
-    if (isNews || open !== before.open) {
-      this.store.writeOpen({ ...open, version: open.version + (isNews ? 1 : 0) });
+    const needsReload = isOnOtherSelection || isSavedReplaced || open.commit !== before.open.commit;
+    if (needsReload || open !== before.open) {
+      this.store.writeOpen({ ...open, version: open.version + (needsReload ? 1 : 0) });
     }
-    if (isSavedChanged) {
-      for (const other of this.store.openOn(open.key)) {
+    if (isSavedReplaced) {
+      for (const other of this.store.readOpenWithSelection(open.selectionKey)) {
         if (other.id !== open.id) {
           this.store.writeOpen({ ...other, version: other.version + 1 });
         }
@@ -385,26 +413,26 @@ export class Review {
   }
 
   private change(changed: Partial<SavedReview>): void {
-    this.changeDraft(({ saved, open }) => ({ open, saved: { ...saved, ...changed } }));
+    this.changeUnsaved(({ saved, open }) => ({ open, saved: { ...saved, ...changed } }));
   }
 
   private changeOpen(changed: Partial<OpenReview>): void {
-    this.changeDraft(({ saved, open }) => ({ saved, open: { ...open, ...changed } }));
+    this.changeUnsaved(({ saved, open }) => ({ saved, open: { ...open, ...changed } }));
   }
 
-  private changeDraft(change: (draft: Draft) => Draft): void {
-    if (!this.draft) {
+  private changeUnsaved(change: (files: ReviewFiles) => ReviewFiles): void {
+    if (!this.unsaved) {
       throw new Error('A review changes only inside update()');
     }
-    this.draft = change(this.draft);
+    this.unsaved = change(this.unsaved);
   }
 
-  private wakeAgent(): number {
-    this.change({ sends: this.saved.sends + 1 });
-    if (isListening(this.store.heardAt(this.id))) {
+  private startNextSend(): number {
+    this.change({ sendCount: this.saved.sendCount + 1 });
+    if (isListening(this.store.lastListeningAt(this.id))) {
       this.changeOpen({ agent: atWork(this.open.agent) });
     }
-    return this.saved.sends;
+    return this.saved.sendCount;
   }
 
   private changeComments(
@@ -443,7 +471,7 @@ export class Review {
   private untakenQuestions(): ImmediateQuestion[] {
     const taken = new Set(this.open.takenMessages);
     return this.openQuestions().filter(
-      (question) => isWaiting(question) && !taken.has(question.messages.at(-1)?.id ?? ''),
+      (question) => isUnanswered(question) && !taken.has(question.messages.at(-1)?.id ?? ''),
     );
   }
 }

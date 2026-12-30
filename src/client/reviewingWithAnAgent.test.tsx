@@ -141,7 +141,7 @@ it('goes through a round: ask, send, look at each answer, follow up', async () =
     },
   ]);
   write({ 'a.txt': numbered(30, { 3: 'the third', 20: 'TWENTY', 28: 'extra' }) });
-  review.review.agentIsWaiting(1);
+  review.review.recordAgentWaiting(1);
 
   const round = screen.getByRole('button', { name: /^Round 1/ });
   await waitFor(() => expect(round.textContent).toBe('Round 1'));
@@ -217,7 +217,7 @@ it('looks closer at a line and asks about it', async () => {
     { file: 'a.txt', start: 2, end: 2, messages: [{ body: 'Why?' }] },
   ]);
   review.review.takeQuestions();
-  review.review.answer(questions[0]?.id ?? '', 'Order does not matter');
+  review.review.answerQuestion(questions[0]?.id ?? '', 'Order does not matter');
   await look.findByText('Order does not matter');
   fireEvent.click(look.getByRole('button', { name: 'Build this' }));
   await waitFor(() => expect(nextRound().getByText('· 1 line comment')).toBeInTheDocument());
@@ -241,13 +241,13 @@ it('commits and pushes through the agent', async () => {
   });
   git('add', '-A');
   git('commit', '-qm', 'feat: two, not one');
-  review.review.agentIsWaiting(2);
+  review.review.recordAgentWaiting(2);
   await screen.findByRole('button', { name: 'Push' });
   expect(screen.getByText('Committed')).toBeInTheDocument();
   click('Push');
   await screen.findByText('Pushing…');
   git('push', '-q', '-u', 'origin', 'main');
-  review.review.agentIsWaiting(3);
+  review.review.recordAgentWaiting(3);
   await screen.findByText('Pushed');
 }, 20_000);
 

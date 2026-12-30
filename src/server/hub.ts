@@ -27,60 +27,60 @@ export function startHub(
 ): Promise<Server> {
   const app = express();
   app.use(ownRequestsOnly(host));
-  const served = new Map<string, Promise<ServedReview>>();
-  const viewed = new Set<string>();
-  const pages = new Set<string>();
+  const servedReviews = new Map<string, Promise<ServedReview>>();
+  const viewedLaunchIds = new Set<string>();
+  const openPageIds = new Set<string>();
   let appearance: unknown;
 
-  const stopServing = async (launch: string) => {
-    const serving = served.get(launch);
-    served.delete(launch);
+  const stopServing = async (launchId: string) => {
+    const serving = servedReviews.get(launchId);
+    servedReviews.delete(launchId);
     await (await serving?.catch(() => undefined))?.close();
   };
 
   const serve = (review: Review): Promise<ServedReview> => {
-    const launch = launchOf(review);
-    const serving = served.get(launch) ?? serveReview(review);
-    served.set(launch, serving);
-    serving.catch(() => served.delete(launch));
+    const launchId = launchIdOf(review);
+    const serving = servedReviews.get(launchId) ?? serveReview(review);
+    servedReviews.set(launchId, serving);
+    serving.catch(() => servedReviews.delete(launchId));
     return serving;
   };
 
-  const openReviews = (): Review[] => {
+  const listReviewsAndStopClosed = (): Review[] => {
     const reviews = listReviews();
-    const launches = new Set(reviews.map(launchOf));
-    for (const launch of served.keys()) {
-      if (!launches.has(launch)) {
-        void stopServing(launch);
+    const openLaunchIds = new Set(reviews.map(launchIdOf));
+    for (const launchId of servedReviews.keys()) {
+      if (!openLaunchIds.has(launchId)) {
+        void stopServing(launchId);
       }
     }
     return reviews;
   };
 
   const closeReviewsLeftBehind = () => {
-    if (pages.size > 0) {
+    if (openPageIds.size > 0) {
       return;
     }
-    for (const review of openReviews()) {
-      if (review.open.options.endsWithPage && viewed.has(launchOf(review))) {
+    for (const review of listReviewsAndStopClosed()) {
+      if (review.open.options.endsWithPage && viewedLaunchIds.has(launchIdOf(review))) {
         review.close();
       }
     }
   };
 
   app.get('/api/reviews', (_req, res) => {
-    res.json(openReviews().map(summaryOf));
+    res.json(listReviewsAndStopClosed().map(summaryOf));
   });
 
   app.get('/api/state', async (req, res) => {
     const { page, review: id } = req.query;
     if (typeof page === 'string') {
-      pages.add(page);
+      openPageIds.add(page);
     }
-    const reviews = openReviews();
+    const reviews = listReviewsAndStopClosed();
     const shown = reviews.find((review) => review.id === id);
     if (shown) {
-      viewed.add(launchOf(shown));
+      viewedLaunchIds.add(launchIdOf(shown));
     }
     res.json({
       reviews: reviews.map(summaryOf),
@@ -90,7 +90,7 @@ export function startHub(
   });
 
   app.post('/api/pages/:page/leave', (req, res) => {
-    pages.delete(req.params.page);
+    openPageIds.delete(req.params.page);
     setTimeout(closeReviewsLeftBehind, pageCloseGraceMs).unref();
     res.end();
   });
@@ -146,18 +146,18 @@ export function startHub(
       setTimeout(() => server.closeAllConnections(), 100).unref();
     });
     server.on('close', () => {
-      for (const launch of served.keys()) {
-        void stopServing(launch);
+      for (const launchId of servedReviews.keys()) {
+        void stopServing(launchId);
       }
     });
   });
 }
 
-const launchOf = ({ open }: Review): string => `${open.id} ${open.startedAt}`;
+const launchIdOf = (review: Review): string => `${review.id} ${review.open.startedAt}`;
 
 function summaryOf(review: Review): ReviewSummary {
   const { id, startedAt, repoPath, branch, hue, options } = review.open;
-  const submissions = review.submissions();
+  const status = review.agentStatus();
   return {
     id,
     startedAt,
@@ -166,8 +166,8 @@ function summaryOf(review: Review): ReviewSummary {
     title: options.title,
     description: options.description,
     hue,
-    threads: review.contents.comments.length,
-    agent: getAgentState(submissions),
-    workingSince: submissions.workingSince ?? undefined,
+    commentCount: review.contents.comments.length,
+    agent: getAgentState(status),
+    workingSince: status.workingSince ?? undefined,
   };
 }

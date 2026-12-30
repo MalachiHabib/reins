@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Worktree } from '@/git/worktree';
 import { ReviewStore } from '@/review/reviewStore';
-import { deleteSavedReviews, findSavedReviews, rememberRepo } from '@/review/savedReviews';
+import { deleteSavedReviews, findSavedReviews, rememberGitFolder } from '@/review/savedReviews';
 
 describe('saved reviews', () => {
   let dir: string;
@@ -28,10 +28,16 @@ describe('saved reviews', () => {
     return repo;
   };
   const saveReview = (repo: string) => {
-    const store = ReviewStore.in(new Worktree(repo));
-    store.write('key', { comments: [], rounds: [], questions: [], hidden: [], sends: 0 });
-    store.keep('key', 1, store.snapshotNow());
-    rememberRepo(new Worktree(repo));
+    const store = ReviewStore.forWorktree(new Worktree(repo));
+    store.writeSaved('key', {
+      comments: [],
+      rounds: [],
+      questions: [],
+      hiddenGlobs: [],
+      sendCount: 0,
+    });
+    store.keepSnapshot('key', 1, store.snapshotNow());
+    rememberGitFolder(new Worktree(repo));
   };
 
   beforeEach(() => {
@@ -53,7 +59,9 @@ describe('saved reviews', () => {
     const before = git(one, 'for-each-ref', 'refs/heads');
 
     const saved = findSavedReviews({ near: dir });
-    expect(saved.map(({ gitDir, files, refs }) => [gitDir, files.length, refs.length])).toEqual([
+    expect(
+      saved.map(({ gitFolder: gitDir, files, refs }) => [gitDir, files.length, refs.length]),
+    ).toEqual([
       [join(one, '.git'), 2, 2],
       [join(two, '.git'), 1, 1],
     ]);
@@ -68,12 +76,12 @@ describe('saved reviews', () => {
 
   it('finds the repo it is run in, even if it was never noted', () => {
     const repo = makeRepo('old');
-    ReviewStore.in(new Worktree(repo)).write('key', {
+    ReviewStore.forWorktree(new Worktree(repo)).writeSaved('key', {
       comments: [],
       rounds: [],
       questions: [],
-      hidden: [],
-      sends: 0,
+      hiddenGlobs: [],
+      sendCount: 0,
     });
 
     expect(findSavedReviews({ near: repo })).toHaveLength(1);
