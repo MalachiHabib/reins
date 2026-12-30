@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
 
+import type { Worktree } from '@/git/worktree';
+
 export type LookPlace = { file: string; line: number; name: string };
 
 export type LookAround = {
@@ -103,12 +105,12 @@ const NOT_CODE = /\.(?:md|mdx|txt|json|lock|ya?ml|html|css|svg)$/i;
 
 type Hit = { file: string; line: number; text: string };
 
-function grep(repoPath: string, ref: string | undefined, args: string[]): Promise<Hit[]> {
+function grep(worktree: Worktree, ref: string | undefined, args: string[]): Promise<Hit[]> {
   return new Promise((resolve) => {
     execFile(
       'git',
       ['grep', '-nIz', ...(ref ? [] : ['--untracked']), ...args, ...(ref ? [ref] : [])],
-      { cwd: repoPath, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true },
+      { cwd: worktree.path, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true },
       (_error, stdout) => {
         const hits = stdout.split('\n').flatMap((row): Hit[] => {
           const [path, line, ...text] = row.split('\0');
@@ -151,7 +153,7 @@ const byCode = (from: string) => (a: { file: string }, b: { file: string }) => {
 };
 
 type Options = {
-  repoPath: string;
+  worktree: Worktree;
   ref: string | undefined;
   read: (file: string) => Promise<string>;
   file: string;
@@ -160,7 +162,7 @@ type Options = {
 };
 
 export async function lookAround(options: Options): Promise<LookAround> {
-  const { repoPath, ref, file } = options;
+  const { worktree, ref, file } = options;
   const texts = new Map<string, Promise<string[]>>();
   const linesOf = (path: string) => {
     const known = texts.get(path);
@@ -192,7 +194,7 @@ export async function lookAround(options: Options): Promise<LookAround> {
     if (!spot) {
       return [];
     }
-    const hits = (await grep(repoPath, ref, ['-wF', '-e', spot.name]))
+    const hits = (await grep(worktree, ref, ['-wF', '-e', spot.name]))
       .filter((hit) => !(hit.file === file && hit.line >= start && hit.line <= end))
       .filter((hit) => !IMPORT.test(hit.text) && !COMMENT.test(hit.text))
       .filter((hit) => !NOT_CODE.test(hit.file))
@@ -236,7 +238,7 @@ export async function lookAround(options: Options): Promise<LookAround> {
       return [];
     }
     const any = `(${names.map(escape).join('|')})`;
-    const hits = await grep(repoPath, ref, [
+    const hits = await grep(worktree, ref, [
       '-E',
       '-e',
       `(^|[^[:alnum:]_])(${KEYWORDS})[[:space:]]+${any}([^[:alnum:]_$]|$)`,

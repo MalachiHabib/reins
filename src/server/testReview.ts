@@ -16,7 +16,7 @@ export async function serveTestReview(options: ReviewOptions): Promise<{
   server: Server;
 }> {
   const { id } = await openReview(options);
-  const review = findReview(id, options.repoPath);
+  const review = findReview(id, { near: options.repoPath });
   const served = await serveReview(review);
   const app = express().use(served.router);
   const server = await new Promise<Server>((resolve) => {

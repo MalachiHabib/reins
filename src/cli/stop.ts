@@ -18,7 +18,7 @@ export function createStopCommand(): Command {
     .addOption(jsonOption())
     .action(({ review, ...output }: ForReview & JsonOption) => {
       try {
-        findReview(review, process.cwd()).close();
+        findReview(review, { near: process.cwd() }).close();
         printResult(output, `Closed review ${review}.`, { closed: review });
       } catch (error) {
         failCommand(error, output);

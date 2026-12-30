@@ -238,7 +238,7 @@ async function launch(
   }
   console.log('\nPress Ctrl+C to close the review');
 
-  const review = findReview(id, reviewOptions.repoPath);
+  const review = findReview(id, { near: reviewOptions.repoPath });
   await untilClosed(review);
   const comments = review.commentsText();
   if (comments.trim()) {

@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/client/api/testing';
-import type { RepoState } from '@/git/repoState';
+import type { RepoState } from '@/git/worktree';
 import type { CommitRequest } from '@/review/commitRequest';
 
 import { commitHeading, CommitSteps } from '@/client/rounds/CommitSteps';

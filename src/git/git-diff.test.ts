@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { resolve } from 'node:path';
 
 import { GitDiffParser } from '@/git/git-diff';
+import { Worktree } from '@/git/worktree';
 import { DIFF_OUTPUT_ARGS } from '@/git/git';
 
 const TEST_REPO_PATH = resolve('/test/repo');
@@ -41,7 +42,7 @@ describe('GitDiffParser', () => {
   let mockRealpathSync: any;
 
   beforeEach(async () => {
-    parser = new GitDiffParser(TEST_REPO_PATH);
+    parser = new GitDiffParser(new Worktree(TEST_REPO_PATH));
     vi.clearAllMocks();
 
     const childProcess = await import('node:child_process');

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { Worktree } from '@/git/worktree';
 import { parseComments } from '@/review/commentInput';
 import { Review } from '@/review/review';
 import { type OpenReview, ReviewStore } from '@/review/reviewStore';
@@ -20,7 +21,7 @@ describe('Review', () => {
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: repoPath, env, stdio: 'pipe' });
   const open = (key = 'key') => {
-    const store = ReviewStore.in(repoPath);
+    const store = ReviewStore.in(new Worktree(repoPath));
     const opened: OpenReview = {
       id: 'a1b2',
       key,
@@ -37,7 +38,7 @@ describe('Review', () => {
     store.writeOpen(opened);
     return new Review(store, opened);
   };
-  const again = () => new Review(ReviewStore.in(repoPath), review.open);
+  const again = () => new Review(ReviewStore.in(new Worktree(repoPath)), review.open);
 
   const say = (author: string, body: string, more: object = {}) =>
     review.add(

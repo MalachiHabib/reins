@@ -92,7 +92,7 @@ export function createHubCommand(): Command {
         const port = options.port ?? hubPort();
         const url = `http://${options.host === '0.0.0.0' ? '127.0.0.1' : options.host}:${port}`;
         if (options.stop) {
-          closeEveryReview(process.cwd());
+          closeEveryReview({ near: process.cwd() });
           console.log((await stopHub(url)) ? 'Stopped reins.' : 'reins is not running.');
           return;
         }

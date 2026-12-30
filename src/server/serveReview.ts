@@ -5,6 +5,7 @@ import express, { type Router } from 'express';
 
 import { FileWatcherService } from '@/git/file-watcher';
 import { ReviewedDiff } from '@/git/reviewedDiff';
+import { Worktree } from '@/git/worktree';
 import { branchLabel } from '@/review/openReviews';
 import { Review } from '@/review/review';
 import { ReviewStore } from '@/review/reviewStore';
@@ -24,14 +25,14 @@ export type ServedReview = {
 };
 
 export async function serveReview(found: Review): Promise<ServedReview> {
-  const { repoPath, options } = found.open;
-  const store = ReviewStore.in(repoPath);
-  const diff = new ReviewedDiff(options, repoPath);
+  const { options } = found.open;
+  const worktree = new Worktree(found.open.repoPath);
+  const store = ReviewStore.in(worktree);
+  const diff = new ReviewedDiff(options, worktree);
   const review = new Review(store, found.open, diff);
   const changes = new RoundChanges({
     read: () => review.contents,
     store,
-    repoPath,
     parser: diff.parser,
   });
 
@@ -53,16 +54,16 @@ export async function serveReview(found: Review): Promise<ServedReview> {
       diff,
       codeVersion: readCodeVersion,
       onLoad: (loaded) => review.moveTo(getDiffSelectionKey(diff.resolvedSelection(loaded))),
-      describe: () => describe(review),
+      describe: () => describe(review, worktree),
     }),
   );
-  router.use(fileRoutes({ diff, repoPath }));
+  router.use(fileRoutes({ diff, worktree }));
   router.use(reviewRoutes({ review, changes, diff }));
 
   const fileWatcher = new FileWatcherService();
   if (options.diffMode) {
     try {
-      await fileWatcher.start(options.diffMode, repoPath, () => {
+      await fileWatcher.start(options.diffMode, worktree.path, () => {
         diff.invalidate();
         codeVersion += 1;
       });
@@ -79,17 +80,17 @@ export async function serveReview(found: Review): Promise<ServedReview> {
   };
 }
 
-function describe({ open, widgets: files }: Review): Partial<DiffResponse> {
-  const { repoPath, hue, options } = open;
+function describe({ open, widgets: files }: Review, worktree: Worktree): Partial<DiffResponse> {
+  const { hue, options } = open;
   const widgets = files.read();
   return {
     clearComments: options.clearComments,
-    repositoryId: createHash('sha256').update(repoPath).digest('hex'),
+    repositoryId: createHash('sha256').update(worktree.path).digest('hex'),
     title: options.title,
     description: options.description,
     view: options.view,
-    repoName: basename(repoPath),
-    branch: branchLabel(repoPath, options.selection.targetCommitish),
+    repoName: basename(worktree.path),
+    branch: branchLabel(worktree, options.selection.targetCommitish),
     hue,
     widgets: widgets.length > 0 ? widgets : undefined,
   };

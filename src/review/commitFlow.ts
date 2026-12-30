@@ -1,4 +1,4 @@
-import { headCommit, readRepoState } from '@/git/repoState';
+import type { Worktree } from '@/git/worktree';
 
 import {
   type CommitAsk,
@@ -12,7 +12,7 @@ import { ReviewError } from '@/review/model';
 export type CommitProgress = { request: CommitRequest | null; headAtApproval?: string };
 
 type CommitFlowOptions = {
-  repoPath: string;
+  worktree: Worktree;
   isWorkingTree: boolean;
   read: () => CommitProgress;
   write: (progress: CommitProgress) => void;
@@ -28,8 +28,8 @@ export class CommitFlow {
   }
 
   state(): CommitState {
-    const { isWorkingTree, repoPath } = this.options;
-    return { request: this.request, repo: isWorkingTree ? readRepoState(repoPath) : null };
+    const { isWorkingTree, worktree } = this.options;
+    return { request: this.request, repo: isWorkingTree ? worktree.state() : null };
   }
 
   isCommitting(): boolean {
@@ -67,7 +67,7 @@ export class CommitFlow {
       if (this.request?.status !== 'proposed') {
         throw new ReviewError('conflict', 'There is no proposal to approve');
       }
-      this.askAgent({ status: 'approved', message }, headCommit(this.options.repoPath));
+      this.askAgent({ status: 'approved', message }, this.options.worktree.head());
     });
   }
 
@@ -94,7 +94,7 @@ export class CommitFlow {
       this.set(null);
     }
     if (request.status === 'approved') {
-      const isCommitted = headCommit(this.options.repoPath) !== headAtApproval;
+      const isCommitted = this.options.worktree.head() !== headAtApproval;
       this.set({ ...request, status: isCommitted ? 'committed' : 'proposed' });
     }
     if (request.status === 'pushing') {

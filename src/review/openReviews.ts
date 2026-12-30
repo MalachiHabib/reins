@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 
-import { tryGit } from '@/git/git';
 import { isWorkingTreeTarget, ReviewedDiff } from '@/git/reviewedDiff';
+import { Worktree } from '@/git/worktree';
 import type { OpenedReview, ReviewOptions } from '@/types/reviews';
 import { getDiffSelectionKey } from '@/utils/diffSelection';
 
@@ -12,7 +11,7 @@ import { parseComments } from '@/review/commentInput';
 import { ReviewError } from '@/review/model';
 import { Review } from '@/review/review';
 import { type OpenReview, ReviewStore } from '@/review/reviewStore';
-import { rememberRepo, reviewFolders } from '@/review/savedReviews';
+import { type LookNear, rememberRepo, reviewFolders } from '@/review/savedReviews';
 
 const REVIEW_HUES = [215, 28, 140, 275, 330, 180, 0, 50, 245, 90, 300, 195];
 const NOT_REMEMBERED =
@@ -20,19 +19,19 @@ const NOT_REMEMBERED =
 
 export async function openReview({
   comments = [],
-  repoPath: wantedPath = process.cwd(),
+  repoPath = process.cwd(),
   ...options
 }: ReviewOptions): Promise<OpenedReview> {
-  const repoPath = resolve(wantedPath);
-  const diff = new ReviewedDiff(options, repoPath);
+  const worktree = new Worktree(repoPath);
+  const diff = new ReviewedDiff(options, worktree);
   await diff.validate();
   const loaded = await diff.load(false);
   const newComments = parseComments(comments);
 
-  const store = ReviewStore.in(repoPath);
+  const store = ReviewStore.in(worktree);
   const key = getDiffSelectionKey(diff.resolvedSelection(loaded));
-  const id = reviewId(repoPath, options);
-  const others = listReviews(repoPath).filter((review) => review.id !== id);
+  const id = reviewId(worktree, options);
+  const others = listReviews({ near: worktree.path }).filter((review) => review.id !== id);
   const opened = store.locked(() => {
     if (options.clearComments) {
       store.clear(key);
@@ -41,8 +40,8 @@ export async function openReview({
     const open: OpenReview = {
       id,
       key,
-      repoPath,
-      branch: branchLabel(repoPath, options.selection.targetCommitish),
+      repoPath: worktree.path,
+      branch: branchLabel(worktree, options.selection.targetCommitish),
       hue: previous?.hue ?? pickHue(others),
       startedAt: new Date().toISOString(),
       version: (previous?.version ?? 0) + 1,
@@ -54,7 +53,7 @@ export async function openReview({
     store.writeOpen(open);
     return open;
   });
-  const warnings = rememberRepo(repoPath) ? [] : [NOT_REMEMBERED];
+  const warnings = rememberRepo(worktree) ? [] : [NOT_REMEMBERED];
   if (newComments.length > 0) {
     const added = await new Review(store, opened, diff).addAndCheck(newComments);
     warnings.push(...added.warnings);
@@ -62,18 +61,18 @@ export async function openReview({
   return { id, isEmpty: loaded.isEmpty ?? false, warnings };
 }
 
-export function listReviews(repoPath?: string): Review[] {
-  return reviewFolders(repoPath)
+export function listReviews(where: LookNear = {}): Review[] {
+  return reviewFolders(where)
     .flatMap((folder) =>
       ReviewStore.openIn(folder)
         .filter((open) => existsSync(open.repoPath))
-        .map((open) => new Review(new ReviewStore(folder, open.repoPath), open)),
+        .map((open) => new Review(new ReviewStore(folder, new Worktree(open.repoPath)), open)),
     )
     .toSorted((a, b) => a.open.startedAt.localeCompare(b.open.startedAt));
 }
 
-export function findReview(id: string, repoPath?: string): Review {
-  const reviews = listReviews(repoPath);
+export function findReview(id: string, where: LookNear = {}): Review {
+  const reviews = listReviews(where);
   const found = reviews.find((review) => review.id === id);
   if (found) {
     return found;
@@ -85,24 +84,24 @@ export function findReview(id: string, repoPath?: string): Review {
   throw new ReviewError('missing', `No open review "${id}". ${others}.`);
 }
 
-export function closeEveryReview(repoPath?: string): void {
-  for (const review of listReviews(repoPath)) {
+export function closeEveryReview(where: LookNear): void {
+  for (const review of listReviews(where)) {
     review.close();
   }
 }
 
-function reviewId(repoPath: string, { selection }: ReviewOptions): string {
+function reviewId(worktree: Worktree, { selection }: ReviewOptions): string {
   return createHash('sha256')
-    .update(`${repoPath}\n${getDiffSelectionKey(selection)}`)
+    .update(`${worktree.path}\n${getDiffSelectionKey(selection)}`)
     .digest('hex')
     .slice(0, 8);
 }
 
-export function branchLabel(repoPath: string, target: string): string {
+export function branchLabel(worktree: Worktree, target: string): string {
   if (!isWorkingTreeTarget(target)) {
     return target;
   }
-  return tryGit(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? target;
+  return worktree.branch() ?? target;
 }
 
 function pickHue(others: Review[]): number {

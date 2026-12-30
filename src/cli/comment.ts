@@ -65,7 +65,7 @@ async function readCommentJson(): Promise<string> {
 type WaitOptions = ForReview & JsonOption & { after?: number; interval: number };
 
 async function wait({ review: id, interval, ...options }: WaitOptions): Promise<void> {
-  const review = findReview(id, process.cwd());
+  const review = findReview(id, { near: process.cwd() });
   review.agentIsListening();
   const { count } = review.submissions();
   const after = options.after ?? count;

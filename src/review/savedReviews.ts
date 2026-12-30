@@ -2,11 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { git, sharedGitDir } from '@/git/git';
+import { git } from '@/git/git';
+import { Worktree } from '@/git/worktree';
 import { getUserConfigPath } from '@/utils/user-config';
 
 import { readJson, writeJson } from '@/review/jsonFile';
 import { listFolder } from '@/review/reviewStore';
+
+export type LookNear = { near?: string };
 
 export type SavedReviews = {
   gitDir: string;
@@ -21,8 +24,8 @@ function readRepos(): string[] {
   return Array.isArray(repos) ? repos.filter((repo) => typeof repo === 'string') : [];
 }
 
-export function rememberRepo(repoPath: string): boolean {
-  const gitDir = sharedGitDir(repoPath);
+export function rememberRepo(worktree: Worktree): boolean {
+  const gitDir = worktree.sharedGitFolder();
   if (!gitDir) {
     return false;
   }
@@ -38,8 +41,8 @@ export function rememberRepo(repoPath: string): boolean {
   }
 }
 
-function knownRepos(repoPath?: string): string[] {
-  const here = repoPath && sharedGitDir(repoPath);
+function knownRepos({ near }: LookNear): string[] {
+  const here = near && new Worktree(near).sharedGitFolder();
   return [...new Set([...(here ? [here] : []), ...readRepos()])];
 }
 
@@ -50,8 +53,8 @@ function foldersIn(gitDir: string): string[] {
   );
 }
 
-export function reviewFolders(repoPath?: string): string[] {
-  return knownRepos(repoPath).flatMap(foldersIn);
+export function reviewFolders(where: LookNear): string[] {
+  return knownRepos(where).flatMap(foldersIn);
 }
 
 function savedIn(gitDir: string): SavedReviews {
@@ -68,8 +71,8 @@ function savedIn(gitDir: string): SavedReviews {
   return { gitDir, files, refs };
 }
 
-export function findSavedReviews(repoPath: string): SavedReviews[] {
-  return knownRepos(repoPath)
+export function findSavedReviews(where: LookNear): SavedReviews[] {
+  return knownRepos(where)
     .map(savedIn)
     .filter(({ files, refs }) => files.length > 0 || refs.length > 0);
 }

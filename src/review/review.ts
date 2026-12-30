@@ -38,14 +38,14 @@ export class Review {
   constructor(
     private readonly store: ReviewStore,
     opened: OpenReview,
-    private readonly diff = new ReviewedDiff(opened.options, opened.repoPath),
+    private readonly diff = new ReviewedDiff(opened.options, store.worktree),
   ) {
     this.lastOpen = opened;
-    const { repoPath, options } = opened;
+    const { selection } = opened.options;
     this.widgets = new WidgetFiles(() => this.open.options);
     this.commit = new CommitFlow({
-      repoPath,
-      isWorkingTree: isWorkingTreeTarget(options.selection.targetCommitish),
+      worktree: store.worktree,
+      isWorkingTree: isWorkingTreeTarget(selection.targetCommitish),
       read: () => this.open.commit,
       write: (commit) => this.changeOpen({ commit }),
       update: (act) => this.update(act),

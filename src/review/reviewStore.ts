@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
-import { tryGit } from '@/git/git';
-import { keepSnapshot, snapshotWorkingTree } from '@/git/snapshot';
+import type { Worktree } from '@/git/worktree';
 import type { ReviewOptions } from '@/types/reviews';
 
 import type { AgentActivity } from '@/review/agentPresence';
@@ -41,15 +40,15 @@ const nothingSaved = (): SavedReview => ({
 export class ReviewStore {
   constructor(
     private readonly folder: string,
-    private readonly repoPath: string,
+    readonly worktree: Worktree,
   ) {}
 
-  static in(repoPath: string): ReviewStore {
-    const folder = tryGit(repoPath, ['rev-parse', '--git-path', 'reins']);
+  static in(worktree: Worktree): ReviewStore {
+    const folder = worktree.gitPath('reins');
     if (!folder) {
-      throw new Error(`${repoPath} is not in a git repository`);
+      throw new Error(`${worktree.path} is not in a git repository`);
     }
-    return new ReviewStore(resolve(repoPath, folder), repoPath);
+    return new ReviewStore(folder, worktree);
   }
 
   static openIn(folder: string): OpenReview[] {
@@ -102,18 +101,18 @@ export class ReviewStore {
   }
 
   snapshotNow(): string | undefined {
-    return snapshotWorkingTree(this.repoPath);
+    return this.worktree.snapshot();
   }
 
   keep(selectionKey: string, label: string | number, commit: string | undefined): void {
     if (commit) {
-      keepSnapshot(this.repoPath, `${this.nameFor(selectionKey)}/${label}`, commit);
+      this.worktree.keepSnapshot(`${this.nameFor(selectionKey)}/${label}`, commit);
     }
   }
 
   private nameFor(selectionKey: string): string {
     return createHash('sha256')
-      .update(`${this.repoPath}\n${selectionKey}`)
+      .update(`${this.worktree.path}\n${selectionKey}`)
       .digest('hex')
       .slice(0, 16);
   }

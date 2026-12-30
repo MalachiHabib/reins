@@ -31,7 +31,7 @@ export function createCleanCommand(): Command {
     .option('-y, --yes', 'delete without asking')
     .action(async ({ yes }: { yes?: boolean }) => {
       try {
-        const saved = findSavedReviews(process.cwd());
+        const saved = findSavedReviews({ near: process.cwd() });
         if (saved.length > 0) {
           console.log('Saved reviews:');
           for (const { gitDir, files, refs } of saved) {
@@ -47,9 +47,9 @@ export function createCleanCommand(): Command {
           console.log('Nothing was deleted.');
           return;
         }
-        closeEveryReview(process.cwd());
+        closeEveryReview({ near: process.cwd() });
         await stopHub();
-        deleteSavedReviews(findSavedReviews(process.cwd()));
+        deleteSavedReviews(findSavedReviews({ near: process.cwd() }));
         console.log('Done. Every review is closed and its comments are gone.');
       } catch (error) {
         failCommand(error);

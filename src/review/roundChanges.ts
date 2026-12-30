@@ -1,5 +1,5 @@
 import { type GitDiffParser, splitGitPatch } from '@/git/git-diff';
-import { changedLines, patchBetween } from '@/git/snapshot';
+import { changedLines } from '@/git/changedLines';
 
 import { type ReviewContents, ReviewError, type Round } from '@/review/model';
 import type { ReviewStore } from '@/review/reviewStore';
@@ -13,7 +13,6 @@ import {
 type Options = {
   read: () => ReviewContents;
   store: ReviewStore;
-  repoPath: string;
   parser: GitDiffParser;
 };
 
@@ -91,7 +90,7 @@ export class RoundChanges {
   }
 
   private filesBetween(from: string, to: string) {
-    const patch = patchBetween(this.options.repoPath, from, to);
+    const patch = this.options.store.worktree.patchBetween(from, to);
     return patch ? this.options.parser.parsePatch(patch) : [];
   }
 
@@ -143,7 +142,7 @@ export class RoundChanges {
     if (known !== undefined) {
       return known;
     }
-    const patch = patchBetween(this.options.repoPath, from, to, { paths, context });
+    const patch = this.options.store.worktree.patchBetween(from, to, { paths, context });
     if (to !== now) {
       this.patches.set(key, patch);
     }

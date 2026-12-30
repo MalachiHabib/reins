@@ -2,8 +2,8 @@ import { type Response, Router } from 'express';
 
 import { getFileExtension } from '@/utils/fileUtils';
 import { lookAround } from '@/git/lookAround';
-import { repositoryRelativePath } from '@/git/repositoryPath';
 import type { ReviewedDiff } from '@/git/reviewedDiff';
+import type { Worktree } from '@/git/worktree';
 
 const CONTENT_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -21,13 +21,13 @@ const CONTENT_TYPES: Record<string, string> = {
   heif: 'image/heif',
 };
 
-type FileRoutesOptions = { diff: ReviewedDiff; repoPath: string };
+type FileRoutesOptions = { diff: ReviewedDiff; worktree: Worktree };
 
-export function fileRoutes({ diff, repoPath }: FileRoutesOptions): Router {
+export function fileRoutes({ diff, worktree }: FileRoutesOptions): Router {
   const router = Router();
 
   function pathInRepository(filepath: unknown, res: Response): string | undefined {
-    const checked = repositoryRelativePath(repoPath, filepath);
+    const checked = worktree.relativePath(filepath);
     if (checked.ok) {
       return checked.path;
     }
@@ -96,7 +96,7 @@ export function fileRoutes({ diff, repoPath }: FileRoutesOptions): Router {
 
   router.get('/api/look-around', async (req, res) => {
     const { file, line, name } = req.query;
-    const path = repositoryRelativePath(repoPath, file);
+    const path = worktree.relativePath(file);
     if (!path.ok) {
       res.status(400).json({ error: path.error });
       return;
@@ -104,7 +104,7 @@ export function fileRoutes({ diff, repoPath }: FileRoutesOptions): Router {
 
     try {
       const around = await lookAround({
-        repoPath,
+        worktree,
         ref: diff.ref,
         read: (wanted) => diff.readFile(wanted),
         file: path.path,

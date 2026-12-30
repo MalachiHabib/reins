@@ -1,4 +1,4 @@
-import type { RepoState } from '@/git/repoState';
+import type { RepoState } from '@/git/worktree';
 
 type CommitRequestStatus = 'requested' | 'proposed' | 'approved' | 'committed' | 'pushing';
 

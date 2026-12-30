@@ -9,7 +9,7 @@ export const reviewOption = () =>
   new Option('--review <id>', 'the review, as printed at launch').makeOptionMandatory();
 
 export function reviewForAgent({ review: id }: ForReview): Review {
-  const review = findReview(id, process.cwd());
+  const review = findReview(id, { near: process.cwd() });
   review.agentIsWorking();
   return review;
 }
