@@ -49,7 +49,7 @@ export function reviewRoutes(options: Options): Router {
   });
 
   router.post('/api/sends', (_req, res) => {
-    review.endRound();
+    review.sendRound();
     res.json(contents());
   });
   router.get('/api/rounds/histories', (_req, res) => {

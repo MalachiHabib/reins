@@ -121,21 +121,21 @@ describe('reins comment', () => {
       say('Why?');
       const waiting = wait();
       expect(review.agentStatus()).toMatchObject({ isListening: true, isWorking: false });
-      review.endRound();
+      review.sendRound();
       await waiting;
       expect(printed[0]).toContain('Why?');
       expect(printed[1]).toBe('Send #1. Wait for the next one with --after 1.');
     });
 
     it('says which send it dealt with, unless another is already there', async () => {
-      review.endRound();
-      review.endRound();
+      review.sendRound();
+      review.sendRound();
       await wait('--after', '1');
       expect(review.contents.rounds[0]?.doneAt).toBeUndefined();
 
       const waiting = wait('--after', '2');
       expect(review.contents.rounds[1]?.doneAt).toBeDefined();
-      review.endRound();
+      review.sendRound();
       await waiting;
     });
 
