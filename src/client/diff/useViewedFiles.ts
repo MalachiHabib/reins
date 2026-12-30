@@ -52,13 +52,19 @@ async function compareWithIndex(
   const changed = new Set<string>();
   for (const file of files) {
     const hash = hashByPath.get(file.path);
-    if (!hash || viewedPaths.has(file.path)) continue;
+    if (!hash || viewedPaths.has(file.path)) {
+      continue;
+    }
 
     const record = { filePath: file.path, diffContentHash: hash };
     const viewedAt = viewedAtByKey.get(indexKey(file.path, hash));
-    if (isAutoViewed(file)) automatic.push({ ...record, viewedAt: new Date().toISOString() });
-    else if (viewedAt !== undefined) seenBefore.push({ ...record, viewedAt });
-    else if (indexedPaths.has(file.path)) changed.add(file.path);
+    if (isAutoViewed(file)) {
+      automatic.push({ ...record, viewedAt: new Date().toISOString() });
+    } else if (viewedAt !== undefined) {
+      seenBefore.push({ ...record, viewedAt });
+    } else if (indexedPaths.has(file.path)) {
+      changed.add(file.path);
+    }
   }
   return { additions: [...automatic, ...seenBefore], changed };
 }
@@ -92,7 +98,9 @@ export function useViewedFiles({
     viewedFilesKey !== null && loadedViewedFilesKey === viewedFilesKey;
 
   useEffect(() => {
-    if (!baseCommitish || !targetCommitish || !viewedFilesKey) return;
+    if (!baseCommitish || !targetCommitish || !viewedFilesKey) {
+      return;
+    }
 
     let cancelled = false;
 
@@ -112,8 +120,12 @@ export function useViewedFiles({
           ? await compareWithIndex(initialFiles, viewedPaths, autoViewedPatterns, repositoryId)
           : { additions: [], changed: new Set<string>() };
       const records = [...loadedFiles, ...additions];
-      if (additions.length > 0) storageService.saveViewedFiles(context, records);
-      if (cancelled) return;
+      if (additions.length > 0) {
+        storageService.saveViewedFiles(context, records);
+      }
+      if (cancelled) {
+        return;
+      }
 
       setChangedSinceViewedFiles(changed);
       setViewedFileRecords(records);
@@ -129,7 +141,9 @@ export function useViewedFiles({
 
   const saveViewedFiles = useCallback(
     (records: ViewedFileRecord[]) => {
-      if (!baseCommitish || !targetCommitish) return;
+      if (!baseCommitish || !targetCommitish) {
+        return;
+      }
       storageService.saveViewedFiles(
         { baseCommitish, targetCommitish, currentCommitHash, repositoryId, baseMode },
         records,

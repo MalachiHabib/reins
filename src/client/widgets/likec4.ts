@@ -25,7 +25,9 @@ async function parse(source: string): Promise<Parsed> {
       title: view.title ?? view.id,
     }));
     const first = views.find((view) => view.id === 'index') ?? views[0];
-    if (!first) return { errors: ['The model has no views.'] };
+    if (!first) {
+      return { errors: ['The model has no views.'] };
+    }
     return { model, views, viewId: first.id };
   } finally {
     await likec4.dispose();
@@ -36,7 +38,9 @@ const parses = new Map<string, Promise<Parsed>>();
 
 function parseOnce(source: string): Promise<Parsed> {
   const known = parses.get(source);
-  if (known) return known;
+  if (known) {
+    return known;
+  }
   const parsed = parse(source).catch((error: unknown) => ({
     errors: [error instanceof Error ? error.message : String(error)],
   }));

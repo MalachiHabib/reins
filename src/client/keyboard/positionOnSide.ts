@@ -33,13 +33,19 @@ export function positionOnSide(
   files: DiffFile[],
 ): CursorPosition | null {
   const paired = pairedChange(cursor, side, files);
-  if (paired) return paired;
+  if (paired) {
+    return paired;
+  }
 
   const sameLine = { ...cursor, side };
-  if (hasContentOnSide(sameLine, files)) return sameLine;
+  if (hasContentOnSide(sameLine, files)) {
+    return sameLine;
+  }
 
   const file = files[cursor.fileIndex];
-  if (!file) return null;
+  if (!file) {
+    return null;
+  }
   const nearest = nearestFirst(cursor, side, file).find((at) => hasContentOnSide(at, files));
   return nearest ?? sameLine;
 }

@@ -20,10 +20,14 @@ export function DeleteButton({
   useClickOutside(container, () => setIsConfirming(false), isConfirming);
 
   useEffect(() => {
-    if (!isConfirming) return;
+    if (!isConfirming) {
+      return;
+    }
     confirm.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape') {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       setIsConfirming(false);

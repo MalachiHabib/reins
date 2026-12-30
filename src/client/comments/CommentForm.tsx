@@ -46,7 +46,9 @@ export function CommentForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!body.trim()) return;
+    if (!body.trim()) {
+      return;
+    }
 
     setIsSubmitting(true);
     setHasFailed(false);

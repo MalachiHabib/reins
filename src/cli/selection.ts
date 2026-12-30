@@ -33,8 +33,14 @@ export function determineDiffMode(
   if (compareWith && targetCommitish !== 'HEAD' && targetCommitish !== '.') {
     return DiffMode.SPECIFIC;
   }
-  if (targetCommitish === 'working') return DiffMode.WORKING;
-  if (targetCommitish === 'staged') return DiffMode.STAGED;
-  if (targetCommitish === '.') return DiffMode.DOT;
+  if (targetCommitish === 'working') {
+    return DiffMode.WORKING;
+  }
+  if (targetCommitish === 'staged') {
+    return DiffMode.STAGED;
+  }
+  if (targetCommitish === '.') {
+    return DiffMode.DOT;
+  }
   return DiffMode.DEFAULT;
 }

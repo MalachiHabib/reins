@@ -21,9 +21,13 @@ const EMPTY: FileLevelTokens = { getOldTokens: null, getNewTokens: null };
 const MAX_WHOLE_FILE_LINES = 2000;
 
 function tokenizeContent(content: string, language: string): Token[][] | null {
-  if (content.split('\n').length > MAX_WHOLE_FILE_LINES) return null;
+  if (content.split('\n').length > MAX_WHOLE_FILE_LINES) {
+    return null;
+  }
   const grammar = Prism.languages[language];
-  if (!grammar) return null;
+  if (!grammar) {
+    return null;
+  }
   try {
     const raw = Prism.tokenize(content, grammar);
     return normalizeTokens(raw);
@@ -55,7 +59,9 @@ export function useFileLevelTokens({
   );
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     if (Prism.languages[language]) {
       setGrammarReady(true);
       return;
@@ -63,10 +69,14 @@ export function useFileLevelTokens({
     let cancelled = false;
     loadPrismLanguage(language)
       .then(() => {
-        if (!cancelled) setGrammarReady(true);
+        if (!cancelled) {
+          setGrammarReady(true);
+        }
       })
       .catch(() => {
-        if (!cancelled) setGrammarReady(false);
+        if (!cancelled) {
+          setGrammarReady(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -85,17 +95,23 @@ export function useFileLevelTokens({
   });
 
   const oldTokens = useMemo<Token[][] | null>(() => {
-    if (!enabled || !grammarReady || oldContent == null) return null;
+    if (!enabled || !grammarReady || oldContent == null) {
+      return null;
+    }
     return tokenizeContent(oldContent, language);
   }, [enabled, grammarReady, oldContent, language]);
 
   const newTokens = useMemo<Token[][] | null>(() => {
-    if (!enabled || !grammarReady || newContent == null) return null;
+    if (!enabled || !grammarReady || newContent == null) {
+      return null;
+    }
     return tokenizeContent(newContent, language);
   }, [enabled, grammarReady, newContent, language]);
 
   return useMemo<FileLevelTokens>(() => {
-    if (!enabled) return EMPTY;
+    if (!enabled) {
+      return EMPTY;
+    }
     const getOldTokens: LineTokensGetter | null = oldTokens
       ? (lineNumber: number) => oldTokens[lineNumber - 1] ?? null
       : null;

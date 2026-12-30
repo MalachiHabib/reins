@@ -25,7 +25,9 @@ export function NoiseFilterButton({
   const [isSent, setIsSent] = useState(false);
   const describe = () => {
     const text = description.trim();
-    if (!text || !onDescribe) return;
+    if (!text || !onDescribe) {
+      return;
+    }
     onDescribe(text);
     setDescription('');
     setIsSent(true);
@@ -43,7 +45,9 @@ export function NoiseFilterButton({
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
-    if (patterns.join('\n') !== noise.hidden.join('\n')) onHide(patterns);
+    if (patterns.join('\n') !== noise.hidden.join('\n')) {
+      onHide(patterns);
+    }
   };
   const close = () => {
     savePatterns();

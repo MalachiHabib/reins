@@ -9,11 +9,15 @@ export function splitSnippets(body: string): BodyPart[] {
   let text: string[] = [];
   let isFenced = false;
   const flush = () => {
-    if (text.some((line) => line.trim())) parts.push({ type: 'text', content: text.join('\n') });
+    if (text.some((line) => line.trim())) {
+      parts.push({ type: 'text', content: text.join('\n') });
+    }
     text = [];
   };
   for (const line of body.split('\n')) {
-    if (/^\s*(?:```|~~~)/.test(line)) isFenced = !isFenced;
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      isFenced = !isFenced;
+    }
     const [, file, from, to] = (!isFenced && REFERENCE.exec(line)) || [];
     if (!file || !from) {
       text.push(line);

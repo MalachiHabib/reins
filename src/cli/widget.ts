@@ -41,7 +41,9 @@ async function checkLikeC4(source: string): Promise<string | null> {
   const { fromSource } = await import('@likec4/language-services');
   const likec4 = await fromSource(source);
   try {
-    if (!likec4.hasErrors()) return null;
+    if (!likec4.hasErrors()) {
+      return null;
+    }
     return likec4
       .getErrors()
       .map((error) => `line ${error.line + 1}: ${error.message}`)
@@ -68,7 +70,9 @@ export async function checkWidgetFiles(paths: string[]): Promise<string[]> {
     }
     for (const [index, widget] of widgets.entries()) {
       const check = CHECKERS[widget.type];
-      if (!check) continue;
+      if (!check) {
+        continue;
+      }
       const error = await check(widget.source);
       if (error) {
         const label = widget.title ? `"${widget.title}"` : `#${index + 1}`;
@@ -93,7 +97,9 @@ export function createWidgetCommand(): Command {
       const problems = await checkWidgetFiles(files);
       if (problems.length > 0) {
         const text = problems.join('\n\n');
-        if (output.json) failCommand(new Error(text), output);
+        if (output.json) {
+          failCommand(new Error(text), output);
+        }
         console.error(text);
         process.exit(1);
       }

@@ -35,7 +35,9 @@ export type ServedReview = {
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex');
 
 function branchLabel(repoPath: string, target: string): string {
-  if (!isWorkingTreeTarget(target)) return target;
+  if (!isWorkingTreeTarget(target)) {
+    return target;
+  }
   return tryGit(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? target;
 }
 
@@ -61,7 +63,9 @@ export async function openReview(
   const comments = parseComments(options.comments ?? []);
   const store = new ReviewStore(repoPath);
   const key = getDiffSelectionKey(diff.resolvedSelection(diff.initial));
-  if (options.clearComments) store.clear(key);
+  if (options.clearComments) {
+    store.clear(key);
+  }
   const review = new Review({
     store,
     key,
@@ -91,7 +95,9 @@ export async function openReview(
 
   router.use((req, _res, next) => {
     const isWaiting = req.query.waiting !== undefined;
-    if (req.get(CLI_HEADER) !== undefined && !isWaiting) review.agent.noteCall();
+    if (req.get(CLI_HEADER) !== undefined && !isWaiting) {
+      review.agent.noteCall();
+    }
     next();
   });
 

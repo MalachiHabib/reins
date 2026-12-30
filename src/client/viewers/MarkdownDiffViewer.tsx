@@ -75,7 +75,9 @@ const getMarkdownComponents = (syntaxTheme?: DiffViewerBodyProps['syntaxTheme'])
   ...sharedMarkdownElements,
   pre: ({ children }: { children?: React.ReactNode }) => {
     const { language, code } = readCodeBlock(children);
-    if (language === 'mermaid' && code.trim()) return <MermaidDiagram chart={code} />;
+    if (language === 'mermaid' && code.trim()) {
+      return <MermaidDiagram chart={code} />;
+    }
     return (
       <MarkdownCodeBlock
         className="markdown-preview-code border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-sm"
@@ -244,7 +246,9 @@ const MarkdownDiffPreview = ({
 
         const rawContent = block.lines.join('\n');
         const trimmedContent = rawContent.trim();
-        if (!trimmedContent) return null;
+        if (!trimmedContent) {
+          return null;
+        }
         const renderAsPlain = isPlainPreviewBlock(block.lines);
         return (
           <div key={`preview-block-${index}`} className={`px-4 ${getBlockStyle(block.type)}`}>

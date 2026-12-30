@@ -21,7 +21,9 @@ export function useNoiseFilter(
   const [hideImports, setHideImports] = useState(false);
   const client = useClientSettings(version);
   useEffect(() => {
-    if (client) setHideImports(hidesImports(client.noise));
+    if (client) {
+      setHideImports(hidesImports(client.noise));
+    }
   }, [client]);
 
   const changeHideImports = useCallback((hide: boolean) => {

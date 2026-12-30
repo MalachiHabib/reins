@@ -11,7 +11,9 @@ export const createQueryClient = () =>
   new QueryClient({
     queryCache: new QueryCache({
       onError: (error, { queryKey, meta }) => {
-        if (!meta?.isQuiet) console.error('Failed to load:', queryKey, error);
+        if (!meta?.isQuiet) {
+          console.error('Failed to load:', queryKey, error);
+        }
       },
     }),
     mutationCache: new MutationCache({

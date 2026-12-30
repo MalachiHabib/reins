@@ -26,7 +26,9 @@ export function useFirstClientSettings(apply: (client: ClientSettings) => void):
   const latestApply = useRef(apply);
   latestApply.current = apply;
   useEffect(() => {
-    if (!client || hasApplied.current) return;
+    if (!client || hasApplied.current) {
+      return;
+    }
     hasApplied.current = true;
     latestApply.current(client);
   }, [client]);

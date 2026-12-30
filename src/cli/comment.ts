@@ -55,7 +55,9 @@ async function readCommentJson(): Promise<string> {
     throw new Error('Provide comment JSON as an argument or via stdin');
   }
   const json = await readStdin();
-  if (!json.trim()) throw new Error('No comment JSON received from stdin');
+  if (!json.trim()) {
+    throw new Error('No comment JSON received from stdin');
+  }
   return json;
 }
 
@@ -81,8 +83,11 @@ async function wait({ review, interval, ...options }: WaitOptions): Promise<void
       state = await readState();
     } catch {
       const closed: WaitResult = { event: 'closed', after, questions: [], ...NOTHING_SENT };
-      if (options.json) print(closed);
-      else console.log(`Review ${review} is closed.`);
+      if (options.json) {
+        print(closed);
+      } else {
+        console.log(`Review ${review} is closed.`);
+      }
       process.exitCode = 2;
       return;
     }
@@ -111,7 +116,9 @@ async function wait({ review, interval, ...options }: WaitOptions): Promise<void
     } else if (hasQuestions) {
       console.log(`Nothing was sent. Wait again with --after ${after}.`);
     }
-    if (isSent || hasQuestions) return;
+    if (isSent || hasQuestions) {
+      return;
+    }
   }
 }
 
@@ -127,7 +134,9 @@ async function remove(review: string, ids: string[]): Promise<void> {
     }
   }
   print({ success: errors.length === 0, resolved, errors });
-  if (errors.length > 0) process.exit(1);
+  if (errors.length > 0) {
+    process.exit(1);
+  }
 }
 
 type ForReview = { review: string };
@@ -185,7 +194,9 @@ export function createCommentCommand(): Command {
         return;
       }
       const text = await readReviewText(review).catch(failCommand);
-      if (text.trim()) console.log(text);
+      if (text.trim()) {
+        console.log(text);
+      }
     });
 
   comment

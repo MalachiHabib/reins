@@ -28,7 +28,9 @@ export class ReviewStore {
 
   read(selectionKey: string): SavedReview {
     const file = this.fileFor(selectionKey);
-    if (!file || !existsSync(file)) return nothingSaved();
+    if (!file || !existsSync(file)) {
+      return nothingSaved();
+    }
     try {
       const saved = JSON.parse(readFileSync(file, 'utf8')) as Partial<SavedReview>;
       return { ...nothingSaved(), ...saved };
@@ -40,7 +42,9 @@ export class ReviewStore {
 
   write(selectionKey: string, review: SavedReview): void {
     const file = this.fileFor(selectionKey);
-    if (!file || !this.dir) return;
+    if (!file || !this.dir) {
+      return;
+    }
     try {
       mkdirSync(this.dir, { recursive: true });
       const temp = `${file}.tmp`;
@@ -53,12 +57,16 @@ export class ReviewStore {
 
   clear(selectionKey: string): void {
     const file = this.fileFor(selectionKey);
-    if (file) rmSync(file, { force: true });
+    if (file) {
+      rmSync(file, { force: true });
+    }
   }
 
   snapshot(selectionKey: string, label: string | number): string | undefined {
     const commit = snapshotWorkingTree(this.repoPath);
-    if (commit) keepSnapshot(this.repoPath, `${this.nameFor(selectionKey)}/${label}`, commit);
+    if (commit) {
+      keepSnapshot(this.repoPath, `${this.nameFor(selectionKey)}/${label}`, commit);
+    }
     return commit;
   }
 

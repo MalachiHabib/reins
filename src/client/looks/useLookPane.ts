@@ -26,7 +26,9 @@ export function useLookPane({ review, report }: UseLookPaneOptions) {
           question.file === spot.file && question.start <= spot.end && question.end >= spot.start,
       );
       setLookAt(known ?? spot);
-      if (!body) return;
+      if (!body) {
+        return;
+      }
       const asking = ask({ ...spot, id: known?.id, body });
       report(asking.then((question) => setLookAt((at) => (at ? question : at))));
     },
@@ -61,11 +63,15 @@ export function useLookPane({ review, report }: UseLookPaneOptions) {
         }
       },
       onBuild: (answerId, note) => {
-        if (!activeQuestion) return;
+        if (!activeQuestion) {
+          return;
+        }
         report(buildQuestion(activeQuestion.id, answerId, note).then(() => setLookAt(null)));
       },
       onDrop: () => {
-        if (activeQuestion) report(dropQuestion(activeQuestion.id));
+        if (activeQuestion) {
+          report(dropQuestion(activeQuestion.id));
+        }
         setLookAt(null);
       },
       onClose: () => setLookAt(null),

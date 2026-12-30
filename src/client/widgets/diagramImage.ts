@@ -69,7 +69,9 @@ export function frameDiagram(capture: DiagramCapture, backdrop: Backdrop): HTMLC
   canvas.width = totalWidth * SCALE;
   canvas.height = totalHeight * SCALE;
   const context = canvas.getContext('2d');
-  if (!context) return image;
+  if (!context) {
+    return image;
+  }
   context.scale(SCALE, SCALE);
 
   if (backdrop.colours) {
@@ -134,10 +136,14 @@ function notControl(node: Node): boolean {
 
 function findDeep(root: ParentNode, selector: string): HTMLElement | null {
   const found = root.querySelector<HTMLElement>(selector);
-  if (found) return found;
+  if (found) {
+    return found;
+  }
   for (const host of root.querySelectorAll('*')) {
     const inShadow = host.shadowRoot && findDeep(host.shadowRoot, selector);
-    if (inShadow) return inShadow;
+    if (inShadow) {
+      return inShadow;
+    }
   }
   return null;
 }
@@ -153,8 +159,11 @@ function inlineSvgPaint(element: HTMLElement): () => void {
   });
   return () => {
     for (const { shape, original } of originals) {
-      if (original === null) shape.removeAttribute('style');
-      else shape.setAttribute('style', original);
+      if (original === null) {
+        shape.removeAttribute('style');
+      } else {
+        shape.setAttribute('style', original);
+      }
     }
   };
 }
@@ -162,7 +171,9 @@ function inlineSvgPaint(element: HTMLElement): () => void {
 function svgShapes(root: ParentNode): SVGElement[] {
   const shapes = [...root.querySelectorAll<SVGElement>(SVG_SHAPES)];
   for (const host of root.querySelectorAll('*')) {
-    if (host.shadowRoot) shapes.push(...svgShapes(host.shadowRoot));
+    if (host.shadowRoot) {
+      shapes.push(...svgShapes(host.shadowRoot));
+    }
   }
   return shapes;
 }
@@ -170,7 +181,9 @@ function svgShapes(root: ParentNode): SVGElement[] {
 function backgroundOf(element: HTMLElement): string {
   for (let current: HTMLElement | null = element; current; current = current.parentElement) {
     const colour = getComputedStyle(current).backgroundColor;
-    if (colour && colour !== 'transparent' && colour !== 'rgba(0, 0, 0, 0)') return colour;
+    if (colour && colour !== 'transparent' && colour !== 'rgba(0, 0, 0, 0)') {
+      return colour;
+    }
   }
   return '#ffffff';
 }

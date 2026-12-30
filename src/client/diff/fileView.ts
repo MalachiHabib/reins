@@ -42,8 +42,12 @@ export function buildWholeFileChunk(lines: readonly string[]): MergedChunk {
 export function wholeFileUnavailableReason(
   file: Pick<DiffFile, 'path' | 'status'>,
 ): string | undefined {
-  if (file.status === 'deleted') return 'This file was deleted.';
-  if (isImageFile(file.path)) return 'Images show as a diff.';
+  if (file.status === 'deleted') {
+    return 'This file was deleted.';
+  }
+  if (isImageFile(file.path)) {
+    return 'Images show as a diff.';
+  }
   return undefined;
 }
 

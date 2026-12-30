@@ -85,13 +85,19 @@ export function FloatingWindow({
   const [maximized, setMaximized] = useState(false);
 
   const startMove = (event: React.MouseEvent) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) {
+      return;
+    }
     const from = maximized
       ? { ...rect, x: event.clientX - rect.w / 2, y: event.clientY - 12 }
       : { ...rect, y: root.current?.offsetTop ?? rect.y };
     track(event, (dx, dy) => {
-      if (maximized) setMaximized(false);
-      if (fit) setFit('down');
+      if (maximized) {
+        setMaximized(false);
+      }
+      if (fit) {
+        setFit('down');
+      }
       onPlaced?.();
       setRect(clamp({ ...from, x: from.x + dx, y: from.y + dy }));
     });
@@ -105,8 +111,12 @@ export function FloatingWindow({
       setFit(undefined);
       onPlaced?.();
       let { x, y, w, h } = from;
-      if (edge.includes('e')) w = Math.max(MIN_W, from.w + dx);
-      if (edge.includes('s')) h = Math.max(MIN_H, from.h + dy);
+      if (edge.includes('e')) {
+        w = Math.max(MIN_W, from.w + dx);
+      }
+      if (edge.includes('s')) {
+        h = Math.max(MIN_H, from.h + dy);
+      }
       if (edge.includes('w')) {
         w = Math.max(MIN_W, from.w - dx);
         x = from.x + from.w - w;
@@ -140,7 +150,9 @@ export function FloatingWindow({
         className="flex cursor-move select-none items-center gap-2 border-b border-github-border px-3 py-1.5 text-xs"
         onMouseDown={startMove}
         onDoubleClick={(event) => {
-          if (!(event.target as HTMLElement).closest('button')) setMaximized(!maximized);
+          if (!(event.target as HTMLElement).closest('button')) {
+            setMaximized(!maximized);
+          }
         }}
         title="Drag to move · double-click to maximize or restore"
       >

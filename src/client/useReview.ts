@@ -41,7 +41,9 @@ export function useReview(version: number | undefined) {
   });
   const isOutOfDate = saved !== NOTHING_YET && version !== undefined && version > saved.version;
   useEffect(() => {
-    if (isOutOfDate) void refetch();
+    if (isOutOfDate) {
+      void refetch();
+    }
   }, [isOutOfDate, version, refetch]);
 
   const add = useAction(commentService.add);

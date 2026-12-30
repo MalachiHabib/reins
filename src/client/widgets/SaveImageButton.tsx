@@ -28,9 +28,13 @@ export function SaveImageButton({
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
@@ -41,7 +45,9 @@ export function SaveImageButton({
       setOpen(false);
       return;
     }
-    if (!target.current) return;
+    if (!target.current) {
+      return;
+    }
     setCapture(null);
     setOpen(true);
     setCapture(await captureDiagram(target.current));

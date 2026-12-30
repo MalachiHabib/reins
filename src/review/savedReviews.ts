@@ -32,9 +32,13 @@ function writeRepos(repos: string[]): void {
 
 export function rememberRepo(repoPath: string): void {
   const gitDir = sharedGitDir(repoPath);
-  if (!gitDir) return;
+  if (!gitDir) {
+    return;
+  }
   const repos = readRepos();
-  if (repos.includes(gitDir)) return;
+  if (repos.includes(gitDir)) {
+    return;
+  }
   try {
     writeRepos([...repos, gitDir]);
   } catch (error) {
@@ -75,8 +79,12 @@ export function findSavedReviews(repoPath: string): SavedReviews[] {
 
 export function deleteSavedReviews(saved: SavedReviews[]): void {
   for (const { gitDir, files, refs } of saved) {
-    for (const file of files) rmSync(file, { force: true });
-    if (refs.length === 0) continue;
+    for (const file of files) {
+      rmSync(file, { force: true });
+    }
+    if (refs.length === 0) {
+      continue;
+    }
     execFileSync('git', ['--git-dir', gitDir, 'update-ref', '--stdin'], {
       input: refs.map((ref) => `delete ${ref}\n`).join(''),
       stdio: ['pipe', 'ignore', 'pipe'],

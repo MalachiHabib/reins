@@ -42,9 +42,15 @@ const CHUNK_TONE: Record<DiffLine['type'], string> = {
 };
 
 function patchTone(line: string) {
-  if (line.startsWith('@@')) return 'text-github-text-muted';
-  if (line.startsWith('+')) return 'bg-green-500/10 text-green-700 dark:text-green-400';
-  if (line.startsWith('-')) return 'bg-red-500/10 text-red-700 dark:text-red-400';
+  if (line.startsWith('@@')) {
+    return 'text-github-text-muted';
+  }
+  if (line.startsWith('+')) {
+    return 'bg-green-500/10 text-green-700 dark:text-green-400';
+  }
+  if (line.startsWith('-')) {
+    return 'bg-red-500/10 text-red-700 dark:text-red-400';
+  }
   return 'text-github-text-secondary';
 }
 
@@ -131,7 +137,9 @@ function ThreadChanges({
   open?: boolean;
 }) {
   const segments = (history?.segments ?? []).filter((s) => only === undefined || s.round === only);
-  if (segments.length === 0) return null;
+  if (segments.length === 0) {
+    return null;
+  }
   return (
     <div className="space-y-1">
       {segments.map((segment) => (
@@ -148,7 +156,9 @@ export function ThreadChangesFooter({
   history: ThreadHistory | undefined;
   only?: number;
 }) {
-  if (!history) return null;
+  if (!history) {
+    return null;
+  }
   return (
     <div className="ml-4 pl-3 pt-1">
       <ThreadChanges history={history} only={only} open={only !== undefined} />

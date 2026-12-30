@@ -39,10 +39,14 @@ export function useCollapsedFiles({
 
   const toggleFileReviewed = useCallback(
     async (filePath: string) => {
-      if (!diffData) return;
+      if (!diffData) {
+        return;
+      }
 
       const file = diffData.files.find((f) => f.path === filePath);
-      if (!file) return;
+      if (!file) {
+        return;
+      }
 
       const wasViewed = viewedFiles.has(filePath);
       const shouldScrollToHeader = !wasViewed && isFileScrolledPastContainerTop(filePath);
@@ -68,10 +72,14 @@ export function useCollapsedFiles({
 
   const toggleFolderReviewed = useCallback(
     async (folderPath: string, reviewed: boolean) => {
-      if (!diffData) return;
+      if (!diffData) {
+        return;
+      }
 
       const folderFiles = diffData.files.filter((file) => file.path.startsWith(`${folderPath}/`));
-      if (folderFiles.length === 0) return;
+      if (folderFiles.length === 0) {
+        return;
+      }
 
       await setFilesViewed(folderFiles, reviewed);
 

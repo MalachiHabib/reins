@@ -62,7 +62,9 @@ export function WordHighlightProvider({ children }: { children: ReactNode }) {
 
   const isWordHighlighted = useCallback(
     (word: string): boolean => {
-      if (!highlightedWord) return false;
+      if (!highlightedWord) {
+        return false;
+      }
       return normalizeWord(word) === normalizeWord(highlightedWord);
     },
     [highlightedWord],

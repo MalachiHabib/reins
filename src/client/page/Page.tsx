@@ -47,10 +47,16 @@ export function Page() {
   useEffect(() => setFirst(current?.id), [current?.id]);
 
   const openReview = (event: MouseEvent, id: string) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+      return;
+    }
     event.preventDefault();
-    if (id === current?.id) return;
-    if (hasUnfinishedComment() && !window.confirm('Leave without finishing your comment?')) return;
+    if (id === current?.id) {
+      return;
+    }
+    if (hasUnfinishedComment() && !window.confirm('Leave without finishing your comment?')) {
+      return;
+    }
     open(id);
   };
 

@@ -88,7 +88,9 @@ const normalizeCommentRanges = (threads: CommentThread[]): Record<DiffSide, Line
       ? [thread.line[0], thread.line[1]]
       : [thread.line, thread.line];
 
-    if (start <= 0 || end <= 0) return;
+    if (start <= 0 || end <= 0) {
+      return;
+    }
 
     ranges[side].push({
       start: Math.min(start, end),
@@ -104,7 +106,9 @@ const buildChunkRanges = (file: DiffFile, side: DiffSide): ChunkRange[] =>
     .map((chunk, index) => {
       const start = side === 'old' ? chunk.oldStart : chunk.newStart;
       const lines = side === 'old' ? chunk.oldLines : chunk.newLines;
-      if (!start || lines <= 0) return null;
+      if (!start || lines <= 0) {
+        return null;
+      }
       return { start, end: start + lines - 1, index };
     })
     .filter((range): range is ChunkRange => Boolean(range));
@@ -112,7 +116,9 @@ const buildChunkRanges = (file: DiffFile, side: DiffSide): ChunkRange[] =>
 const buildGaps = (ranges: ChunkRange[]): Gap[] => {
   const gaps: Gap[] = [];
   const firstRange = ranges[0];
-  if (!firstRange) return gaps;
+  if (!firstRange) {
+    return gaps;
+  }
 
   if (firstRange.start > 1) {
     gaps.push({
@@ -126,7 +132,9 @@ const buildGaps = (ranges: ChunkRange[]): Gap[] => {
   for (let i = 1; i < ranges.length; i += 1) {
     const prev = ranges[i - 1];
     const current = ranges[i];
-    if (!prev || !current) continue;
+    if (!prev || !current) {
+      continue;
+    }
     if (current.start > prev.end + 1) {
       gaps.push({
         type: 'between',
@@ -139,7 +147,9 @@ const buildGaps = (ranges: ChunkRange[]): Gap[] => {
   }
 
   const last = ranges.at(-1);
-  if (!last) return gaps;
+  if (!last) {
+    return gaps;
+  }
   gaps.push({
     type: 'after',
     start: last.end + 1,
@@ -172,11 +182,15 @@ function noteOnWholeFile(
   unavailableReason: string | undefined,
   isShowing: boolean,
 ): string | null {
-  if (unavailableReason) return `${unavailableReason} Showing the diff.`;
+  if (unavailableReason) {
+    return `${unavailableReason} Showing the diff.`;
+  }
   if (wholeFile?.status === 'unavailable') {
     return `Can't show the whole file: ${wholeFile.reason} Showing the diff.`;
   }
-  if (!isShowing) return 'Loading the whole file...';
+  if (!isShowing) {
+    return 'Loading the whole file...';
+  }
   const isEmpty = wholeFile?.status === 'ready' && wholeFile.chunk.lines.length === 0;
   return isEmpty ? 'This file is empty.' : null;
 }
@@ -231,12 +245,18 @@ export const DiffViewer = memo(function DiffViewer({
     : null;
 
   useEffect(() => {
-    if (!canExpandHiddenLines) return;
+    if (!canExpandHiddenLines) {
+      return;
+    }
     const el = containerRef.current;
-    if (!el) return;
+    if (!el) {
+      return;
+    }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) setIsVisible(true);
+        if (entry?.isIntersecting) {
+          setIsVisible(true);
+        }
       },
       { rootMargin: '200px' },
     );
@@ -278,14 +298,18 @@ export const DiffViewer = memo(function DiffViewer({
 
     const queued = new Set<string>();
     const queueExpand = (key: string, action: () => void) => {
-      if (queued.has(key)) return;
+      if (queued.has(key)) {
+        return;
+      }
       queued.add(key);
       action();
     };
 
     (['old', 'new'] as const).forEach((side) => {
       const commentRanges = commentRangesBySide[side];
-      if (commentRanges.length === 0) return;
+      if (commentRanges.length === 0) {
+        return;
+      }
 
       const ranges = buildChunkRanges(file, side);
       const gaps = buildGaps(ranges);
@@ -294,7 +318,9 @@ export const DiffViewer = memo(function DiffViewer({
         const hasComment = commentRanges.some(
           (range) => range.start <= gap.end && range.end >= gap.start,
         );
-        if (!hasComment) return;
+        if (!hasComment) {
+          return;
+        }
 
         if (gap.type === 'after' && lastMerged && lastChunkIndex !== null) {
           if (lastMerged.hiddenLinesAfter > 0) {
@@ -306,9 +332,13 @@ export const DiffViewer = memo(function DiffViewer({
         }
 
         const nextChunkIndex = gap.nextChunkIndex;
-        if (nextChunkIndex === undefined) return;
+        if (nextChunkIndex === undefined) {
+          return;
+        }
         const mergedChunk = mergedByFirstIndex.get(nextChunkIndex);
-        if (!mergedChunk || mergedChunk.hiddenLinesBefore <= 0) return;
+        if (!mergedChunk || mergedChunk.hiddenLinesBefore <= 0) {
+          return;
+        }
 
         if (gap.type === 'before') {
           queueExpand(`before-${nextChunkIndex}`, () => {

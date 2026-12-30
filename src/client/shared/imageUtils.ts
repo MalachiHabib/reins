@@ -17,7 +17,9 @@ const IMAGE_EXTENSIONS = new Set([
 ]);
 
 export function isImageFile(filename: string): boolean {
-  if (!filename) return false;
+  if (!filename) {
+    return false;
+  }
 
   const extension = getFileExtension(filename);
   return extension ? IMAGE_EXTENSIONS.has(extension) : false;

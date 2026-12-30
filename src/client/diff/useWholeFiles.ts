@@ -36,9 +36,13 @@ export function useWholeFiles({
 
   const loadWholeFile = useCallback(
     (file: DiffFile) => {
-      if (!targetCommitish) return;
+      if (!targetCommitish) {
+        return;
+      }
       const requested = requestedRef.current;
-      if (requested.has(file.path) && requested.get(file.path) === diffIdentity) return;
+      if (requested.has(file.path) && requested.get(file.path) === diffIdentity) {
+        return;
+      }
       requested.set(file.path, diffIdentity);
       const revision = revisionRef.current;
 
@@ -59,7 +63,9 @@ export function useWholeFiles({
           }),
         )
         .then((wholeFile) => {
-          if (revisionRef.current !== revision) return;
+          if (revisionRef.current !== revision) {
+            return;
+          }
           setWholeFiles((current) => new Map(current).set(file.path, wholeFile));
         });
     },

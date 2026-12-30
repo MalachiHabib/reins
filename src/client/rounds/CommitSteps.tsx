@@ -11,13 +11,19 @@ type Props = {
 
 export function commitHeading({ request, repo }: CommitState): string | undefined {
   const isCommitted = request?.status === 'committed' || request?.status === 'pushing';
-  if (!repo || (request && !isCommitted)) return undefined;
-  if (isCommitted) return repo.isPushed ? 'Pushed' : 'Committed';
+  if (!repo || (request && !isCommitted)) {
+    return undefined;
+  }
+  if (isCommitted) {
+    return repo.isPushed ? 'Pushed' : 'Committed';
+  }
   return !repo.isDirty && repo.canPush ? 'Committed' : undefined;
 }
 
 export function CommitSteps({ state: { request, repo }, isBusy, onAct }: Props) {
-  if (!repo) return null;
+  if (!repo) {
+    return null;
+  }
   switch (request?.status) {
     case 'requested':
       return <StepButton disabled>Writing the commit message…</StepButton>;
@@ -45,7 +51,9 @@ export function CommitSteps({ state: { request, repo }, isBusy, onAct }: Props) 
       </StepButton>
     );
   }
-  if (!repo.canPush) return null;
+  if (!repo.canPush) {
+    return null;
+  }
   return (
     <div className="space-y-3 text-center">
       <p className="text-sm text-github-text-primary">
@@ -74,7 +82,9 @@ function ApproveMessage({
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canApprove) void onApprove(message);
+        if (canApprove) {
+          void onApprove(message);
+        }
       }}
     >
       <textarea
@@ -83,7 +93,9 @@ function ApproveMessage({
         rows={Math.min(20, Math.max(4, message.split('\n').length + 1))}
         onChange={(event) => setMessage(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+          if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
+            return;
+          }
           event.preventDefault();
           event.currentTarget.form?.requestSubmit();
         }}

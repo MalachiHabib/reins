@@ -42,12 +42,16 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
   const focusBody = () => bodyRef.current?.focus({ preventScroll: true });
   useEffect(focusBody, []);
   const focusBodyAfterMouse = (event: MouseEvent) => {
-    if (event.detail > 0) focusBody();
+    if (event.detail > 0) {
+      focusBody();
+    }
   };
   const activeIndex = Math.min(selected, widgets.length - 1);
   const active = widgets[activeIndex];
 
-  if (!active) return null;
+  if (!active) {
+    return null;
+  }
 
   const activeThreads =
     (active.file && comments?.threadsByFile.get(active.file.path)) ?? NO_THREADS;

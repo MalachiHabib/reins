@@ -42,7 +42,9 @@ export function readLensLinks(source: string) {
       });
     }
     const [, element, files] = FILES.exec(text) ?? [];
-    if (element && files) owners.push({ element, files: files.split(',').map((f) => f.trim()) });
+    if (element && files) {
+      owners.push({ element, files: files.split(',').map((f) => f.trim()) });
+    }
   }
   return { targets, links, owners };
 }
@@ -72,7 +74,9 @@ function useChipSlots(targets: Target[], scrollRef: RefObject<HTMLElement | null
       const next = new Map<string, HTMLElement>();
       for (const target of targets) {
         const cell = rowsFor(target.file, [target.from]).at(0)?.lastElementChild;
-        if (!(cell instanceof HTMLElement)) continue;
+        if (!(cell instanceof HTMLElement)) {
+          continue;
+        }
         let slot = cell.querySelector<HTMLElement>(`[data-lens-slot="${target.viewId}"]`);
         if (!slot) {
           slot = document.createElement('span');
@@ -130,7 +134,9 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
   );
 
   const model = parsed && 'model' in parsed ? parsed.model : null;
-  if (!model) return null;
+  if (!model) {
+    return null;
+  }
 
   const toggle = (viewId: string) =>
     setOpen((ids) => (ids.includes(viewId) ? ids.filter((id) => id !== viewId) : [...ids, viewId]));
@@ -141,7 +147,9 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
       {targets.map((target) => {
         const slot = slots.get(target.viewId);
         const view = model.findView(target.viewId);
-        if (!slot || !view) return null;
+        if (!slot || !view) {
+          return null;
+        }
         const isOpen = open.includes(target.viewId);
         return createPortal(
           <button
@@ -200,7 +208,9 @@ function PastLensWindow({
   const { parsed } = useLikeC4Model(request.source);
   const { links, owners } = useMemo(() => readLensLinks(request.source), [request.source]);
   const model = parsed && 'model' in parsed ? parsed.model : null;
-  if (!model) return null;
+  if (!model) {
+    return null;
+  }
   return (
     <LensWindow
       model={model}
@@ -286,7 +296,9 @@ function LensWindow({
     return () => lit.forEach((el) => el.classList.remove('lens-lit', 'lens-file-lit'));
   }, [hot, view, owners]);
 
-  if (!view) return null;
+  if (!view) {
+    return null;
+  }
 
   const onDiagramOver = (event: React.MouseEvent) => {
     const el = event.target as HTMLElement;

@@ -33,7 +33,9 @@ export function optionAnswer(thread: ThreadMessages): OptionAnswer | undefined {
     .map((message) => !isReviewer(message.author) && parseOptions(message.body).length > 0)
     .lastIndexOf(true);
   const ask = thread.messages[askIndex];
-  if (!ask) return undefined;
+  if (!ask) {
+    return undefined;
+  }
   const options = parseOptions(ask.body);
   const answer = thread.messages
     .slice(askIndex + 1)

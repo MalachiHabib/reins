@@ -5,7 +5,9 @@ import { PageScroll, ZoomPane } from '@/client/widgets/DiagramZoom';
 
 const wheel = (target: Element, deltaY: number, key?: 'ctrlKey' | 'metaKey') => {
   const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
-  if (key) Object.defineProperty(event, key, { value: true });
+  if (key) {
+    Object.defineProperty(event, key, { value: true });
+  }
   return fireEvent(target, event);
 };
 

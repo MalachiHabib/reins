@@ -32,7 +32,9 @@ export class RoundChanges {
 
   histories() {
     const now = this.options.store.snapshotNow();
-    if (!now) return {};
+    if (!now) {
+      return {};
+    }
     return Object.fromEntries(
       this.historiesUntil(now).map(({ id, file, history }) => {
         const segments = history.segments.map((segment) => {
@@ -64,9 +66,13 @@ export class RoundChanges {
     );
     return splitGitPatch(this.patch({ from, to, now, paths: [], context: 0 })).flatMap((patch) => {
       const path = this.options.parser.parsePatch(patch)[0]?.path;
-      if (!path) return [];
+      if (!path) {
+        return [];
+      }
       const hunks = parseHunks(patch).filter((hunk) => !explained.has(`${path}:${hunk.oldStart}`));
-      if (hunks.length === 0) return [];
+      if (hunks.length === 0) {
+        return [];
+      }
       const chunks = this.chunksOf(
         hunksHolding(this.patch({ from, to, now, paths: [path], context: 3 }), hunks, path),
       );
@@ -91,7 +97,9 @@ export class RoundChanges {
 
   private now(): string {
     const now = this.options.store.snapshotNow();
-    if (!now) throw new ReviewError('missing', 'Could not read the working tree');
+    if (!now) {
+      throw new ReviewError('missing', 'Could not read the working tree');
+    }
     return now;
   }
 
@@ -99,14 +107,18 @@ export class RoundChanges {
     const { rounds } = this.options.read();
     const snapshotOf = (wanted: number) => rounds.find((round) => round.n === wanted)?.snapshot;
     const from = snapshotOf(n);
-    if (!from) throw new ReviewError('missing', `No snapshot for send ${n}`);
+    if (!from) {
+      throw new ReviewError('missing', `No snapshot for send ${n}`);
+    }
     return { from, to: snapshotOf(n + 1) ?? this.now() };
   }
 
   private historiesUntil(now: string): { id: string; file: string; history: ThreadHistory }[] {
     const { comments, rounds } = this.options.read();
     return comments.flatMap(({ id, on, snapshot, messages }) => {
-      if (on === 'review' || on.side === 'old' || !snapshot) return [];
+      if (on === 'review' || on.side === 'old' || !snapshot) {
+        return [];
+      }
       const { file } = on;
       const writtenAt = messages[0]?.at ?? '';
       const stops = [
@@ -128,9 +140,13 @@ export class RoundChanges {
   private patch({ from, to, now, paths, context }: PatchRequest): string {
     const key = `${from}:${to}:${context}:${paths.join('\0')}`;
     const known = this.patches.get(key);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      return known;
+    }
     const patch = patchBetween(this.options.repoPath, from, to, { paths, context });
-    if (to !== now) this.patches.set(key, patch);
+    if (to !== now) {
+      this.patches.set(key, patch);
+    }
     return patch;
   }
 

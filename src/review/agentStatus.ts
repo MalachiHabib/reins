@@ -22,6 +22,8 @@ export type TakenQuestions = { text: string; questions: ImmediateQuestion[] };
 export function getAgentState(
   submissions: Pick<ReviewSubmissions, 'working' | 'agentListening'>,
 ): AgentState {
-  if (submissions.working) return 'working';
+  if (submissions.working) {
+    return 'working';
+  }
   return submissions.agentListening ? 'listening' : 'away';
 }

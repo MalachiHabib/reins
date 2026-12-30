@@ -53,12 +53,16 @@ function liftFrontMatterTitle(source: string): {
   source: string;
 } {
   const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(source);
-  if (!frontMatter?.[1]) return { source };
+  if (!frontMatter?.[1]) {
+    return { source };
+  }
 
   const lines = frontMatter[1].split(/\r?\n/);
   const titleIndex = lines.findIndex((line) => /^title:\s*\S/.test(line));
   const titleLine = lines[titleIndex];
-  if (titleLine === undefined) return { source };
+  if (titleLine === undefined) {
+    return { source };
+  }
 
   const title = titleLine
     .replace(/^title:\s*/, '')

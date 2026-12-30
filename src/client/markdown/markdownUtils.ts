@@ -5,7 +5,9 @@ import { getFileExtension } from '@/utils/fileUtils';
 const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown']);
 
 export function isMarkdownFile(filename: string): boolean {
-  if (!filename) return false;
+  if (!filename) {
+    return false;
+  }
 
   const extension = getFileExtension(filename);
   return extension ? MARKDOWN_EXTENSIONS.has(extension) : false;

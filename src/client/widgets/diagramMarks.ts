@@ -22,7 +22,9 @@ function indexFilesByName(files: DiffFile[]): Map<string, DiffFile> {
       .split('/')
       .pop()
       ?.replace(/\.[^.]+$/, '');
-    if (!name) continue;
+    if (!name) {
+      continue;
+    }
     byName.set(name, byName.has(name) ? null : file);
   }
   return new Map([...byName].filter((entry): entry is [string, DiffFile] => entry[1] !== null));
@@ -30,7 +32,9 @@ function indexFilesByName(files: DiffFile[]): Map<string, DiffFile> {
 
 function getDiagramNodeId(svg: SVGSVGElement, element: Element): string | null {
   const participant = element.querySelector(':scope > rect.actor[name]');
-  if (participant) return participant.getAttribute('name');
+  if (participant) {
+    return participant.getAttribute('name');
+  }
 
   const localId = element.id.startsWith(`${svg.id}-`) ? element.id.slice(svg.id.length + 1) : '';
   return /^(?:flowchart|classId)-(.+)-\d+$/.exec(localId)?.[1] ?? null;
@@ -48,10 +52,14 @@ export function linkDiagramToFiles(
   for (const element of candidates) {
     const id = getDiagramNodeId(svg, element);
     const file = id ? filesByName.get(id) : undefined;
-    if (!file) continue;
+    if (!file) {
+      continue;
+    }
 
     hasLinks = true;
-    if (!element.classList.contains('node')) element.classList.add('reins-actor');
+    if (!element.classList.contains('node')) {
+      element.classList.add('reins-actor');
+    }
     if (!DIAGRAM_MARKS.some((mark) => element.classList.contains(mark))) {
       element.classList.add(MARK_FOR_STATUS[file.status]);
     }
@@ -64,7 +72,9 @@ export function linkDiagramToFiles(
     element.prepend(tooltip);
     element.addEventListener('click', () => onOpenFile(file.path));
     element.addEventListener('keydown', (event) => {
-      if ((event as KeyboardEvent).key === 'Enter') onOpenFile(file.path);
+      if ((event as KeyboardEvent).key === 'Enter') {
+        onOpenFile(file.path);
+      }
     });
   }
 

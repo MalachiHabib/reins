@@ -15,7 +15,9 @@ export function normalizeWord(word: string): string {
 
 export function isWordToken(content: string): boolean {
   const trimmed = content.trim();
-  if (!trimmed) return false;
+  if (!trimmed) {
+    return false;
+  }
 
   const match = trimmed.match(/^\w+$/);
   return match !== null && isValidWord(trimmed);

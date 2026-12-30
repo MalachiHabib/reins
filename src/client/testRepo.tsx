@@ -131,7 +131,9 @@ export async function showPage() {
 
 export const fileSection = (path: string) => {
   const section = document.querySelector<HTMLElement>(`main [data-file-path="${path}"]`);
-  if (!section) throw new Error(`${path} is not on the page`);
+  if (!section) {
+    throw new Error(`${path} is not on the page`);
+  }
   return section;
 };
 export const inFile = (path: string) => within(fileSection(path));

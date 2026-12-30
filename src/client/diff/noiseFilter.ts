@@ -65,7 +65,9 @@ export function filterNoise(
   diff: DiffResponse | null,
   { hideImports, hidden }: NoiseSettings,
 ): NoiseFilterResult {
-  if (!diff) return { diff, hiddenFiles: 0, hiddenHunks: 0 };
+  if (!diff) {
+    return { diff, hiddenFiles: 0, hiddenHunks: 0 };
+  }
 
   if (!hideImports && hidden.length === 0) {
     return { diff, hiddenFiles: 0, hiddenHunks: 0 };
@@ -78,10 +80,14 @@ export function filterNoise(
       hiddenFiles++;
       return [];
     }
-    if (!hideImports) return [file];
+    if (!hideImports) {
+      return [file];
+    }
 
     const chunks = file.chunks.filter((chunk) => !isImportOnlyHunk(chunk));
-    if (chunks.length === file.chunks.length) return [file];
+    if (chunks.length === file.chunks.length) {
+      return [file];
+    }
     if (chunks.length === 0) {
       hiddenFiles++;
       return [];

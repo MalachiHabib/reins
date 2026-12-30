@@ -11,7 +11,9 @@ export function snapshotWorkingTree(repoPath: string): string | undefined {
   try {
     const realIndex = resolve(repoPath, git(repoPath, ['rev-parse', '--git-path', 'index']));
     const index = join(dir, 'index');
-    if (existsSync(realIndex)) cpSync(realIndex, index, { preserveTimestamps: true });
+    if (existsSync(realIndex)) {
+      cpSync(realIndex, index, { preserveTimestamps: true });
+    }
     const env = { GIT_INDEX_FILE: index };
     git(repoPath, ['add', '-A'], env);
     const tree = git(repoPath, ['write-tree'], env);
@@ -72,9 +74,14 @@ function changedRanges({ newStart, lines }: DiffChunk): FileChange['ranges'] {
   };
 
   for (const { type } of lines) {
-    if (type === 'normal') closeRun();
-    else runStart ??= newLine;
-    if (type !== 'delete') newLine += 1;
+    if (type === 'normal') {
+      closeRun();
+    } else {
+      runStart ??= newLine;
+    }
+    if (type !== 'delete') {
+      newLine += 1;
+    }
   }
   closeRun();
   return ranges;

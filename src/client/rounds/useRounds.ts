@@ -47,6 +47,8 @@ export function useAlsoChanged(n: number | null, diffVersion: unknown) {
     enabled: n !== null,
     placeholderData: (previous, query) => (query?.queryKey[2] === n ? previous : undefined),
   });
-  if (n === null || (!data && !isError)) return null;
+  if (n === null || (!data && !isError)) {
+    return null;
+  }
   return data?.files ?? NO_FILES;
 }

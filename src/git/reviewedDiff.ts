@@ -46,7 +46,9 @@ export class ReviewedDiff {
   async load(ignoreWhitespace: boolean): Promise<DiffResponse> {
     const { diffs } = this;
     const cached = diffs.get(ignoreWhitespace);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const diff = await this.parse(ignoreWhitespace);
     diffs.set(ignoreWhitespace, diff);
     this.generated.clear();
@@ -62,7 +64,9 @@ export class ReviewedDiff {
   async countLines({ path, oldPath }: DiffFile, side: DiffSide): Promise<number | undefined> {
     const { baseCommitish, targetCommitish } = await this.load(false);
     const ref = side === 'old' ? baseCommitish : targetCommitish;
-    if (!ref) return undefined;
+    if (!ref) {
+      return undefined;
+    }
     const file = side === 'old' ? (oldPath ?? path) : path;
     return this.parser.getLineCount(file, ref).catch(() => undefined);
   }
@@ -85,7 +89,9 @@ export class ReviewedDiff {
     const key = `${ref}:${path}`;
     const now = Date.now();
     const cached = this.generated.get(key);
-    if (cached && cached.expiresAt > now) return cached.value;
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
     const value = { path, ref, ...(await this.parser.getGeneratedStatus(path, ref)) };
     this.generated.set(key, { value, expiresAt: now + GENERATED_STATUS_CACHE_TTL_MS });
     return value;

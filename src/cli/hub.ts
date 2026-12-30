@@ -28,7 +28,9 @@ export async function ensureHub(
   port = hubPort(),
   host = '127.0.0.1',
 ): Promise<void> {
-  if (await isHubUp(url)) return;
+  if (await isHubUp(url)) {
+    return;
+  }
   if (await answers(url)) {
     throw new Error(
       `Something else is using port ${port}, maybe an older reins hub. Stop it, or set REINS_HUB_PORT.`,
@@ -42,15 +44,21 @@ export async function ensureHub(
   }).unref();
   for (let attempt = 0; attempt < 100; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 50));
-    if (await isHubUp(url)) return;
+    if (await isHubUp(url)) {
+      return;
+    }
   }
   throw new Error(`reins did not start on ${url}`);
 }
 
 export async function stopHub(url = hubUrl()): Promise<boolean> {
-  if (!(await isHubUp(url))) return false;
+  if (!(await isHubUp(url))) {
+    return false;
+  }
   const response = await fetch(`${url}/api/server`, { method: 'DELETE' });
-  if (!response.ok) throw new Error(`Could not stop reins on ${url}`);
+  if (!response.ok) {
+    throw new Error(`Could not stop reins on ${url}`);
+  }
   return true;
 }
 
@@ -91,10 +99,14 @@ export function createHubCommand(): Command {
           server.on('close', () => process.exit(0));
           console.log(`reins is running on ${url}`);
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+          if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
+            throw error;
+          }
           console.log(`reins is already running on ${url}`);
         }
-        if (options.open) await open(url);
+        if (options.open) {
+          await open(url);
+        }
       },
     );
 }

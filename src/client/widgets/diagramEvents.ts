@@ -17,12 +17,17 @@ export function viewsOf(source: string): Map<string, string> {
   const pattern = /\b(?:dynamic\s+|deployment\s+)?view\s+(\w+)[^{]*\{/g;
   for (const match of source.matchAll(pattern)) {
     const id = match[1];
-    if (!id) continue;
+    if (!id) {
+      continue;
+    }
     let depth = 1;
     let index = (match.index ?? 0) + match[0].length;
     while (index < source.length && depth > 0) {
-      if (source[index] === '{') depth += 1;
-      else if (source[index] === '}') depth -= 1;
+      if (source[index] === '{') {
+        depth += 1;
+      } else if (source[index] === '}') {
+        depth -= 1;
+      }
       index += 1;
     }
     views.set(id, source.slice(match.index, index).replaceAll(/\s+/g, ' ').trim());
@@ -36,8 +41,11 @@ export function diagramChanges(before: string, after: string) {
   const added: string[] = [];
   const changed: string[] = [];
   for (const [id, text] of next) {
-    if (!old.has(id)) added.push(id);
-    else if (old.get(id) !== text) changed.push(id);
+    if (!old.has(id)) {
+      added.push(id);
+    } else if (old.get(id) !== text) {
+      changed.push(id);
+    }
   }
   return { added, changed };
 }

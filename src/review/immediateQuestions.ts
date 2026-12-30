@@ -28,7 +28,9 @@ export function formatQuestion(question: ImmediateQuestion, isFirst: boolean): s
 }
 
 export function formatOpenQuestions(questions: ImmediateQuestion[]): string {
-  if (questions.length === 0) return '';
+  if (questions.length === 0) {
+    return '';
+  }
   return [
     "Still being designed with the reviewer. Don't change this code yet; do everything else:",
     ...questions.map((question) => `- ${formatSpot(question)}`),

@@ -60,7 +60,9 @@ export function useFileChunks({
   );
   const wholeChunksOf = useCallback(
     (file: DiffFile): MergedChunk[] | undefined => {
-      if (!wantsWholeFile(file)) return undefined;
+      if (!wantsWholeFile(file)) {
+        return undefined;
+      }
       const wholeFile = wholeFiles.get(file.path);
       return wholeFile?.status === 'ready' ? [wholeFile.chunk] : undefined;
     },
@@ -102,7 +104,9 @@ export function useFileChunks({
   }, [renderedFilePaths, filesByPath, collapsedFiles, wantsWholeFile, loadWholeFile]);
 
   const navigableFiles = useMemo(() => {
-    if (!diffData) return [];
+    if (!diffData) {
+      return [];
+    }
     return diffData.files.map((file) => ({
       ...file,
       chunks:
@@ -113,7 +117,9 @@ export function useFileChunks({
   const toggleWholeFile = useCallback(
     (path: string) => {
       const file = filesByPath.get(path);
-      if (file && !wholeFileUnavailableReason(file)) toggleFile(path);
+      if (file && !wholeFileUnavailableReason(file)) {
+        toggleFile(path);
+      }
     },
     [filesByPath, toggleFile],
   );
@@ -158,14 +164,22 @@ export function useRevealedThreads({
     for (const [path, fileThreads] of threadsByFile) {
       const file = filesByPath.get(path);
       const chunks = chunksOf(path);
-      if (!file || chunks.length === 0) continue;
+      if (!file || chunks.length === 0) {
+        continue;
+      }
       for (const thread of fileThreads) {
-        if (thread.side === 'old') continue;
+        if (thread.side === 'old') {
+          continue;
+        }
         const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
         const key = `${diffDataVersion}:${path}:${line}`;
-        if (revealedRef.current.has(key)) continue;
+        if (revealedRef.current.has(key)) {
+          continue;
+        }
         const expansion = expansionFor(chunks, line);
-        if (!expansion) continue;
+        if (!expansion) {
+          continue;
+        }
         revealedRef.current.add(key);
         void expandLines(file, expansion.chunkIndex, expansion.direction, expansion.count);
       }

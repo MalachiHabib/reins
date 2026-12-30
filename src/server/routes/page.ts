@@ -6,7 +6,9 @@ const PAGE_ARCHIVE = 'client.tar';
 
 async function readPage(): Promise<Map<string, Buffer>> {
   const archive = Bun.embeddedFiles.find(({ name }) => name === PAGE_ARCHIVE);
-  if (!archive) return new Map();
+  if (!archive) {
+    return new Map();
+  }
   const files = await new Bun.Archive(new Uint8Array(await archive.arrayBuffer())).files();
   const contents = [...files].map(
     async ([path, file]) =>
@@ -22,8 +24,11 @@ export function pageRoutes(): Router {
   const sendFile = async (path: string, res: Response): Promise<void> => {
     page ??= readPage();
     const content = (await page).get(path);
-    if (content) res.type(extname(path)).send(content);
-    else res.status(404).type('text').send(`This build of reins has no ${path}`);
+    if (content) {
+      res.type(extname(path)).send(content);
+    } else {
+      res.status(404).type('text').send(`This build of reins has no ${path}`);
+    }
   };
 
   router.get(['/', '/r/:id'], (_req, res) => sendFile('index.html', res));

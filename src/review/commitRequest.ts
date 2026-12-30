@@ -23,7 +23,9 @@ export type CommitAsk = {
 };
 
 export function commitAsk(request: CommitRequest | null): CommitAsk | null {
-  if (!request || request.status === 'proposed' || request.status === 'committed') return null;
+  if (!request || request.status === 'proposed' || request.status === 'committed') {
+    return null;
+  }
   const { status, message, notes } = request;
   return { action: ASKED_ACTIONS[status], message, notes };
 }
@@ -32,7 +34,9 @@ const section = (title: string, lines: string[]) =>
   [title, '==================================================', ...lines].join('\n');
 
 export function formatCommitRequest(request: CommitRequest | null): string {
-  if (!request || request.status === 'proposed' || request.status === 'committed') return '';
+  if (!request || request.status === 'proposed' || request.status === 'committed') {
+    return '';
+  }
 
   if (request.status === 'pushing') {
     return section('Push', [
@@ -53,7 +57,11 @@ export function formatCommitRequest(request: CommitRequest | null): string {
     'The reviewer asked you to commit. Propose a commit message with',
     '`reins commit propose --review <id> --message <message>`, then wait for approval.',
   ];
-  if (request.message) lines.push('', 'Your last proposal:', request.message);
-  if (request.notes) lines.push('', 'The reviewer says:', request.notes);
+  if (request.message) {
+    lines.push('', 'Your last proposal:', request.message);
+  }
+  if (request.notes) {
+    lines.push('', 'The reviewer says:', request.notes);
+  }
   return section('Commit', lines);
 }

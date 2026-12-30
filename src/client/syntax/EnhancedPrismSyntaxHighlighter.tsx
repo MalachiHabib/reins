@@ -34,7 +34,9 @@ export const EnhancedPrismSyntaxHighlighter = React.memo(function EnhancedPrismS
       }
 
       const renderedParts = parts.map((part, index) => {
-        if (!part) return null;
+        if (!part) {
+          return null;
+        }
 
         if (isWordToken(part)) {
           const trimmedPart = part.trim();

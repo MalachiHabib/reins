@@ -7,7 +7,9 @@ export function useSharedAppearance() {
   const { applyRemoteSettings, ...appearance } = useAppearanceSettings();
   const saved = JSON.stringify(usePageState().state?.appearance);
   useEffect(() => {
-    if (saved) applyRemoteSettings(JSON.parse(saved));
+    if (saved) {
+      applyRemoteSettings(JSON.parse(saved));
+    }
   }, [saved, applyRemoteSettings]);
   return appearance;
 }

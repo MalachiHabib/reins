@@ -10,7 +10,7 @@
   "ignorePatterns": ["dist/**"],
   "rules": {
     "arrow-body-style": "error",
-    "curly": ["error", "multi-line"],
+    "curly": ["error", "all"],
     "eqeqeq": [
       "error",
       "always",

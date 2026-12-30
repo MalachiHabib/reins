@@ -69,16 +69,22 @@ export function AskPeek(props: Props) {
   const openLook = useContext(LookContext);
 
   const isMarked = (line: DiffLine) => {
-    if (!mark) return false;
+    if (!mark) {
+      return false;
+    }
     const isRemoved = line.type === 'delete';
-    if (isRemoved !== Boolean(gone)) return false;
+    if (isRemoved !== Boolean(gone)) {
+      return false;
+    }
     const n = isRemoved ? line.oldLineNumber : line.newLineNumber;
     return n !== undefined && n >= mark.start && n <= mark.end;
   };
 
   const loaded = data !== null;
   useLayoutEffect(() => {
-    if (!loaded) return;
+    if (!loaded) {
+      return;
+    }
     const first =
       body.current?.querySelector('[data-mark="true"]') ??
       body.current?.querySelector('[data-change="true"]');

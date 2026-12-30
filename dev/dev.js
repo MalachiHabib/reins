@@ -80,7 +80,9 @@ async function startServerProcess() {
       (response) => response.ok,
       () => false,
     );
-    if (isUp) return;
+    if (isUp) {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error(`The dev server did not start on ${serverUrl}`);

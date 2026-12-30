@@ -157,7 +157,9 @@ program
       }
 
       const validation = validateDiffArguments(selection.targetCommitish, compareWith);
-      if (!validation.valid) fail(validation.error ?? 'Invalid arguments');
+      if (!validation.valid) {
+        fail(validation.error ?? 'Invalid arguments');
+      }
 
       await launch(
         {
@@ -198,7 +200,9 @@ function readOption<T>(read: () => T, fallback: string): T {
 async function launch(review: ReviewOptions, label: string, options: CliOptions): Promise<void> {
   const { id, isEmpty, warnings } = await openReview(review);
   const url = reviewUrl(id);
-  for (const warning of warnings) console.error(`Warning: ${warning}`);
+  for (const warning of warnings) {
+    console.error(`Warning: ${warning}`);
+  }
 
   if (options.background) {
     console.log(JSON.stringify({ review: id, url }));
@@ -207,8 +211,12 @@ async function launch(review: ReviewOptions, label: string, options: CliOptions)
 
   console.log(`\n🚀 Review open on ${url}`);
   console.log(`📋 Reviewing: ${label}`);
-  if (options.keepAlive) console.log('🔒 It stays open after you close its page');
-  if (options.clean) console.log('🧹 Starting with a clean slate: its saved comments are cleared');
+  if (options.keepAlive) {
+    console.log('🔒 It stays open after you close its page');
+  }
+  if (options.clean) {
+    console.log('🧹 Starting with a clean slate: its saved comments are cleared');
+  }
 
   if (isEmpty) {
     console.log('\n! \x1b[33mNo differences found, so the browser stays closed.\x1b[0m');
@@ -219,7 +227,9 @@ async function launch(review: ReviewOptions, label: string, options: CliOptions)
 
   process.once('SIGINT', () => void closeReview(id).catch(() => process.exit(1)));
   const comments = await attachTerminal(id);
-  if (comments.trim()) console.log(comments);
+  if (comments.trim()) {
+    console.log(comments);
+  }
 }
 
 async function handleUntrackedFiles(git: SimpleGit, addAutomatically?: boolean): Promise<void> {

@@ -75,13 +75,19 @@ export class CommitFlow {
 
   settle(after: number): void {
     const { request } = this;
-    if (!request || after < request.send) return;
-    if (request.status === 'requested') this.set(null);
+    if (!request || after < request.send) {
+      return;
+    }
+    if (request.status === 'requested') {
+      this.set(null);
+    }
     if (request.status === 'approved') {
       const isCommitted = headCommit(this.options.repoPath) !== this.headAtApproval;
       this.set({ ...request, status: isCommitted ? 'committed' : 'proposed' });
     }
-    if (request.status === 'pushing') this.set({ ...request, status: 'committed' });
+    if (request.status === 'pushing') {
+      this.set({ ...request, status: 'committed' });
+    }
   }
 
   private askAgent(
@@ -92,12 +98,16 @@ export class CommitFlow {
   }
 
   private set(next: CommitRequest | null): void {
-    if (next === this.request) return;
+    if (next === this.request) {
+      return;
+    }
     this.request = next;
     this.options.onChange();
   }
 }
 
 function needsMessage(message: string): void {
-  if (!message) throw new ReviewError('invalid', 'A commit message is required');
+  if (!message) {
+    throw new ReviewError('invalid', 'A commit message is required');
+  }
 }

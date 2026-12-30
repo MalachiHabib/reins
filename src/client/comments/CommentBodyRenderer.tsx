@@ -80,8 +80,12 @@ function SuggestionLines({
 }
 
 const getDiffCodeLineClass = (line: string) => {
-  if (line.startsWith('+')) return 'bg-diff-addition-bg';
-  if (line.startsWith('-')) return 'bg-diff-deletion-bg';
+  if (line.startsWith('+')) {
+    return 'bg-diff-addition-bg';
+  }
+  if (line.startsWith('-')) {
+    return 'bg-diff-deletion-bg';
+  }
   return '';
 };
 
@@ -137,7 +141,9 @@ const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTh
   ...sharedMarkdownElements,
   pre: ({ children }: { children?: React.ReactNode }) => {
     const { language, code } = readCodeBlock(children);
-    if (language === 'diff' && code) return <CommentDiffCodeBlock code={code} />;
+    if (language === 'diff' && code) {
+      return <CommentDiffCodeBlock code={code} />;
+    }
     if (language === 'mermaid' && code) {
       return <MermaidDiagram chart={code} className={MERMAID_FRAME_CLASSES} />;
     }

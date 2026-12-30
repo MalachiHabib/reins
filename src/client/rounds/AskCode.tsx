@@ -14,9 +14,13 @@ function useWide<T extends HTMLElement>(min: number) {
   const [wide, setWide] = useState(true);
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWide(entry.contentRect.width >= min);
+      if (entry) {
+        setWide(entry.contentRect.width >= min);
+      }
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -93,7 +97,9 @@ export const LINE_MARK: Record<DiffLine['type'], string> = { add: '+', delete: '
 const tone = (line: DiffLine | undefined) => (line ? LINE_TONE[line.type] : '');
 
 function rightTone({ left, right }: { left?: DiffLine; right?: DiffLine }) {
-  if (right) return tone(right);
+  if (right) {
+    return tone(right);
+  }
   return left ? 'bg-github-bg-secondary' : '';
 }
 

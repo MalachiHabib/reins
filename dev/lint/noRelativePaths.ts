@@ -23,9 +23,13 @@ export const noRelativePaths: Rule = {
       ImportExpression: ({ source }) => check(source),
       TSImportType: ({ source }) => check(source),
       CallExpression({ callee, arguments: [path] }) {
-        if (callee.type !== 'MemberExpression' || callee.property.type !== 'Identifier') return;
+        if (callee.type !== 'MemberExpression' || callee.property.type !== 'Identifier') {
+          return;
+        }
         const isVitest = callee.object.type === 'Identifier' && callee.object.name === 'vi';
-        if (isVitest && VITEST_MODULE_CALLS.has(callee.property.name)) check(path);
+        if (isVitest && VITEST_MODULE_CALLS.has(callee.property.name)) {
+          check(path);
+        }
       },
     };
   },

@@ -61,8 +61,11 @@ export function splitRounds(threads: CommentThread[], rounds: Round[]) {
       return existing;
     };
     for (const message of thread.messages) {
-      if (isReviewer(message.author)) part(message.round ?? UNSENT).sent.push(message);
-      else part(message.round ?? 0).replies.push(message);
+      if (isReviewer(message.author)) {
+        part(message.round ?? UNSENT).sent.push(message);
+      } else {
+        part(message.round ?? 0).replies.push(message);
+      }
     }
     const root = thread.messages[0];
     if (root && isAgentStarted(thread)) {
@@ -78,16 +81,22 @@ export function splitRounds(threads: CommentThread[], rounds: Round[]) {
         continue;
       }
       const content = contents.find((c) => c.round.n === n);
-      if (!content) continue;
+      if (!content) {
+        continue;
+      }
       (thread.file === WHOLE_REVIEW ? content.general : content.threads).push(value);
     }
   }
-  for (const { fromAgent } of contents) fromAgent.sort((a, b) => isLine(a) - isLine(b));
+  for (const { fromAgent } of contents) {
+    fromAgent.sort((a, b) => isLine(a) - isLine(b));
+  }
   return { contents, drafts };
 }
 
 export function diagramsAfter(content: RoundContent, current: string | undefined) {
-  if (!content.next) return current;
+  if (!content.next) {
+    return current;
+  }
   return content.next.diagrams?.map((diagram) => diagram.source).join('\n');
 }
 
